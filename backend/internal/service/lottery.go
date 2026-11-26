@@ -514,8 +514,10 @@ type LotteryPrizeUpdateInput struct {
 	// TierWeights 按阶梯覆盖权重(nil 表示不改;传空 map 表示清空)。
 	TierWeights *map[string]int
 	Stock       *int
-	Enabled     *bool
-	SortOrder   *int
+	// ResetStock 清零当前库存的已发放计数，必须同时提交正数总配额。
+	ResetStock bool
+	Enabled    *bool
+	SortOrder  *int
 }
 
 // LotteryPrizeWeightUpdate 是活动级概率保存的单个奖品输入。

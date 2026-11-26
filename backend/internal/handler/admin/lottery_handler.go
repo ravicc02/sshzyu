@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"strconv"
 	"time"
 
@@ -47,6 +48,7 @@ type AdminUpdatePrizeRequest struct {
 	// TierWeights 按阶梯覆盖权重,key 为 tier 数字字符串(如 "0".."4")。
 	TierWeights *map[string]int `json:"tier_weights"`
 	Stock       *int            `json:"stock"`
+	ResetStock  bool            `json:"reset_stock"`
 	Enabled     *bool           `json:"enabled"`
 	SortOrder   *int            `json:"sort_order"`
 }
@@ -241,8 +243,22 @@ func (h *AdminLotteryHandler) AdminUpdatePrize(c *gin.Context) {
 		MinTier:     req.MinTier,
 		TierWeights: req.TierWeights,
 		Stock:       req.Stock,
+		ResetStock:  req.ResetStock,
 		Enabled:     req.Enabled,
 		SortOrder:   req.SortOrder,
+	}
+	if req.ResetStock {
+		payload := struct {
+			PrizeID int64 `json:"prize_id"`
+			AdminUpdatePrizeRequest
+		}{PrizeID: id, AdminUpdatePrizeRequest: req}
+		executeAdminIdempotentJSON(c, "admin.lottery.reset_prize_stock", payload, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
+			if err := h.lotteryService.AdminUpdatePrize(ctx, id, input); err != nil {
+				return nil, err
+			}
+			return gin.H{"updated": true}, nil
+		})
+		return
 	}
 	if err := h.lotteryService.AdminUpdatePrize(c.Request.Context(), id, input); err != nil {
 		response.ErrorFrom(c, err)

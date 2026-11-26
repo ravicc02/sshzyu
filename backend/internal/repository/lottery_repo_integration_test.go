@@ -173,6 +173,57 @@ func (s *LotteryRepoSuite) TestDeductStockConcurrentExactlyStockTimes() {
 	_ = prizes
 }
 
+func (s *LotteryRepoSuite) TestAdminResetSoldOutPrizeStock() {
+	activity := s.createActiveActivity("Stock reset")
+	user := s.createUser("lottery-reset-stock@test.local", service.StatusActive)
+	stock := 1
+	prize, err := s.client.LotteryPrize.Create().
+		SetActivityID(activity.ID).
+		SetName("Limited quota").
+		SetPrizeType(service.LotteryPrizeTypeQuota).
+		SetStock(stock).
+		Save(s.ctx)
+	s.Require().NoError(err)
+	ok, err := s.repo.DeductPrizeStock(s.ctx, prize.ID)
+	s.Require().NoError(err)
+	s.Require().True(ok)
+	draw := &service.LotteryDrawRecord{
+		UserID: user.ID, ActivityID: activity.ID, PrizeID: &prize.ID,
+		PrizeName: prize.Name, PrizeType: prize.PrizeType, RulesVersion: activity.RulesVersion,
+		Source: service.LotteryDrawSourceFirst, IdempotencyKey: "stock-reset-history",
+		FulfillmentStatus: service.LotteryFulfillmentGranted,
+	}
+	s.Require().NoError(s.repo.CreateDraw(s.ctx, draw))
+
+	svc := s.newService()
+	s.Require().Error(svc.AdminUpdatePrize(s.ctx, prize.ID, service.LotteryPrizeUpdateInput{ResetStock: true}))
+	s.Require().NoError(svc.AdminUpdatePrize(s.ctx, prize.ID, service.LotteryPrizeUpdateInput{Stock: &stock}))
+	ok, err = s.repo.DeductPrizeStock(s.ctx, prize.ID)
+	s.Require().NoError(err)
+	s.False(ok, "ordinary edits must preserve the issued counter")
+
+	s.Require().NoError(svc.AdminUpdatePrize(s.ctx, prize.ID, service.LotteryPrizeUpdateInput{
+		Stock: &stock, ResetStock: true,
+	}))
+	refilled, err := s.repo.GetPrizeByID(s.ctx, prize.ID)
+	s.Require().NoError(err)
+	s.Equal(stock, refilled.Stock)
+	s.Zero(refilled.StockIssued)
+	s.True(refilled.InStock())
+	ok, err = s.repo.DeductPrizeStock(s.ctx, prize.ID)
+	s.Require().NoError(err)
+	s.True(ok, "the same quota must be available again after reset")
+	ok, err = s.repo.DeductPrizeStock(s.ctx, prize.ID)
+	s.Require().NoError(err)
+	s.False(ok, "the refilled quota must still cap issuance")
+
+	preserved, err := s.repo.GetDrawByIdempotencyKey(s.ctx, user.ID, draw.IdempotencyKey)
+	s.Require().NoError(err)
+	s.Require().NotNil(preserved)
+	s.Equal(draw.ID, preserved.ID)
+	s.Equal(service.LotteryFulfillmentGranted, preserved.FulfillmentStatus)
+}
+
 // --- 抽奖流水幂等唯一约束 ---
 
 func (s *LotteryRepoSuite) TestCreateDrawIdempotencyConflict() {

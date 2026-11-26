@@ -380,6 +380,9 @@ func (r *lotteryRepository) UpdatePrize(ctx context.Context, id int64, input ser
 	if input.Stock != nil {
 		builder.SetStock(*input.Stock)
 	}
+	if input.ResetStock {
+		builder.SetStockIssued(0)
+	}
 	if input.Enabled != nil {
 		builder.SetEnabled(*input.Enabled)
 	}

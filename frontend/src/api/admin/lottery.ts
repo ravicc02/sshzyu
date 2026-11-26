@@ -75,7 +75,7 @@ export interface AdminLotteryPrize {
   tier_weights: Record<string, number>
   /** 总配额, -1 表示无限 */
   stock: number
-  /** 已发放数量, 可用量 = stock - stock_issued */
+  /** 本轮已发放数量，重置库存后从 0 开始计数。 */
   stock_issued: number
   enabled: boolean
   sort_order: number
@@ -100,6 +100,7 @@ export interface AdminUpdatePrizeRequest {
   min_tier?: number
   tier_weights?: Record<string, number>
   stock?: number
+  reset_stock?: boolean
   enabled?: boolean
   sort_order?: number
 }
@@ -187,9 +188,14 @@ export async function updateActivity(
 /** 更新奖品配置(局部更新,只传需要修改的字段) */
 export async function updatePrize(
   id: number,
-  request: AdminUpdatePrizeRequest
+  request: AdminUpdatePrizeRequest,
+  idempotencyKey?: string
 ): Promise<{ updated: boolean }> {
-  const { data } = await apiClient.put<{ updated: boolean }>(`/admin/lottery/prizes/${id}`, request)
+  const { data } = await apiClient.put<{ updated: boolean }>(
+    `/admin/lottery/prizes/${id}`,
+    request,
+    idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+  )
   return data
 }
 

@@ -964,18 +964,31 @@ func (s *LotteryService) AdminUpdatePrize(ctx context.Context, prizeID int64, in
 		return infraerrors.BadRequest("LOTTERY_WEIGHT_BATCH_REQUIRED",
 			"save lottery probabilities, enabled status and min tier through the activity batch endpoint")
 	}
+	if err := validateLotteryPrizeUpdate(input); err != nil {
+		return err
+	}
 	prize, err := s.repo.GetPrizeByID(ctx, prizeID)
 	if err != nil {
 		return err
 	}
-	if err := validateLotteryPrizeUpdate(input); err != nil {
+
+	tx, err := s.entClient.Tx(ctx)
+	if err != nil {
+		return fmt.Errorf("lottery begin prize update tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	txCtx := dbent.NewTxContext(ctx, tx)
+	// 先写活动行，再写奖品行，保持与概率批量更新相同的加锁顺序。
+	if _, err := s.repo.BumpActivityRulesVersion(txCtx, prize.ActivityID); err != nil {
 		return err
 	}
-	if err := s.repo.UpdatePrize(ctx, prizeID, input); err != nil {
+	if err := s.repo.UpdatePrize(txCtx, prizeID, input); err != nil {
 		return err
 	}
-	_, err = s.repo.BumpActivityRulesVersion(ctx, prize.ActivityID)
-	return err
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("lottery commit prize update: %w", err)
+	}
+	return nil
 }
 
 // AdminUpdatePrizeWeights 原子保存活动内全部奖品的概率配置。每一档可参与
@@ -1082,8 +1095,11 @@ func cloneLotteryTierWeights(source map[string]int) map[string]int {
 }
 
 func validateLotteryPrizeUpdate(input LotteryPrizeUpdateInput) error {
-	if input.Stock != nil && *input.Stock < -1 {
-		return infraerrors.BadRequest("LOTTERY_INVALID_STOCK", "stock must be >= -1")
+	if input.Stock != nil && (*input.Stock < -1 || *input.Stock > math.MaxInt32) {
+		return infraerrors.BadRequest("LOTTERY_INVALID_STOCK", "stock must be between -1 and 2147483647")
+	}
+	if input.ResetStock && (input.Stock == nil || *input.Stock <= 0) {
+		return infraerrors.BadRequest("LOTTERY_INVALID_STOCK_RESET", "resetting stock requires a positive total stock")
 	}
 	if input.Weight != nil && *input.Weight < 0 {
 		return infraerrors.BadRequest("LOTTERY_INVALID_WEIGHT", "weight must be >= 0")

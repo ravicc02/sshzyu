@@ -479,6 +479,8 @@
       :show="showPrizeDialog"
       :title="t('admin.lottery.editPrizeTitle')"
       width="wide"
+      :close-on-escape="!savingPrize"
+      :show-close-button="!savingPrize"
       @close="closePrizeEdit"
     >
       <form v-if="prizeForm" @submit.prevent="handleSavePrize" class="space-y-4">
@@ -500,20 +502,29 @@
             <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('admin.lottery.probabilityManagedSeparately') }}</p>
           </div>
           <div>
-            <label class="input-label">{{ t('admin.lottery.prizeStock') }}</label>
-            <input v-model.number="prizeForm.stock" type="number" min="-1" class="input" />
+            <label for="lottery-prize-stock" class="input-label">{{ t('admin.lottery.prizeStock') }}</label>
+            <input id="lottery-prize-stock" v-model.number="prizeForm.stock" type="number" min="-1" max="2147483647" class="input" required />
             <p class="input-hint">{{ t('admin.lottery.prizeStockHint') }}</p>
           </div>
           <div>
             <label class="input-label">{{ t('admin.lottery.prizeSortOrder') }}</label>
             <input v-model.number="prizeForm.sort_order" type="number" class="input" />
           </div>
-
         </div>
 
+        <div>
+          <label class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
+            <input v-model="prizeForm.resetStock" type="checkbox" class="h-4 w-4"
+              :disabled="savingPrize || !(prizeForm.stock > 0)" aria-describedby="lottery-reset-stock-hint" />
+            {{ t('admin.lottery.prizeResetStock') }}
+          </label>
+          <p id="lottery-reset-stock-hint" class="input-hint">
+            {{ t(prizeForm.stock > 0 ? 'admin.lottery.prizeResetStockHint' : 'admin.lottery.prizeResetStockNeedsPositive') }}
+          </p>
+        </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" @click="closePrizeEdit" class="btn btn-secondary">{{ t('common.cancel') }}</button>
+          <button type="button" @click="closePrizeEdit" :disabled="savingPrize" class="btn btn-secondary">{{ t('common.cancel') }}</button>
           <button type="submit" :disabled="savingPrize" class="btn btn-primary">{{ t('common.save') }}</button>
         </div>
       </form>
@@ -1085,8 +1096,10 @@ const prizeForm = ref<{
   prize_type: AdminLotteryPrize['prize_type']
   value: number
   stock: number
+  resetStock: boolean
   sort_order: number
 } | null>(null)
+let prizeResetAttempt: { payload: string; key: string } | null = null
 
 function openPrizeEdit(row: AdminLotteryPrize) {
   editingPrizeId.value = row.id
@@ -1095,6 +1108,7 @@ function openPrizeEdit(row: AdminLotteryPrize) {
     prize_type: row.prize_type,
     value: row.value,
     stock: row.stock,
+    resetStock: false,
     sort_order: row.sort_order
   }
   showPrizeDialog.value = true
@@ -1104,19 +1118,36 @@ function closePrizeEdit() {
   showPrizeDialog.value = false
   editingPrizeId.value = null
   prizeForm.value = null
+  prizeResetAttempt = null
 }
 
 async function handleSavePrize() {
-  if (!prizeForm.value || editingPrizeId.value == null) return
+  const form = prizeForm.value
+  const id = editingPrizeId.value
+  if (!form || id == null || savingPrize.value) return
+
+  const resetStock = form.resetStock && form.stock > 0
+  const request = {
+    name: form.name,
+    prize_type: form.prize_type,
+    value: form.value,
+    stock: form.stock,
+    sort_order: form.sort_order,
+    ...(resetStock ? { reset_stock: true } : {})
+  }
+  let idempotencyKey: string | undefined
+  if (resetStock) {
+    const payload = JSON.stringify({ id, request })
+    if (prizeResetAttempt?.payload !== payload) {
+      const key = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+      prizeResetAttempt = { payload, key }
+    }
+    idempotencyKey = prizeResetAttempt.key
+  }
+
   savingPrize.value = true
   try {
-    await updatePrize(editingPrizeId.value, {
-      name: prizeForm.value.name,
-      prize_type: prizeForm.value.prize_type,
-      value: prizeForm.value.value,
-      stock: prizeForm.value.stock,
-      sort_order: prizeForm.value.sort_order
-    })
+    await updatePrize(id, request, idempotencyKey)
     appStore.showSuccess?.(t('admin.lottery.saveSuccess'))
     closePrizeEdit()
     await loadPrizes()
