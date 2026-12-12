@@ -554,7 +554,7 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 				VideoResolution:      result.VideoResolution,
 				VideoDurationSeconds: result.VideoDurationSeconds,
 				OriginalModel:        clientRequestedModel(c, requestModel),
-				HasReferenceVideo:    videoAPIRequest.HasReferenceVideo,
+				HasReferenceVideo:    endpoint.IsVideoAPI() && result.HasReferenceVideo,
 				// Wall-clock start for usage duration_ms: create accepted → first done discovery.
 				CreatedAt: videoCreateStartedAt,
 			}

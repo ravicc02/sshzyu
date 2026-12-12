@@ -401,6 +401,25 @@ func TestGrokMediaVideoLookupOwnerIsolation(t *testing.T) {
 	}
 }
 
+func TestVideoAPICompletionUsesCreateTimeBillingModelOnce(t *testing.T) {
+	h, _, bindings, _ := newGrokMediaSlotHandler(t, false, false)
+	ctx := t.Context()
+	key := &service.APIKey{ID: 20}
+	subject := middleware2.AuthSubject{UserID: 10}
+	const taskID, model = "vid_task", "seedance-2.0-fast-903"
+	require.NoError(t, h.gatewayService.StoreGrokVideoPendingBilling(ctx, taskID, subject.UserID, key.ID, service.GrokVideoPendingBilling{
+		Model: model, BillingModel: model, VideoDurationSeconds: 7, VideoResolution: "720p",
+	}))
+	status := &service.OpenAIForwardResult{ResponseID: taskID, BillingModel: taskID, VideoCount: 1}
+	bill := prepareVideoAPICompletionBilling(ctx, h, zap.NewNop(), key, subject, taskID, status)
+	require.NotNil(t, bill)
+	require.Equal(t, model, bill.BillingModel)
+	require.Equal(t, 7, bill.VideoDurationSeconds)
+	require.Equal(t, service.StableVideoAPIBillingRequestID(taskID), bill.RequestID)
+	require.Nil(t, prepareVideoAPICompletionBilling(ctx, h, zap.NewNop(), key, subject, taskID, status))
+	require.Len(t, bindings.billed, 1)
+}
+
 func TestGrokMediaVideoCompletionStillClaimsBillingOnce(t *testing.T) {
 	h, _, bindings, _ := newGrokMediaSlotHandler(t, false, false)
 	c, _ := grokMediaSlotContext(context.Background(), false)

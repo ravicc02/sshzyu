@@ -196,6 +196,17 @@ func TestGatewayRoutesGrokImagesAndVideosPathsAreRegistered(t *testing.T) {
 	}
 }
 
+func TestGatewayRoutesVideoStatusAlias(t *testing.T) {
+	router := newGatewayRoutesTestRouter(service.PlatformVideo)
+	for _, path := range []string{"/v1/videos/vid_task", "/v1/tasks/vid_task"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusInternalServerError, w.Code, "path=%s", path)
+		require.Contains(t, w.Body.String(), "User context not found")
+	}
+}
+
 func TestGatewayRoutesGrokCustomVoiceCRUDPathsAreRegistered(t *testing.T) {
 	router := newGatewayRoutesTestRouter(service.PlatformGrok)
 	registered := make(map[string]bool)

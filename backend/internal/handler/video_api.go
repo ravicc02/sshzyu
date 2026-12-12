@@ -30,11 +30,13 @@ func prepareVideoAPICompletionBilling(
 	if err != nil {
 		reqLog.Warn("video_api.pending_billing_load_failed", zap.String("request_id", taskRequestID), zap.Error(err))
 	}
-	model := firstNonEmptyString(statusResult.BillingModel, statusResult.Model)
+	// 优先使用创建时保留的计费模型，避免状态响应缺少模型或返回别名时误计费。
+	model := ""
 	if pending != nil {
-		model = firstNonEmptyString(model, pending.BillingModel, pending.Model, pending.OriginalModel)
+		model = firstNonEmptyString(pending.BillingModel, pending.Model, pending.OriginalModel)
 	}
-	if model == "" {
+	model = firstNonEmptyString(model, statusResult.BillingModel, statusResult.Model)
+	if model == "" || model == taskRequestID {
 		reqLog.Error("video_api.billing_skipped_missing_model", zap.String("request_id", taskRequestID))
 		return nil
 	}

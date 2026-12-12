@@ -74,6 +74,8 @@ type VideoAPIAccountConfig struct {
 	TokenUsagePaths        []string `json:"token_usage_paths"`
 	DurationSecondsPaths   []string `json:"duration_seconds_paths"`
 	ResolutionPaths        []string `json:"resolution_paths"`
+
+	mikoto bool
 }
 
 func DefaultVideoAPIAccountConfig() VideoAPIAccountConfig {
@@ -101,7 +103,11 @@ func (a *Account) GetVideoAPIAccountConfig() VideoAPIAccountConfig {
 	if a == nil || a.Credentials == nil {
 		return DefaultVideoAPIAccountConfig()
 	}
-	return NormalizeVideoAPIAccountConfig(a.Credentials["video_api_config"])
+	cfg := NormalizeVideoAPIAccountConfig(a.Credentials["video_api_config"])
+	if base, err := url.Parse(a.GetOpenAIBaseURL()); err == nil {
+		cfg.mikoto = strings.EqualFold(base.Hostname(), "api.mikoto.vip")
+	}
+	return cfg
 }
 
 func NormalizeVideoAPIAccountConfig(raw any) VideoAPIAccountConfig {
@@ -263,6 +269,10 @@ type VideoAPIRequestInfo struct {
 }
 
 func ParseVideoAPIRequest(body []byte) (VideoAPIRequestInfo, error) {
+	return parseVideoAPIRequest(body, false)
+}
+
+func parseVideoAPIRequest(body []byte, strictDuration bool) (VideoAPIRequestInfo, error) {
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return VideoAPIRequestInfo{}, fmt.Errorf("request body must be valid JSON")
 	}
@@ -274,7 +284,7 @@ func ParseVideoAPIRequest(body []byte) (VideoAPIRequestInfo, error) {
 	if prompt == "" {
 		return VideoAPIRequestInfo{}, fmt.Errorf("prompt is required")
 	}
-	duration, hasDuration, err := videoAPIRequestDurationSeconds(body)
+	duration, hasDuration, err := videoAPIRequestDurationSeconds(body, strictDuration)
 	if err != nil {
 		return VideoAPIRequestInfo{}, err
 	}
@@ -312,7 +322,7 @@ func (r VideoAPIRequestInfo) ModerationBody() []byte {
 	return out
 }
 
-func videoAPIRequestDurationSeconds(body []byte) (int, bool, error) {
+func videoAPIRequestDurationSeconds(body []byte, strict bool) (int, bool, error) {
 	seconds := int64(0)
 	duration := int64(0)
 	for _, path := range []string{"seconds", "duration"} {
@@ -321,8 +331,17 @@ func videoAPIRequestDurationSeconds(body []byte) (int, bool, error) {
 			continue
 		}
 		parsed, ok := videoAPIResultInt(value)
+		if strict {
+			// 旧客户端可以传整数字符串；转发给 Mikoto 时统一为 JSON 整数。
+			var err error
+			parsed, err = strconv.ParseInt(strings.TrimSpace(value.String()), 10, 64)
+			ok = err == nil && parsed > 0
+		}
 		if !ok {
 			return 0, false, fmt.Errorf("%s must be a positive integer", path)
+		}
+		if strict && parsed > MaxVideoAPIDurationSeconds {
+			return 0, false, fmt.Errorf("%s must be at most %d seconds", path, MaxVideoAPIDurationSeconds)
 		}
 		if path == "seconds" {
 			seconds = parsed
@@ -341,6 +360,70 @@ func videoAPIRequestDurationSeconds(body []byte) (int, bool, error) {
 		return DefaultVideoAPIDurationSeconds, false, nil
 	}
 	return normalizeVideoAPIDurationSeconds(int(value)), true, nil
+}
+
+// toMikotoVideoCreateBody 将本站旧字段转为 Mikoto 文档字段；同时传入时保留文档字段。
+func toMikotoVideoCreateBody(body []byte, duration int) ([]byte, error) {
+	out, err := sjson.SetBytes(body, "duration", duration)
+	if err != nil {
+		return nil, err
+	}
+	out, err = sjson.DeleteBytes(out, "seconds")
+	if err != nil {
+		return nil, err
+	}
+	for _, fields := range [][2]string{
+		{"aspect_ratio", "ratio"}, {"image_urls", "images"}, {"video_urls", "videos"}, {"audio_urls", "audios"},
+	} {
+		alias, canonical := fields[0], fields[1]
+		value := gjson.GetBytes(out, alias)
+		if !value.Exists() {
+			continue
+		}
+		if !gjson.GetBytes(out, canonical).Exists() {
+			out, err = sjson.SetRawBytes(out, canonical, []byte(value.Raw))
+			if err != nil {
+				return nil, err
+			}
+		}
+		out, err = sjson.DeleteBytes(out, alias)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func validateMikotoVideoCreateBody(body []byte) (hasReferences bool, err error) {
+	for _, field := range []string{"model", "prompt", "ratio", "resolution"} {
+		if value := gjson.GetBytes(body, field); value.Exists() && value.Type != gjson.String {
+			return false, fmt.Errorf("%s must be a string", field)
+		}
+	}
+	if value := gjson.GetBytes(body, "generate_audio"); value.Exists() && value.Type != gjson.True && value.Type != gjson.False {
+		return false, fmt.Errorf("generate_audio must be a boolean")
+	}
+	for _, field := range []string{"images", "videos", "audios"} {
+		value := gjson.GetBytes(body, field)
+		if !value.Exists() {
+			continue
+		}
+		if !value.IsArray() {
+			return false, fmt.Errorf("%s must be an array of media URLs", field)
+		}
+		for _, item := range value.Array() {
+			if item.Type != gjson.String || !isMikotoVideoMediaURL(item.String()) {
+				return false, fmt.Errorf("%s must contain direct HTTP or HTTPS media URLs without credentials", field)
+			}
+			hasReferences = true
+		}
+	}
+	return hasReferences, nil
+}
+
+func isMikotoVideoMediaURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && parsed.Hostname() != "" && parsed.User == nil && (parsed.Scheme == "https" || parsed.Scheme == "http")
 }
 
 // videoAPIRequestHasReferenceMaterial 判断请求是否携带参考素材。
@@ -474,15 +557,25 @@ func extractVideoAPIStatusMetadata(body []byte, cfg VideoAPIAccountConfig, pendi
 	if len(body) == 0 || !gjson.ValidBytes(body) {
 		return meta
 	}
-	meta.Status = strings.ToLower(strings.TrimSpace(firstVideoAPIString(body, cfg.StatusPaths)))
+	if cfg.mikoto {
+		meta.Status = firstVideoAPIString(body, []string{"data.status"})
+		meta.ContentURL = firstVideoAPIString(body, []string{"data.result.video_url"})
+	}
+	meta.Status = strings.ToLower(firstNonEmpty(meta.Status, firstVideoAPIString(body, cfg.StatusPaths)))
 	if progress, ok := firstVideoAPIInt(body, cfg.ProgressPaths); ok {
 		meta.Progress = progress
 	}
 	meta.Completed = videoAPIValueIn(meta.Status, cfg.CompletedValues)
 	meta.Failed = videoAPIValueIn(meta.Status, cfg.FailedValues)
-	meta.Model = strings.TrimSpace(firstVideoAPIString(body, []string{"model", "data.model"}))
-	meta.ContentURL = strings.TrimSpace(firstVideoAPIString(body, cfg.ContentURLPaths))
-	if meta.ContentURL != "" {
+	meta.Model = firstVideoAPIString(body, []string{"model", "data.model"})
+	if meta.Model == strings.TrimSpace(requestID) {
+		meta.Model = ""
+	}
+	meta.ContentURL = firstNonEmpty(meta.ContentURL, firstVideoAPIString(body, cfg.ContentURLPaths))
+	// Mikoto 必须既报告完成态，又提供有效成品直链，才视为可结算。
+	if cfg.mikoto {
+		meta.Completed = meta.Completed && !meta.Failed && isMikotoVideoMediaURL(meta.ContentURL)
+	} else if !meta.Failed && meta.ContentURL != "" {
 		meta.Completed = true
 	}
 	if tokens, ok := firstVideoAPIInt(body, cfg.TokenUsagePaths); ok {
@@ -516,9 +609,6 @@ func extractVideoAPIStatusMetadata(body []byte, cfg VideoAPIAccountConfig, pendi
 		if meta.DurationSeconds <= 0 {
 			meta.DurationSeconds = cfg.DefaultDurationSeconds
 		}
-	}
-	if strings.TrimSpace(meta.Model) == "" {
-		meta.Model = strings.TrimSpace(requestID)
 	}
 	return meta
 }
@@ -643,11 +733,11 @@ func (s *OpenAIGatewayService) ForwardVideoAPI(
 	}
 	requestInfo := VideoAPIRequestInfo{}
 	if endpoint == VideoAPIEndpointCreate {
-		requestInfo, err = ParseVideoAPIRequest(body)
+		requestInfo, err = parseVideoAPIRequest(body, cfg.mikoto)
 		if err != nil {
-			return nil, err
+			return nil, &GrokMediaInputValidationError{Reason: err.Error()}
 		}
-		if !requestInfo.HasResolution {
+		if !requestInfo.HasResolution && !cfg.mikoto {
 			requestInfo.Resolution = cfg.DefaultResolution
 			body, err = sjson.SetBytes(body, "resolution", requestInfo.Resolution)
 			if err != nil {
@@ -656,6 +746,18 @@ func (s *OpenAIGatewayService) ForwardVideoAPI(
 		}
 		if !requestInfo.HasDuration {
 			requestInfo.DurationSeconds = normalizeVideoAPIDurationSeconds(cfg.DefaultDurationSeconds)
+		}
+		if cfg.mikoto {
+			body, err = toMikotoVideoCreateBody(body, requestInfo.DurationSeconds)
+			if err != nil {
+				return nil, fmt.Errorf("normalize Mikoto video API request: %w", err)
+			}
+			requestInfo.HasReferenceVideo, err = validateMikotoVideoCreateBody(body)
+			if err != nil {
+				return nil, &GrokMediaInputValidationError{Reason: err.Error()}
+			}
+			contentType = "application/json"
+		} else if !requestInfo.HasDuration {
 			body, err = sjson.SetBytes(body, "seconds", requestInfo.DurationSeconds)
 			if err != nil {
 				return nil, fmt.Errorf("set video API default duration: %w", err)
@@ -678,6 +780,9 @@ func (s *OpenAIGatewayService) ForwardVideoAPI(
 	}
 	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 	defer releaseUpstreamCtx()
+	if cfg.mikoto {
+		upstreamCtx = WithHTTPUpstreamRedirectsDisabled(upstreamCtx)
+	}
 	req, err := http.NewRequestWithContext(upstreamCtx, endpoint.httpMethod(), targetURL, reader)
 	if err != nil {
 		return nil, err
@@ -707,11 +812,14 @@ func (s *OpenAIGatewayService) ForwardVideoAPI(
 	if resp.StatusCode >= 400 {
 		return s.handleErrorResponse(ctx, resp, c, account, body, requestInfo.Model)
 	}
+	if cfg.mikoto && resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("Mikoto video API redirect is not allowed")
+	}
 	respBody, err := ReadUpstreamResponseBody(resp.Body, s.cfg, c, openAITooLargeError)
 	if err != nil {
 		return nil, err
 	}
-	if endpoint == VideoAPIEndpointStatus {
+	if endpoint == VideoAPIEndpointStatus && !cfg.mikoto {
 		respBody = rewriteVideoAPIContentURLs(respBody, cfg, requestID, grokMediaContentProxyURL(c, requestID))
 	}
 	writeGrokMediaResponse(c, resp, respBody, s.responseHeaderFilter)
@@ -730,7 +838,10 @@ func (s *OpenAIGatewayService) ForwardVideoAPI(
 		result.UpstreamModel = requestInfo.Model
 	}
 	if endpoint == VideoAPIEndpointCreate {
-		result.ResponseID = firstVideoAPIString(respBody, cfg.TaskIDPaths)
+		if cfg.mikoto {
+			result.ResponseID = firstVideoAPIString(respBody, []string{"task_id"})
+		}
+		result.ResponseID = firstNonEmpty(result.ResponseID, firstVideoAPIString(respBody, cfg.TaskIDPaths))
 		result.VideoResolution = requestInfo.Resolution
 		if result.VideoResolution == "" {
 			result.VideoResolution = cfg.DefaultResolution
@@ -788,7 +899,11 @@ func (s *OpenAIGatewayService) forwardVideoAPIContent(
 	}
 	upstreamCtx, releaseUpstreamCtx := detachUpstreamContext(ctx)
 	defer releaseUpstreamCtx()
-	statusReq, err := http.NewRequestWithContext(upstreamCtx, http.MethodGet, statusURL, http.NoBody)
+	statusCtx := upstreamCtx
+	if cfg.mikoto {
+		statusCtx = WithHTTPUpstreamRedirectsDisabled(statusCtx)
+	}
+	statusReq, err := http.NewRequestWithContext(statusCtx, http.MethodGet, statusURL, http.NoBody)
 	if err != nil {
 		return nil, err
 	}
@@ -809,20 +924,38 @@ func (s *OpenAIGatewayService) forwardVideoAPIContent(
 	if statusResp.StatusCode >= 400 {
 		return s.handleErrorResponse(ctx, statusResp, c, account, body)
 	}
+	if cfg.mikoto && statusResp.StatusCode >= 300 {
+		return nil, fmt.Errorf("Mikoto video API status redirect is not allowed")
+	}
 	statusBody, err := ReadUpstreamResponseBody(statusResp.Body, s.cfg, c, openAITooLargeError)
 	if err != nil {
 		return nil, err
 	}
 	meta := extractVideoAPIStatusMetadata(statusBody, cfg, nil, requestID)
 	contentURL := strings.TrimSpace(meta.ContentURL)
+	contentCtx := upstreamCtx
 	signedContent := contentURL != "" && !sameURLOrigin(contentURL, account.GetOpenAIBaseURL())
+	if cfg.mikoto {
+		if !meta.Completed || contentURL == "" {
+			c.JSON(http.StatusConflict, gin.H{"error": gin.H{
+				"type": "video_content_unavailable", "message": "Video content is not available; query the original task for its status",
+			}})
+			return &OpenAIForwardResult{ResponseID: strings.TrimSpace(requestID)}, nil
+		}
+		if !isMikotoVideoMediaURL(contentURL) {
+			return nil, fmt.Errorf("Mikoto video content URL is invalid")
+		}
+		// 成品直链不带上游凭证，代理下载时只连接公网地址，重定向也需校验。
+		signedContent = true
+		contentCtx = WithHTTPUpstreamPublicHostsOnly(contentCtx)
+	}
 	if contentURL == "" {
 		contentURL, err = buildVideoAPIURL(account, cfg, VideoAPIEndpointContent, requestID)
 		if err != nil {
 			return nil, err
 		}
 	}
-	contentReq, err := http.NewRequestWithContext(upstreamCtx, http.MethodGet, contentURL, http.NoBody)
+	contentReq, err := http.NewRequestWithContext(contentCtx, http.MethodGet, contentURL, http.NoBody)
 	if err != nil {
 		return nil, err
 	}
