@@ -145,3 +145,7 @@ sshzyu-media-skills/evaluations/runs/**/*.webp
 # 2026-11-18 视频参数/分辨率调试运行：流水 JSON 内联 base64 参考图且含大媒体，
 # 属本地排查证据，仅保留本地不入库
 sshzyu-media-skills/evaluations/runs/2026-11-18-*/
+
+# 2026-12-05 codex 号池 key 批量测试与本地代理：含明文 APIKEY、余额与熔断状态，
+# 属敏感凭据，仅本地保留，禁止入库
+codex hao/
