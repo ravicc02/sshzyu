@@ -19,6 +19,8 @@
             : 'bg-gray-300 dark:bg-dark-600',
         ]"
         :aria-label="t('admin.groups.codexModelsManifest.enable')"
+        role="switch"
+        :aria-checked="config.enabled"
         @click="emitUpdate({ enabled: !config.enabled })"
       >
         <span
@@ -125,6 +127,8 @@
               : 'bg-gray-300 dark:bg-dark-600',
           ]"
           :aria-label="t('admin.groups.codexModelsManifest.fallback')"
+          role="switch"
+          :aria-checked="config.fallback_to_scheduler"
           @click="
             emitUpdate({
               fallback_to_scheduler: !config.fallback_to_scheduler,
@@ -179,6 +183,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Icon from "@/components/icons/Icon.vue";
+import Toggle from "@/components/common/Toggle.vue";
 import { useKeyedDebouncedSearch } from "@/composables/useKeyedDebouncedSearch";
 import { adminAPI } from "@/api/admin";
 import type { CodexModelsManifestConfig } from "@/types";
