@@ -1,12 +1,12 @@
 {
   "upstream_repository": "Wei-Shaw/sub2api",
-  "upstream_release": "v0.2.25",
-  "upstream_commit": "348997267d756eab5729bb6b78a275a15d18796a",
-  "upstream_release_url": "https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.25",
-  "local_build_version": "0.2.25-r1",
-  "integration_commit": "ff42c851da6d29ba74f45225fb7e5eb1d97c5266",
-  "integrated_at": "2026-11-24",
-  "verified_at": "2026-11-24",
-  "note": "Integrates the official v0.2.24 and v0.2.25 delta (125 commits) over v0.2.23 with local customizations preserved. No added or changed migrations. Includes the SSHZY Anthropic inline-system and tool-turn fidelity fix.",
+  "upstream_release": "v0.2.29",
+  "upstream_commit": "b0d97176144fddc6e860a011bb43e10397650165",
+  "upstream_release_url": "https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29",
+  "local_build_version": "0.2.29-r1",
+  "integration_commit": "4fcb06072",
+  "integrated_at": "2026-12-14",
+  "verified_at": "2026-12-14",
+  "note": "Integrates the official v0.2.25 -> v0.2.29 delta (500 commits, 744 paths) over v0.2.25 with local customizations preserved. Adds migration 243_ollama_cloud_channel_monitor_provider.sql. Keeps local Mikoto video/Seedream image gateway, Agent continuation binding, OAuth-priority scheduling and lottery/subscription features.",
   "integration_status": "committed"
 }
