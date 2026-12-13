@@ -174,7 +174,11 @@ func (s *OpenAIGatewayService) observeOpenAIAccountHealthFailure(account *Accoun
 	}
 	if isOpenAIAccountCongestionFailure(err) {
 		var failure *UpstreamFailoverError
-		if errors.As(err, &failure) && failure.StatusCode == http.StatusServiceUnavailable {
+		// 容量降载（server_is_overloaded / slow_down）是请求级瞬时信号，不是账号级
+		// 故障：上游给出明确的短 Retry-After 时，同账号有界重试必须保留，否则会把
+		// 本可在原账号快速重试的请求错误地切到其他账号。未给出 Retry-After 的
+		// 容量降载没有重试依据，仍按账号级拥塞切换账号。
+		if errors.As(err, &failure) && failure.StatusCode == http.StatusServiceUnavailable && failure.UpstreamRetryAfter <= 0 {
 			failure.RetryableOnSameAccount = false
 		}
 		return false

@@ -22,7 +22,10 @@ function getDefaultLocale(): LocaleCode {
     return saved
   }
 
-  const browserLang = navigator.language.toLowerCase()
+  // 测试环境（jsdom）或非浏览器宿主可能没有 navigator.language，退回默认语言。
+  const browserLang = typeof navigator !== 'undefined' && typeof navigator.language === 'string'
+    ? navigator.language.toLowerCase()
+    : ''
   if (browserLang.startsWith('zh')) {
     return 'zh'
   }

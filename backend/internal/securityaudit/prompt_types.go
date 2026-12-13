@@ -72,6 +72,8 @@ const (
 
 type Request struct {
 	RequestID  string
+	AccountID  int64
+	SkipLegacy bool
 	UserID     int64
 	Username   string
 	UserEmail  string

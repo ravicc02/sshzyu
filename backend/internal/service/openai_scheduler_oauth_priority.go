@@ -131,9 +131,9 @@ func (s *defaultOpenAIAccountScheduler) tryOAuthPreferredStickyEscape(ctx contex
 
 // The legacy scheduler uses the same OAuth-first admission contract. Reuse its
 // own eligibility/DB/slot checks; a preferred-pool probe never binds a session.
-func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, group *int64, platform, session, model string, excluded map[int64]struct{}, compact bool, capability OpenAIEndpointCapability, tokenCost bool) (*AccountSelectionResult, error) {
+func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, group *int64, platform, session, model string, excluded map[int64]struct{}, compact bool, capability OpenAIEndpointCapability, tokenCost bool) (context.Context, *AccountSelectionResult, error) {
 	if NormalizeOpenAICompatiblePlatform(platform) != PlatformOpenAI || preserveOpenAIGuardianParentBinding(ctx, session) {
-		return nil, nil
+		return ctx, nil, nil
 	}
 	// Keep a usable OAuth binding warm, but do not let an invalid or full one
 	// bypass the other OAuth candidates and jump straight to a mixed score pool.
@@ -142,19 +142,19 @@ func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, gro
 			account := s.tryStickySessionHit(ctx, group, platform, session, model, excluded, compact, id, capability)
 			if account != nil && account.IsOpenAIOAuth() {
 				if slot, slotErr := s.tryAcquireAccountSlot(ctx, account.ID, account.Concurrency); slotErr == nil && slot != nil && slot.Acquired {
-					selected, selectErr := s.newAcquiredSelectionResult(ctx, account, slot.ReleaseFunc)
+					selected, selectErr := s.newAcquiredSelectionResult(ctx, group, account, slot.ReleaseFunc)
 					if selectErr != nil {
-						return nil, selectErr
+						return ctx, nil, selectErr
 					}
 					_ = s.refreshStickySessionTTL(ctx, group, session, openaiStickySessionTTL)
-					return markStickySessionHit(selected, true), nil
+					return ctx, markStickySessionHit(selected, true), nil
 				}
 			}
 		}
 	}
 	accounts, err := s.listSchedulableAccounts(ctx, group, platform)
 	if err != nil {
-		return nil, err
+		return ctx, nil, err
 	}
 	preferredExclusions := cloneExcludedAccountIDs(excluded)
 	if preferredExclusions == nil {
@@ -170,6 +170,12 @@ func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, gro
 			count++
 		}
 	}
+	// 池内没有任何 OAuth 候选时，跳过后续探测选号：既避免空跑一次 load-balance，
+	// 也避免在下游纯 API Key 池上产生额外的账号仓储查询与计数。
+	if count == 0 {
+		// 把本次查询结果注入 ctx，供随后的普通 load-balance 复用，避免重复查询。
+		return withOpenAISchedulableAccountsPrefetch(ctx, group, platform, accounts), nil, nil
+	}
 	attempts := count
 	if s.concurrencyService != nil && s.schedulingConfig().LoadBatchEnabled && attempts > 1 {
 		// The batch implementation already probes every eligible OAuth candidate.
@@ -179,23 +185,23 @@ func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, gro
 		selected, err := s.selectAccountWithLoadAwarenessPool(ctx, group, platform, "", model, preferredExclusions, compact, capability, tokenCost)
 		if err != nil {
 			if errors.Is(err, ErrNoAvailableAccounts) || errors.Is(err, ErrNoAvailableCompactAccounts) {
-				return nil, nil
+				return ctx, nil, nil
 			}
-			return nil, err
+			return ctx, nil, err
 		}
 		if selected == nil || selected.Account == nil {
-			return nil, nil
+			return ctx, nil, nil
 		}
 		if selected.Acquired {
 			if session != "" {
 				_ = s.bindOpenAIStickySessionDuringSelection(ctx, group, session, selected.Account.ID)
 			}
-			return selected, nil
+			return ctx, selected, nil
 		}
 		if selected.ReleaseFunc != nil {
 			selected.ReleaseFunc()
 		}
 		preferredExclusions[selected.Account.ID] = struct{}{}
 	}
-	return nil, nil
+	return ctx, nil, nil
 }

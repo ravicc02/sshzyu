@@ -11,6 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// openAIStickyAccountMatchesGroup 是测试用兼容包装：本站已把该判断重构为
+// Account.matchesSchedulingGroup（带 shared simple mode 池的网关侧判断由
+// OpenAIGatewayService.openAIAccountMatchesSchedulingGroup 负责）。
+func openAIStickyAccountMatchesGroup(account *Account, groupID *int64) bool {
+	return account.matchesSchedulingGroup(groupID)
+}
+
 func fairShareAccounts() []Account {
 	return []Account{
 		{ID: 260, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true, Priority: 2, Concurrency: 100, GroupIDs: []int64{4}, Credentials: map[string]any{"model_mapping": map[string]any{"model": "model"}}},
