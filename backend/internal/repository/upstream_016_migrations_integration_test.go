@@ -75,6 +75,7 @@ func TestMigrationsUpgradeOfficial016From015PreservesCustomData(t *testing.T) {
 	require.NoError(t, err)
 	// Keep the exact published 0.2.15-r2 baseline, excluding all later additions.
 	added := map[string]bool{
+		"243_ollama_cloud_channel_monitor_provider.sql": true,
 		"242_group_i18n.sql": true, "243_gemini_cached_contents.sql": true,
 		"244_gemini_cached_contents_channel_usage.sql": true, "245_gemini_cached_contents_mutation_lease.sql": true,
 		"250_agent_workspace.sql": true, "251_agent_conversation_management.sql": true,
