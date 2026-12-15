@@ -3,7 +3,7 @@
   "upstream_release": "v0.2.29",
   "upstream_commit": "b0d97176144fddc6e860a011bb43e10397650165",
   "upstream_release_url": "https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.29",
-  "local_build_version": "0.2.29-r1",
+  "local_build_version": "0.2.29-r2",
   "integration_commit": "4fcb06072",
   "integrated_at": "2026-12-14",
   "verified_at": "2026-12-14",
