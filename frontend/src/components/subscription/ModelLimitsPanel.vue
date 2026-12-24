@@ -5,15 +5,17 @@
   <section v-if="limits.length > 0" data-test="model-limits-panel">
     <AvailableModelsPopover :limits="limits" :kind="kind">
       <span
-        class="flex min-h-[44px] w-full items-center gap-3 rounded-xl border border-gray-200/80 bg-gray-50/60 px-3.5 py-2.5 transition-colors hover:bg-gray-100/70 dark:border-dark-700 dark:bg-dark-700/30 dark:hover:bg-dark-700/60"
+        class="flex min-h-[44px] w-full flex-col gap-2 rounded-xl border border-gray-200/80 bg-gray-50/60 px-3.5 py-2.5 transition-colors hover:bg-gray-100/70 dark:border-dark-700 dark:bg-dark-700/30 dark:hover:bg-dark-700/60"
+        data-test="model-limits-summary"
       >
-        <span class="text-sm font-semibold text-gray-800 dark:text-gray-100">
+        <span class="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-test="model-limits-summary-row">
+        <span class="shrink-0 whitespace-nowrap text-sm font-semibold text-gray-800 dark:text-gray-100">
           {{ t('subscriptionModelLimits.title') }}
         </span>
-        <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-dark-800 dark:text-gray-300 dark:ring-dark-600">
+        <span class="shrink-0 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-gray-600 ring-1 ring-gray-200 dark:bg-dark-800 dark:text-gray-300 dark:ring-dark-600">
           {{ t('subscriptionModelLimits.count', { count: limits.length }) }}
         </span>
-        <span class="flex min-w-0 flex-1 items-center gap-1.5" aria-hidden="true">
+        <span class="flex shrink-0 flex-wrap items-center gap-1.5" aria-hidden="true" data-test="model-limits-logos">
           <span
             v-for="limit in limits.slice(0, 5)"
             :key="limit.model"
@@ -31,13 +33,14 @@
         </span>
         <span
           v-if="maxPercent > 0"
-          class="shrink-0 text-xs font-medium"
+          class="shrink-0 whitespace-nowrap text-xs font-medium" data-test="model-limits-max-usage"
           :class="maxPercent >= 90 ? 'text-red-600 dark:text-red-400' : maxPercent >= 70 ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'"
         >
           {{ t('subscriptionModelLimits.maxUsage', { percent: Math.round(maxPercent) }) }}
         </span>
-        <span class="hidden shrink-0 text-[11px] text-gray-400 dark:text-gray-500 sm:inline">
+        <span class="text-[11px] leading-snug text-gray-400 dark:text-gray-500">
           {{ t('subscriptionModelLimits.summaryHint') }}
+        </span>
         </span>
       </span>
     </AvailableModelsPopover>

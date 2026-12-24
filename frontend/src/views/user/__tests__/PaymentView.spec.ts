@@ -296,6 +296,28 @@ describe('PaymentView subscription plan grid', () => {
   })
 })
 
+describe('PaymentView renewal navigation', () => {
+  it('falls back to the recharge tab when the renew group has no purchasable plan', async () => {
+    routeState.path = '/purchase'
+    routeState.query = { tab: 'subscription', group: '999' }
+    getCheckoutInfo.mockReset().mockResolvedValue(checkoutInfoWithPlansFixture())
+    const wrapper = shallowMount(PaymentView, {
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Teleport: true, Transition: false } },
+    })
+    await flushPromises()
+    await flushPromises()
+    // Recharge tab content (amount input), not the empty subscription tab.
+    expect(wrapper.findComponent(AmountInput).exists()).toBe(true)
+    expect(wrapper.findAllComponents(SubscriptionPlanCard)).toHaveLength(0)
+  })
+
+  it('preselects the single plan of the renew group', async () => {
+    const wrapper = await mountSubscriptionConfirm()
+    expect(wrapper.text()).toContain('Starter')
+    expect(wrapper.findComponent(AmountInput).exists()).toBe(false)
+  })
+})
+
 describe('PaymentView recharge rate preview', () => {
   it('uses the selected payment method currency in both locale templates', async () => {
     translate.mockClear()

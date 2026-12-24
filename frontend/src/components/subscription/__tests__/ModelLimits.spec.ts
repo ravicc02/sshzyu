@@ -219,6 +219,25 @@ describe('ModelLimitsPanel', () => {
     expect(document.querySelector('[data-test="available-models-popover"]')).toBeNull()
   })
 
+  it('summary wraps instead of squeezing logos against max usage (regression)', () => {
+    const wrapper = mount(ModelLimitsPanel, {
+      props: { limits: [...limits, ...limits], kind: 'usd' as const },
+      global: { stubs }
+    })
+    const summary = wrapper.get('[data-test="model-limits-summary"]')
+    expect(summary.classes()).toContain('flex-col')
+    const row = wrapper.get('[data-test="model-limits-summary-row"]')
+    expect(row.classes()).toContain('flex-wrap')
+    const logos = wrapper.get('[data-test="model-limits-logos"]')
+    expect(logos.classes()).toContain('shrink-0')
+    expect(logos.classes()).toContain('flex-wrap')
+    expect(logos.classes()).not.toContain('flex-1')
+    expect(logos.classes()).not.toContain('min-w-0')
+    const max = wrapper.get('[data-test="model-limits-max-usage"]')
+    expect(max.classes()).toContain('whitespace-nowrap')
+    expect(max.classes()).toContain('shrink-0')
+  })
+
   it('opens the all-windows popover from the summary on hover', async () => {
     const wrapper = mount(ModelLimitsPanel, {
       props: { limits, kind: 'usd' as const },

@@ -1194,16 +1194,25 @@ onMounted(async () => {
       activeTab.value = 'subscription'
     }
     // Handle renewal navigation: ?tab=subscription&group=123
-    if (route.query.tab === 'subscription') {
+    // Renewal lands on the purchase (recharge) page: preselect the group's
+    // plan when one is on sale; when the group has no purchasable plan,
+    // fall back to the recharge tab instead of an empty subscription tab.
+    if (route.query.tab === 'recharge' && !checkout.value.balance_disabled) {
+      activeTab.value = 'recharge'
+    } else if (route.query.tab === 'subscription') {
       activeTab.value = 'subscription'
       if (route.query.group) {
         const groupId = Number(route.query.group)
-        const groupPlans = checkout.value.plans.filter(p => p.group_id === groupId)
+        const groupPlans = Number.isFinite(groupId)
+          ? checkout.value.plans.filter(p => p.group_id === groupId)
+          : []
         if (groupPlans.length === 1) {
           selectedPlan.value = groupPlans[0]
         } else if (groupPlans.length > 1) {
           renewGroupId.value = groupId
           showRenewalModal.value = true
+        } else if (!checkout.value.balance_disabled) {
+          activeTab.value = 'recharge'
         }
       }
     }
