@@ -754,6 +754,10 @@ func registerSubscriptionRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	subscriptions := admin.Group("/subscriptions")
 	{
 		subscriptions.GET("", h.Admin.Subscription.List)
+		subscriptions.GET("/model-limit-presets", h.Admin.Subscription.ListModelLimitPresets)
+		subscriptions.POST("/model-limit-presets", h.Admin.Subscription.CreateModelLimitPreset)
+		subscriptions.PUT("/model-limit-presets/:preset_id", h.Admin.Subscription.UpdateModelLimitPreset)
+		subscriptions.DELETE("/model-limit-presets/:preset_id", h.Admin.Subscription.DeleteModelLimitPreset)
 		subscriptions.GET("/:id", h.Admin.Subscription.GetByID)
 		subscriptions.GET("/:id/progress", h.Admin.Subscription.GetProgress)
 		subscriptions.POST("/assign", h.Admin.Subscription.Assign)

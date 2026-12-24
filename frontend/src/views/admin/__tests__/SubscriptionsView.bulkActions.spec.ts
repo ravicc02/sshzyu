@@ -8,11 +8,12 @@ const { list, bulkAction, bulkAssign, listUsers, showError } = vi.hoisted(() => 
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
-    subscriptions: { list, bulkAction, bulkAssign },
+    subscriptions: { list, bulkAction, bulkAssign, listModelLimitPresets: vi.fn().mockResolvedValue([]) },
     groups: { getAll: vi.fn().mockResolvedValue([]) },
     users: { list: listUsers }
   }
 }))
+vi.mock('@/api/admin/groups', () => ({ getAvailableModels: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError, showSuccess: vi.fn() }) }))
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),

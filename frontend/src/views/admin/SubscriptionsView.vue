@@ -154,12 +154,20 @@
             </div>
             <button
               @click="showGuideModal = true"
-              class="btn btn-secondary"
+              class="btn btn-secondary min-h-[44px]"
               :title="t('admin.subscriptions.guide.showGuide')"
             >
               <Icon name="questionCircle" size="md" />
             </button>
-            <button @click="showAssignModal = true" class="btn btn-primary">
+            <button
+              @click="openPresetManager()"
+              class="btn btn-secondary min-h-[44px]"
+              data-test="open-model-limit-presets"
+            >
+              <Icon name="cog" size="md" class="mr-2" />
+              {{ t('subscriptionModelLimits.preset.manage') }}
+            </button>
+            <button @click="showAssignModal = true" class="btn btn-primary min-h-[44px]">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.subscriptions.assignSubscription') }}
             </button>
@@ -698,10 +706,20 @@
           <input v-model.number="assignForm.validity_days" type="number" min="1" class="input" />
           <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
         </div>
+        <ModelLimitPresetPicker
+          v-if="assignForm.group_id != null"
+          v-model="selectedPresetId"
+          :group-id="assignForm.group_id"
+          :disabled="submitting"
+          :reload-key="presetReloadKey"
+          @select="applyModelLimitPreset"
+          @create="openPresetManager(assignForm.group_id)"
+        />
         <ModelLimitEditor
           v-model="modelLimitDrafts"
           :kind="assignModelLimitKind"
           :group-selected="assignForm.group_id != null"
+          :group-id="assignForm.group_id"
           :disabled="submitting"
           :show-errors="showModelLimitErrors"
         />
@@ -742,6 +760,16 @@
         </div>
       </template>
     </BaseDialog>
+
+    <!-- Model limit preset management (stacks above the assign dialog when
+         opened from its empty state, so assign input is preserved) -->
+    <ModelLimitPresetManager
+      :show="showPresetManager"
+      :groups="groups"
+      :initial-group-id="presetManagerInitialGroupId"
+      @close="showPresetManager = false"
+      @changed="presetReloadKey++"
+    />
 
     <!-- Adjust Subscription Modal -->
     <BaseDialog
@@ -927,7 +955,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -958,6 +986,9 @@ import {
 } from '@/utils/subscriptionQuota'
 import { GROUP_PLATFORM_OPTIONS } from '@/constants/platforms'
 import ModelLimitEditor from '@/components/subscription/ModelLimitEditor.vue'
+import ModelLimitPresetManager from '@/components/subscription/ModelLimitPresetManager.vue'
+import ModelLimitPresetPicker from '@/components/subscription/ModelLimitPresetPicker.vue'
+import type { ModelLimitPreset } from '@/api/admin/subscriptions'
 import ModelLimitsPanel from '@/components/subscription/ModelLimitsPanel.vue'
 import {
   MAX_MODEL_LIMITS,
@@ -1242,6 +1273,32 @@ const assignForm = reactive({
 })
 const modelLimitDrafts = ref<ModelLimitDraft[]>([])
 const showModelLimitErrors = ref(false)
+const selectedPresetId = ref<number | null>(null)
+const showPresetManager = ref(false)
+const presetManagerInitialGroupId = ref<number | null>(null)
+const presetReloadKey = ref(0)
+
+const openPresetManager = (groupId: number | null = null) => {
+  presetManagerInitialGroupId.value = groupId
+  showPresetManager.value = true
+}
+
+// Choosing a preset fills the editor so limits can be fine-tuned before
+// submitting; switching back to manual keeps whatever is filled in.
+const applyModelLimitPreset = (preset: ModelLimitPreset | null) => {
+  if (!preset) return
+  modelLimitDrafts.value = preset.model_limits.map((limit) => ({ ...limit }))
+  showModelLimitErrors.value = false
+}
+
+// Presets belong to one group: switching groups clears the selection and
+// the picker reloads that group's presets. Filled-in limits are kept.
+watch(
+  () => assignForm.group_id,
+  () => {
+    selectedPresetId.value = null
+  }
+)
 const batchAssign = ref(false)
 const assignUsers = ref<SimpleUser[]>([])
 const batchAssignResult = ref<BulkAssignSubscriptionResult | null>(null)
@@ -1503,6 +1560,7 @@ const closeAssignModal = () => {
   batchAssignResult.value = null
   modelLimitDrafts.value = []
   showModelLimitErrors.value = false
+  selectedPresetId.value = null
 }
 
 const handleAssignSubscription = async () => {
@@ -1536,6 +1594,9 @@ const handleAssignSubscription = async () => {
         user_ids: assignUsers.value.map(user => user.id),
         group_id: assignForm.group_id,
         validity_days: assignForm.validity_days,
+        ...(selectedPresetId.value != null
+          ? { model_limit_preset_id: selectedPresetId.value }
+          : {}),
         ...(modelLimits ? { model_limits: modelLimits } : {})
       })
       batchAssignResult.value = result
@@ -1549,6 +1610,9 @@ const handleAssignSubscription = async () => {
         user_id: assignForm.user_id!,
         group_id: assignForm.group_id,
         validity_days: assignForm.validity_days,
+        ...(selectedPresetId.value != null
+          ? { model_limit_preset_id: selectedPresetId.value }
+          : {}),
         ...(modelLimits ? { model_limits: modelLimits } : {})
       })
       appStore.showSuccess(t('admin.subscriptions.subscriptionAssigned'))

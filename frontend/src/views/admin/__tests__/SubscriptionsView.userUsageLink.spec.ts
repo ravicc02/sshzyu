@@ -22,6 +22,8 @@ vi.mock('@/api/admin', () => ({
   }
 }))
 
+vi.mock('@/api/admin/groups', () => ({ getAvailableModels: vi.fn().mockResolvedValue([]) }))
+
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,

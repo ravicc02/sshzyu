@@ -14,16 +14,154 @@
           {{ t('subscriptionModelLimits.hint') }}
         </p>
       </div>
-      <button
-        type="button"
-        class="btn btn-secondary btn-sm min-h-[36px] shrink-0"
-        :disabled="disabled || modelValue.length >= MAX_MODEL_LIMITS"
-        data-test="model-limit-add"
-        @click="addRow"
+      <div class="flex shrink-0 flex-wrap gap-2">
+        <button
+          v-if="groupId != null"
+          type="button"
+          class="btn btn-secondary btn-sm min-h-[44px]"
+          :disabled="disabled"
+          :aria-expanded="groupModelsOpen"
+          data-test="model-limit-fetch-group-models"
+          @click="toggleGroupModels"
+        >
+          <Icon name="refresh" size="sm" class="mr-1.5" />
+          {{ groupModelsOpen
+            ? t('subscriptionModelLimits.groupModels.collapse')
+            : t('subscriptionModelLimits.groupModels.fetch') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm min-h-[44px]"
+          :disabled="disabled || modelValue.length >= MAX_MODEL_LIMITS"
+          data-test="model-limit-add"
+          @click="addRow"
+        >
+          <Icon name="plus" size="sm" class="mr-1.5" />
+          {{ t('subscriptionModelLimits.add') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Group model picker: checking a model adds a limit row, unchecking
+         removes it. Manual rows not in the catalog are left alone. -->
+    <div
+      v-if="groupId != null && groupModelsOpen"
+      class="space-y-3 rounded-xl border border-gray-200 bg-gray-50/60 p-3 dark:border-dark-700 dark:bg-dark-700/30"
+      data-test="group-models-panel"
+    >
+      <p class="text-xs leading-relaxed text-gray-500 dark:text-dark-400">
+        {{ t('subscriptionModelLimits.groupModels.hint') }}
+      </p>
+
+      <p
+        v-if="groupModelsLoading"
+        class="py-2 text-sm text-gray-500 dark:text-gray-400"
+        role="status"
+        aria-live="polite"
+        data-test="group-models-loading"
       >
-        <Icon name="plus" size="sm" class="mr-1.5" />
-        {{ t('subscriptionModelLimits.add') }}
-      </button>
+        {{ t('subscriptionModelLimits.groupModels.loading') }}
+      </p>
+
+      <div v-else-if="groupModelsError" class="space-y-2" role="alert" data-test="group-models-error">
+        <p class="text-sm text-red-600 dark:text-red-400">
+          {{ t('subscriptionModelLimits.groupModels.loadFailed') }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm min-h-[44px]"
+          :disabled="disabled"
+          data-test="group-models-retry"
+          @click="fetchGroupModels"
+        >
+          <Icon name="refresh" size="sm" class="mr-1.5" />
+          {{ t('subscriptionModelLimits.groupModels.retry') }}
+        </button>
+      </div>
+
+      <template v-else-if="groupModels != null">
+        <p
+          v-if="groupModels.length === 0"
+          class="py-1 text-sm text-gray-500 dark:text-gray-400"
+          data-test="group-models-empty"
+        >
+          {{ t('subscriptionModelLimits.groupModels.empty') }}
+        </p>
+        <template v-else>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="groupModelsSearch"
+              type="search"
+              class="input min-h-[44px] min-w-0 flex-1"
+              :placeholder="t('subscriptionModelLimits.groupModels.searchPlaceholder')"
+              :aria-label="t('subscriptionModelLimits.groupModels.searchPlaceholder')"
+              :disabled="disabled"
+              data-test="group-models-search"
+            />
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm min-h-[44px]"
+              :disabled="disabled || filteredGroupModels.length === 0"
+              data-test="group-models-select-all"
+              @click="selectAllGroupModels"
+            >
+              {{ t('subscriptionModelLimits.groupModels.selectAll') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm min-h-[44px]"
+              :disabled="disabled || checkedGroupModelCount === 0"
+              data-test="group-models-clear"
+              @click="clearGroupModels"
+            >
+              {{ t('subscriptionModelLimits.groupModels.clearSelection') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm min-h-[44px]"
+              :disabled="disabled"
+              data-test="group-models-refetch"
+              @click="fetchGroupModels"
+            >
+              <Icon name="refresh" size="sm" class="mr-1.5" />
+              {{ t('subscriptionModelLimits.groupModels.refetch') }}
+            </button>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400" aria-live="polite">
+            {{ t('subscriptionModelLimits.groupModels.selectedCount', { count: checkedGroupModelCount }) }}
+          </p>
+          <p
+            v-if="filteredGroupModels.length === 0"
+            class="py-1 text-sm text-gray-500 dark:text-gray-400"
+            data-test="group-models-no-match"
+          >
+            {{ t('subscriptionModelLimits.groupModels.noMatch', { keyword: groupModelsSearch.trim() }) }}
+          </p>
+          <ul v-else class="max-h-80 space-y-1 overflow-y-auto pr-1">
+            <li v-for="model in filteredGroupModels" :key="model">
+              <label
+                class="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
+                :class="disabled ? 'cursor-not-allowed opacity-60' : ''"
+                data-test="group-model-option"
+              >
+                <input
+                  type="checkbox"
+                  class="h-5 w-5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
+                  :checked="isGroupModelChecked(model)"
+                  :disabled="disabled"
+                  :aria-label="model"
+                  @change="toggleGroupModel(model, ($event.target as HTMLInputElement).checked)"
+                />
+                <ModelProviderBadge :model="model" :size="32" />
+              </label>
+            </li>
+          </ul>
+        </template>
+      </template>
+
+      <p v-if="groupModelsNotice" class="text-xs text-red-600 dark:text-red-400" role="alert">
+        {{ groupModelsNotice }}
+      </p>
     </div>
 
     <p
@@ -75,7 +213,7 @@
         </div>
         <button
           type="button"
-          class="mt-6 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+          class="mt-6 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-900/20 dark:hover:text-red-400"
           :disabled="disabled"
           :aria-label="t('subscriptionModelLimits.remove')"
           :title="t('subscriptionModelLimits.remove')"
@@ -131,6 +269,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
+import ModelProviderBadge from './ModelProviderBadge.vue'
+import { getAvailableModels } from '@/api/admin/groups'
 import {
   MAX_MODEL_LIMITS,
   MODEL_LIMIT_WINDOWS,
@@ -149,11 +289,14 @@ const props = withDefaults(
     modelValue: ModelLimitDraft[]
     kind: ModelLimitKind
     groupSelected?: boolean
+    /** When set, offer fetching this group's available models to check
+     * into limit rows instead of typing model names by hand. */
+    groupId?: number | null
     disabled?: boolean
     /** Only surface validation messages after a submit attempt. */
     showErrors?: boolean
   }>(),
-  { groupSelected: true, disabled: false, showErrors: false }
+  { groupSelected: true, groupId: null, disabled: false, showErrors: false }
 )
 
 const emit = defineEmits<{
@@ -217,5 +360,146 @@ function updateLimit(index: number, window: ModelLimitWindow, event: Event) {
   updateRow(index, {
     [`${window}_limit`]: raw === '' ? null : Number(raw)
   } as Partial<ModelLimitDraft>)
+}
+
+// ---- Group model picker -------------------------------------------------
+// The fetched catalog is per-group state only: switching groups resets it
+// (and closes the panel) but never deletes rows the admin already filled.
+const groupModelsOpen = ref(false)
+const groupModelsLoading = ref(false)
+const groupModelsError = ref(false)
+const groupModels = ref<string[] | null>(null)
+const groupModelsSearch = ref('')
+const groupModelsNotice = ref('')
+let groupModelsFetchSeq = 0
+
+watch(
+  () => props.groupId,
+  () => {
+    groupModelsFetchSeq++
+    groupModelsOpen.value = false
+    groupModelsLoading.value = false
+    groupModelsError.value = false
+    groupModels.value = null
+    groupModelsSearch.value = ''
+    groupModelsNotice.value = ''
+  }
+)
+
+const filteredGroupModels = computed(() => {
+  const keyword = groupModelsSearch.value.trim().toLowerCase()
+  const models = groupModels.value ?? []
+  return keyword ? models.filter((model) => model.toLowerCase().includes(keyword)) : models
+})
+
+function normalizeModel(model: string): string {
+  return model.trim().toLowerCase()
+}
+
+function isGroupModelChecked(model: string): boolean {
+  const target = normalizeModel(model)
+  return props.modelValue.some((row) => normalizeModel(row.model) === target)
+}
+
+const checkedGroupModelCount = computed(
+  () => (groupModels.value ?? []).filter((model) => isGroupModelChecked(model)).length
+)
+
+async function fetchGroupModels() {
+  if (props.groupId == null) return
+  const groupId = props.groupId
+  const seq = ++groupModelsFetchSeq
+  groupModelsLoading.value = true
+  groupModelsError.value = false
+  groupModelsNotice.value = ''
+  try {
+    const models = await getAvailableModels(groupId)
+    if (seq !== groupModelsFetchSeq || props.groupId !== groupId) return
+    const seen = new Set<string>()
+    groupModels.value = (models || []).filter((model) => {
+      const key = normalizeModel(model)
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  } catch {
+    if (seq !== groupModelsFetchSeq || props.groupId !== groupId) return
+    groupModelsError.value = true
+    groupModels.value = null
+  } finally {
+    if (seq === groupModelsFetchSeq) groupModelsLoading.value = false
+  }
+}
+
+function toggleGroupModels() {
+  groupModelsOpen.value = !groupModelsOpen.value
+  if (groupModelsOpen.value && groupModels.value == null && !groupModelsLoading.value) {
+    void fetchGroupModels()
+  }
+}
+
+function emitRows(rows: ModelLimitDraft[]) {
+  // Keep row keys aligned with the new list length; content edits keep keys.
+  while (rowKeys.value.length < rows.length) rowKeys.value.push(nextKey++)
+  rowKeys.value.length = rows.length
+  emit('update:modelValue', rows)
+}
+
+/** Remove rows matching the predicate, splicing their keys too so the
+ * remaining rows keep their own inputs. */
+function removeRowsWhere(match: (row: ModelLimitDraft) => boolean) {
+  const kept: ModelLimitDraft[] = []
+  const keptKeys: number[] = []
+  props.modelValue.forEach((row, index) => {
+    if (!match(row)) {
+      kept.push(row)
+      keptKeys.push(rowKeys.value[index])
+    }
+  })
+  rowKeys.value = keptKeys
+  emit('update:modelValue', kept)
+}
+
+function toggleGroupModel(model: string, checked: boolean) {
+  groupModelsNotice.value = ''
+  if (!checked) {
+    const target = normalizeModel(model)
+    removeRowsWhere((row) => normalizeModel(row.model) === target)
+    return
+  }
+  if (isGroupModelChecked(model)) return
+  if (props.modelValue.length >= MAX_MODEL_LIMITS) {
+    groupModelsNotice.value = t('subscriptionModelLimits.groupModels.tooMany', {
+      max: MAX_MODEL_LIMITS
+    })
+    return
+  }
+  emitRows([...props.modelValue, { ...emptyModelLimitDraft(), model }])
+}
+
+function selectAllGroupModels() {
+  groupModelsNotice.value = ''
+  const rows = [...props.modelValue]
+  let skipped = false
+  for (const model of filteredGroupModels.value) {
+    if (rows.some((row) => normalizeModel(row.model) === normalizeModel(model))) continue
+    if (rows.length >= MAX_MODEL_LIMITS) {
+      skipped = true
+      break
+    }
+    rows.push({ ...emptyModelLimitDraft(), model })
+  }
+  if (skipped) {
+    groupModelsNotice.value = t('subscriptionModelLimits.groupModels.tooMany', {
+      max: MAX_MODEL_LIMITS
+    })
+  }
+  if (rows.length !== props.modelValue.length) emitRows(rows)
+}
+
+function clearGroupModels() {
+  groupModelsNotice.value = ''
+  const catalog = new Set((groupModels.value ?? []).map(normalizeModel))
+  removeRowsWhere((row) => catalog.has(normalizeModel(row.model)))
 }
 </script>

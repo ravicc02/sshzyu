@@ -201,6 +201,10 @@ type AssignSubscriptionInput struct {
 	// primary quota type). Nil leaves existing limits unchanged on reuse;
 	// an empty slice clears them.
 	ModelLimits []SubscriptionModelLimitInput
+	// ModelLimitPresetID optionally references a model-limit preset of the
+	// same group. It is expanded into ModelLimits at assign entry, but only
+	// when ModelLimits is nil; explicit ModelLimits always win.
+	ModelLimitPresetID *int64
 }
 
 // normalizedAssignModelLimits validates input.ModelLimits against the
@@ -254,6 +258,9 @@ func (s *SubscriptionService) assignOrExtendSubscription(ctx context.Context, in
 	}
 	if !group.IsSubscriptionType() {
 		return nil, false, ErrGroupNotSubscriptionType
+	}
+	if input.ModelLimits, err = s.resolveAssignModelLimitPreset(ctx, input.ModelLimitPresetID, input.GroupID, input.ModelLimits); err != nil {
+		return nil, false, err
 	}
 	modelLimits, modelLimitsProvided, err := normalizedAssignModelLimits(input, group)
 	if err != nil {
@@ -454,6 +461,13 @@ func appendSubscriptionNotes(existingNotes, newNotes string) string {
 // createSubscription 创建新订阅（内部方法）。带 model_limits 时在同一事务内
 // 创建订阅并写入限额，避免出现无限制的中间状态。
 func (s *SubscriptionService) createSubscription(ctx context.Context, input *AssignSubscriptionInput) (*UserSubscription, error) {
+	// Assign entry points already expand presets; repeat here so no caller
+	// can create a subscription that silently drops a preset reference.
+	resolvedLimits, err := s.resolveAssignModelLimitPreset(ctx, input.ModelLimitPresetID, input.GroupID, input.ModelLimits)
+	if err != nil {
+		return nil, err
+	}
+	input.ModelLimits = resolvedLimits
 	if input.ModelLimits == nil {
 		return s.createSubscriptionRow(ctx, input)
 	}
@@ -532,6 +546,10 @@ type BulkAssignSubscriptionInput struct {
 	// ModelLimits is applied to every assigned subscription; see
 	// AssignSubscriptionInput.ModelLimits for nil/empty semantics.
 	ModelLimits []SubscriptionModelLimitInput
+	// ModelLimitPresetID is expanded once up front (see
+	// AssignSubscriptionInput.ModelLimitPresetID); a missing or
+	// group-mismatched preset fails the whole request.
+	ModelLimitPresetID *int64
 }
 
 // BulkAssignResult 批量分配结果
@@ -547,6 +565,13 @@ type BulkAssignResult struct {
 
 // BulkAssignSubscription 批量分配订阅
 func (s *SubscriptionService) BulkAssignSubscription(ctx context.Context, input *BulkAssignSubscriptionInput) (*BulkAssignResult, error) {
+	// Expand the preset once so a bad preset fails the whole request
+	// instead of producing one failure per user.
+	resolvedLimits, err := s.resolveAssignModelLimitPreset(ctx, input.ModelLimitPresetID, input.GroupID, input.ModelLimits)
+	if err != nil {
+		return nil, err
+	}
+	input.ModelLimits = resolvedLimits
 	if input.ModelLimits != nil {
 		// Validate once up front so a malformed model_limits fails the whole
 		// request instead of producing one failure per user. A missing group
@@ -600,6 +625,9 @@ func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, i
 	}
 	if !group.IsSubscriptionType() {
 		return nil, false, ErrGroupNotSubscriptionType
+	}
+	if input.ModelLimits, err = s.resolveAssignModelLimitPreset(ctx, input.ModelLimitPresetID, input.GroupID, input.ModelLimits); err != nil {
+		return nil, false, err
 	}
 	modelLimits, modelLimitsProvided, err := normalizedAssignModelLimits(input, group)
 	if err != nil {

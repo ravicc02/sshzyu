@@ -41,20 +41,22 @@ func NewSubscriptionHandler(subscriptionService *service.SubscriptionService) *S
 
 // AssignSubscriptionRequest represents assign subscription request
 type AssignSubscriptionRequest struct {
-	UserID       int64                                 `json:"user_id" binding:"required"`
-	GroupID      int64                                 `json:"group_id" binding:"required"`
-	ValidityDays int                                   `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
-	Notes        string                                `json:"notes"`
-	ModelLimits  []service.SubscriptionModelLimitInput `json:"model_limits"`
+	UserID             int64                                 `json:"user_id" binding:"required"`
+	GroupID            int64                                 `json:"group_id" binding:"required"`
+	ValidityDays       int                                   `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
+	Notes              string                                `json:"notes"`
+	ModelLimits        []service.SubscriptionModelLimitInput `json:"model_limits"`
+	ModelLimitPresetID *int64                                `json:"model_limit_preset_id"`
 }
 
 // BulkAssignSubscriptionRequest represents bulk assign subscription request
 type BulkAssignSubscriptionRequest struct {
-	UserIDs      []int64                               `json:"user_ids" binding:"required,min=1,max=100,dive,gt=0"`
-	GroupID      int64                                 `json:"group_id" binding:"required"`
-	ValidityDays int                                   `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
-	Notes        string                                `json:"notes"`
-	ModelLimits  []service.SubscriptionModelLimitInput `json:"model_limits"`
+	UserIDs            []int64                               `json:"user_ids" binding:"required,min=1,max=100,dive,gt=0"`
+	GroupID            int64                                 `json:"group_id" binding:"required"`
+	ValidityDays       int                                   `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
+	Notes              string                                `json:"notes"`
+	ModelLimits        []service.SubscriptionModelLimitInput `json:"model_limits"`
+	ModelLimitPresetID *int64                                `json:"model_limit_preset_id"`
 }
 
 // AdjustSubscriptionRequest represents adjust subscription request (extend or shorten)
@@ -148,12 +150,13 @@ func (h *SubscriptionHandler) Assign(c *gin.Context) {
 	adminID := getAdminIDFromContext(c)
 
 	subscription, err := h.subscriptionService.AssignSubscription(c.Request.Context(), &service.AssignSubscriptionInput{
-		UserID:       req.UserID,
-		GroupID:      req.GroupID,
-		ValidityDays: req.ValidityDays,
-		AssignedBy:   adminID,
-		Notes:        req.Notes,
-		ModelLimits:  req.ModelLimits,
+		UserID:             req.UserID,
+		GroupID:            req.GroupID,
+		ValidityDays:       req.ValidityDays,
+		AssignedBy:         adminID,
+		Notes:              req.Notes,
+		ModelLimits:        req.ModelLimits,
+		ModelLimitPresetID: req.ModelLimitPresetID,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -176,12 +179,13 @@ func (h *SubscriptionHandler) BulkAssign(c *gin.Context) {
 	adminID := getAdminIDFromContext(c)
 
 	result, err := h.subscriptionService.BulkAssignSubscription(c.Request.Context(), &service.BulkAssignSubscriptionInput{
-		UserIDs:      req.UserIDs,
-		GroupID:      req.GroupID,
-		ValidityDays: req.ValidityDays,
-		AssignedBy:   adminID,
-		Notes:        req.Notes,
-		ModelLimits:  req.ModelLimits,
+		UserIDs:            req.UserIDs,
+		GroupID:            req.GroupID,
+		ValidityDays:       req.ValidityDays,
+		AssignedBy:         adminID,
+		Notes:              req.Notes,
+		ModelLimits:        req.ModelLimits,
+		ModelLimitPresetID: req.ModelLimitPresetID,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)

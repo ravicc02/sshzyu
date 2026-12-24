@@ -138,5 +138,10 @@
     "checksum": "e9f0a74eb6cc1d88087c51c3302ff280ef65fbc51570d0d2b0d4685806ac4b3d",
     "risk": "backward-compatible",
     "description": "Create subscription_model_limits for per-subscription per-model daily/weekly/monthly limits in the group primary quota unit (usd/tokens/requests) with usage counters; new table only, existing subscriptions have no model limits until an administrator assigns them."
+  },
+  "275_subscription_model_limit_presets.sql": {
+    "checksum": "91dc0cbdb7cade42659a5ec4a69d929dad79ec5eb5e467184322ba2842b36a94",
+    "risk": "backward-compatible",
+    "description": "Create subscription_model_limit_presets for named per-group model-limit templates (JSONB model_limits in the group primary quota unit, unique name per group case-insensitively); new table only, assigning with a preset snapshots limits into subscription_model_limits and preset edits/deletion never affect existing subscriptions."
   }
 }

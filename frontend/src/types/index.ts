@@ -2337,6 +2337,9 @@ export interface AssignSubscriptionRequest {
   user_id: number
   group_id: number
   validity_days?: number
+  /** Saved model-limit preset to apply; when model_limits is also sent the
+   * (possibly fine-tuned) model_limits win on the backend. */
+  model_limit_preset_id?: number
   model_limits?: SubscriptionModelLimitInput[]
 }
 
@@ -2344,6 +2347,9 @@ export interface BulkAssignSubscriptionRequest {
   user_ids: number[]
   group_id: number
   validity_days?: number
+  /** Saved model-limit preset to apply; when model_limits is also sent the
+   * (possibly fine-tuned) model_limits win on the backend. */
+  model_limit_preset_id?: number
   model_limits?: SubscriptionModelLimitInput[]
 }
 

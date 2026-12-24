@@ -10,8 +10,31 @@ import type {
   AssignSubscriptionRequest,
   BulkAssignSubscriptionRequest,
   ExtendSubscriptionRequest,
+  SubscriptionModelLimitInput,
   PaginatedResponse
 } from '@/types'
+
+/** Unit a preset's limits are expressed in; follows its group's primary
+ * quota type, as reported by the backend. */
+export type ModelLimitPresetLimitType = 'usd' | 'tokens' | 'requests'
+
+/** A saved set of per-model limits for one subscription group, applied
+ * (and optionally fine-tuned) when assigning subscriptions. */
+export interface ModelLimitPreset {
+  id: number
+  name: string
+  group_id: number
+  limit_type: ModelLimitPresetLimitType
+  model_limits: SubscriptionModelLimitInput[]
+  created_at: string
+  updated_at: string
+}
+
+export interface ModelLimitPresetRequest {
+  name: string
+  group_id: number
+  model_limits: SubscriptionModelLimitInput[]
+}
 
 export type SubscriptionBulkAction = 'extend' | 'reset_quota' | 'revoke' | 'restore'
 
@@ -229,6 +252,51 @@ export async function listByUser(
   return data
 }
 
+/**
+ * List saved model-limit presets, optionally only those of one group.
+ * @param groupId - Restrict to presets belonging to this group
+ */
+export async function listModelLimitPresets(groupId?: number): Promise<ModelLimitPreset[]> {
+  const { data } = await apiClient.get<ModelLimitPreset[]>(
+    '/admin/subscriptions/model-limit-presets',
+    { params: groupId != null ? { group_id: groupId } : undefined }
+  )
+  return data || []
+}
+
+/** Create a model-limit preset for a subscription group. */
+export async function createModelLimitPreset(
+  request: ModelLimitPresetRequest
+): Promise<ModelLimitPreset> {
+  const { data } = await apiClient.post<ModelLimitPreset>(
+    '/admin/subscriptions/model-limit-presets',
+    request
+  )
+  return data
+}
+
+/** Update a model-limit preset; already-assigned subscriptions keep the
+ * limits they were assigned with. */
+export async function updateModelLimitPreset(
+  id: number,
+  request: ModelLimitPresetRequest
+): Promise<ModelLimitPreset> {
+  const { data } = await apiClient.put<ModelLimitPreset>(
+    `/admin/subscriptions/model-limit-presets/${id}`,
+    request
+  )
+  return data
+}
+
+/** Delete a model-limit preset; already-assigned subscriptions are not
+ * affected. */
+export async function deleteModelLimitPreset(id: number): Promise<{ message: string }> {
+  const { data } = await apiClient.delete<{ message: string }>(
+    `/admin/subscriptions/model-limit-presets/${id}`
+  )
+  return data
+}
+
 export const subscriptionsAPI = {
   list,
   getById,
@@ -241,7 +309,11 @@ export const subscriptionsAPI = {
   restore,
   resetQuota,
   listByGroup,
-  listByUser
+  listByUser,
+  listModelLimitPresets,
+  createModelLimitPreset,
+  updateModelLimitPreset,
+  deleteModelLimitPreset
 }
 
 export default subscriptionsAPI
