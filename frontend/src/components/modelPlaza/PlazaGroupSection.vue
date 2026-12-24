@@ -94,15 +94,15 @@
                 <span class="flex min-w-0 items-center justify-between gap-2 font-mono text-xs font-medium text-gray-700 dark:text-dark-200">
                   <span class="flex min-w-0 items-center gap-1.5">
                     <PlatformIcon :platform="model.platform as GroupPlatform" size="xs" />
-                    <span class="truncate">{{ model.name }}</span>
+                    <span class="break-all">{{ model.name }}</span>
                   </span>
                   <span
-                    v-if="model.route_target && model.route_target !== model.name"
+                    v-if="showRouteTarget(model)"
                     class="inline-flex min-w-0 shrink-0 items-center gap-1 rounded-md bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
                     :aria-label="t('modelPlaza.card.routesTo', { target: model.route_target })"
                   >
                     <Icon name="arrowRight" size="xs" class="h-3 w-3 shrink-0" />
-                    <span class="max-w-32 truncate">{{ model.route_target }}</span>
+                    <span class="break-all">{{ model.route_target }}</span>
                   </span>
                 </span>
                 <span v-if="previewPrice(model)" class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 pl-5">
@@ -191,6 +191,20 @@ const props = defineProps<{
 const { t } = useI18n()
 const appStore = useAppStore()
 const expanded = ref(false)
+
+/**
+ * 右侧“指向目标模型”示意：gpt-6-luna / gpt-6.1-terra 指向 gpt-6.2-sol
+ * 的示意不展示（仅隐藏展示，不改任何模型映射）；其余显式映射照常展示。
+ */
+const HIDDEN_ROUTE_TARGETS: Record<string, string> = {
+  'gpt-6-luna': 'gpt-6.2-sol',
+  'gpt-6.1-terra': 'gpt-6.2-sol',
+}
+
+function showRouteTarget(model: ModelPlazaGroup['models'][number]): boolean {
+  if (!model.route_target || model.route_target === model.name) return false
+  return HIDDEN_ROUTE_TARGETS[model.name] !== model.route_target
+}
 
 const isCompositeGroup = computed(() => props.group.platform === 'composite')
 const effectiveRate = computed(() => props.group.user_rate_multiplier ?? props.group.rate_multiplier)

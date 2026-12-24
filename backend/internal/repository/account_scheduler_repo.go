@@ -236,6 +236,7 @@ func (r *accountSchedulerRepository) ListGroupAccounts(
 			a.auto_pause_on_expired
 		FROM account_groups ag
 		JOIN accounts a ON a.id = ag.account_id
+		JOIN groups g ON g.id = ag.group_id AND g.deleted_at IS NULL
 		WHERE ag.group_id = ANY($1)
 			AND a.deleted_at IS NULL
 		ORDER BY ag.group_id ASC, ag.priority ASC, a.priority ASC, a.id ASC

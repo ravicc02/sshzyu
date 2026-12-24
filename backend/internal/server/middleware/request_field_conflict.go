@@ -7,6 +7,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -33,13 +34,24 @@ import (
 // Responses WebSocket 的帧不经过这里，由 ResponsesWebSocket 对每一帧执行同一规则。
 func RejectConflictingRequestFields() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.Request == nil || c.Request.Body == nil || c.Request.Body == http.NoBody {
+		if c.Request == nil {
 			c.Next()
 			return
 		}
 		switch c.Request.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch:
 		default:
+			// Bodyless routes carry the model in the path (Gemini) or query
+			// (realtime); record it for per-model subscription limits.
+			if model := groupModelAllowlistModelFromParams(c); model != "" {
+				c.Request = c.Request.WithContext(service.WithRequestedModel(c.Request.Context(), model))
+			} else if model := strings.TrimSpace(c.Query("model")); model != "" {
+				c.Request = c.Request.WithContext(service.WithRequestedModel(c.Request.Context(), model))
+			}
+			c.Next()
+			return
+		}
+		if c.Request.Body == nil || c.Request.Body == http.NoBody {
 			c.Next()
 			return
 		}
@@ -56,6 +68,11 @@ func RejectConflictingRequestFields() gin.HandlerFunc {
 			body = doc
 		}
 		requestmodel.ResetRequestBody(c.Request, body)
+		// Record the client-requested model (before composite/channel/account
+		// mapping) for per-model subscription limit checks downstream.
+		if model := requestmodel.FromBodyForRoute(c.FullPath(), c.GetHeader("Content-Type"), body); model != "" {
+			c.Request = c.Request.WithContext(service.WithRequestedModel(c.Request.Context(), model))
+		}
 
 		field, conflict := requestmodel.ConflictingField(c.GetHeader("Content-Type"), body)
 		if !conflict {

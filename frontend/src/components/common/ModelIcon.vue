@@ -5,11 +5,11 @@
     :height="size"
     viewBox="0 0 24 24"
     xmlns="http://www.w3.org/2000/svg"
-    class="model-icon"
+    class="model-icon text-gray-900 dark:text-white"
     fill="currentColor"
     fill-rule="evenodd"
   >
-    <path v-for="(p, idx) in iconInfo.paths" :key="idx" :d="p" :fill="iconInfo.color" />
+    <path v-for="(p, idx) in iconInfo.paths" :key="idx" :d="p" :fill="iconFill" />
   </svg>
   <span v-else class="model-icon-fallback" :style="{ width: size, height: size, fontSize: `calc(${size} * 0.5)` }">
     {{ fallbackText }}
@@ -159,20 +159,31 @@ const iconData: Record<string, IconData> = {
 
 const fallbackText = computed(() => props.model.charAt(0).toUpperCase())
 
+// Near-black brand marks would vanish on dark surfaces; render them in the
+// inherited text color instead (gray-900 in light mode, white in dark mode).
+const NEAR_BLACK = new Set(['#000000', '#16191E', '#003425'])
+const iconFill = computed(() => {
+  if (!iconInfo.value) return 'currentColor'
+  return NEAR_BLACK.has(iconInfo.value.color) ? 'currentColor' : iconInfo.value.color
+})
+
 const iconKey = computed(() => {
-  const modelLower = props.model.toLowerCase()
+  const rawLower = props.model.toLowerCase()
+  // Strip a vendor prefix like "openai/gpt-5" for start-anchored rules.
+  const modelLower = rawLower.includes('/') ? rawLower.split('/').pop() || rawLower : rawLower
 
   // OpenAI models
   if (modelLower.startsWith('gpt') || modelLower.startsWith('o1') ||
       modelLower.startsWith('o3') || modelLower.startsWith('o4') ||
-      modelLower.includes('chatgpt') || modelLower.includes('dall-e') ||
+      modelLower.includes('chatgpt') || modelLower.includes('codex') ||
+      modelLower.includes('sora') || modelLower.includes('dall-e') ||
       modelLower.includes('whisper') || modelLower.includes('tts-1') ||
       modelLower.includes('text-embedding-3') || modelLower.includes('text-moderation') ||
       modelLower.includes('babbage') || modelLower.includes('davinci') ||
       modelLower.includes('curie') || modelLower.includes('ada')) return 'openai'
 
   // Anthropic Claude
-  if (modelLower.includes('claude')) return 'claude'
+  if (modelLower.includes('claude') || rawLower.includes('anthropic')) return 'claude'
 
   // Google Gemini
   if (modelLower.includes('gemini') || modelLower.includes('gemma') ||
@@ -226,7 +237,7 @@ const iconKey = computed(() => {
   if (modelLower.includes('hunyuan')) return 'hunyuan'
 
   // Cloudflare
-  if (modelLower.includes('@cf/')) return 'cloudflare'
+  if (rawLower.includes('@cf/')) return 'cloudflare'
 
   // Midjourney
   if (modelLower.includes('mj_') || modelLower.includes('midjourney')) return 'midjourney'
@@ -238,7 +249,7 @@ const iconKey = computed(() => {
   if (modelLower.includes('jina')) return 'jina'
 
   // OpenRouter
-  if (modelLower.includes('openrouter')) return 'openrouter'
+  if (rawLower.includes('openrouter')) return 'openrouter'
 
   // Suno
   if (modelLower.includes('suno')) return 'suno'

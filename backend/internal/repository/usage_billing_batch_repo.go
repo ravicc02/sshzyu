@@ -336,6 +336,47 @@ func applyUsageBillingBatchSubscriptions(ctx context.Context, tx *sql.Tx, cmds [
 			return err
 		}
 	}
+	// Per-model limit usage, merged per (subscription, requested model) like
+	// the subscription totals above. Request count is one per applied command.
+	type modelKey struct {
+		subscriptionID int64
+		model          string
+	}
+	type modelSum struct {
+		cost     decimal.Decimal
+		tokens   int64
+		requests int64
+	}
+	modelGroups := make(map[modelKey]*modelSum)
+	var modelKeys []modelKey
+	for i, cmd := range cmds {
+		if !applied[i] || !cmd.SubscriptionModelUsage || cmd.SubscriptionID == nil || cmd.RequestedModel == "" {
+			continue
+		}
+		key := modelKey{subscriptionID: *cmd.SubscriptionID, model: strings.ToLower(cmd.RequestedModel)}
+		sum, ok := modelGroups[key]
+		if !ok {
+			sum = &modelSum{}
+			modelGroups[key] = sum
+			modelKeys = append(modelKeys, key)
+		}
+		sum.cost = sum.cost.Add(usageBillingAmount(cmd.SubscriptionCost))
+		sum.tokens += int64(cmd.InputTokens + cmd.OutputTokens + cmd.CacheCreationTokens + cmd.CacheReadTokens)
+		sum.requests++
+	}
+	sort.Slice(modelKeys, func(a, b int) bool {
+		if modelKeys[a].subscriptionID != modelKeys[b].subscriptionID {
+			return modelKeys[a].subscriptionID < modelKeys[b].subscriptionID
+		}
+		return modelKeys[a].model < modelKeys[b].model
+	})
+	for _, key := range modelKeys {
+		sum := modelGroups[key]
+		if _, err := tx.ExecContext(ctx, incrementSubscriptionModelLimitUsageSQL,
+			key.subscriptionID, key.model, sum.cost.InexactFloat64(), sum.tokens, sum.requests); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

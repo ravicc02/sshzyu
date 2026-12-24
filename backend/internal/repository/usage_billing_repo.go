@@ -182,6 +182,11 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 			return err
 		}
 	}
+	if cmd.SubscriptionModelUsage && cmd.SubscriptionID != nil {
+		if err := incrementUsageBillingSubscriptionModelLimit(ctx, tx, cmd); err != nil {
+			return err
+		}
+	}
 
 	if cmd.BalanceCost > 0 {
 		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
@@ -273,6 +278,16 @@ func incrementUsageBillingSubscriptionRequests(ctx context.Context, tx *sql.Tx, 
 		return nil
 	}
 	return service.ErrSubscriptionNotFound
+}
+
+// incrementUsageBillingSubscriptionModelLimit adds this request to the
+// matching per-model limit row inside the dedup transaction (no-op when the
+// model has no configured limit).
+func incrementUsageBillingSubscriptionModelLimit(ctx context.Context, tx *sql.Tx, cmd *service.UsageBillingCommand) error {
+	tokens := int64(cmd.InputTokens + cmd.OutputTokens + cmd.CacheCreationTokens + cmd.CacheReadTokens)
+	_, err := tx.ExecContext(ctx, incrementSubscriptionModelLimitUsageSQL,
+		*cmd.SubscriptionID, cmd.RequestedModel, cmd.SubscriptionCost, tokens, int64(1))
+	return err
 }
 
 func deductUsageBillingBalance(ctx context.Context, tx *sql.Tx, userID int64, amount float64) (float64, bool, error) {

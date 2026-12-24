@@ -1,0 +1,221 @@
+<template>
+  <section class="space-y-3" data-test="model-limit-editor" :aria-label="t('subscriptionModelLimits.title')">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div class="min-w-0">
+        <span class="mr-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+          {{ t('subscriptionModelLimits.title') }}
+        </span>
+        <span class="inline-flex rounded-md bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-dark-700 dark:text-gray-300">
+          {{ groupSelected
+            ? t('subscriptionModelLimits.unitHint', { unit: t(`subscriptionModelLimits.unit.${kind}`) })
+            : t('subscriptionModelLimits.unitPending') }}
+        </span>
+        <p class="pt-1 text-xs leading-relaxed text-gray-500 dark:text-dark-400">
+          {{ t('subscriptionModelLimits.hint') }}
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm min-h-[36px] shrink-0"
+        :disabled="disabled || modelValue.length >= MAX_MODEL_LIMITS"
+        data-test="model-limit-add"
+        @click="addRow"
+      >
+        <Icon name="plus" size="sm" class="mr-1.5" />
+        {{ t('subscriptionModelLimits.add') }}
+      </button>
+    </div>
+
+    <p
+      v-if="modelValue.length === 0"
+      class="rounded-lg border border-dashed border-gray-200 px-3 py-2.5 text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400"
+    >
+      {{ t('subscriptionModelLimits.empty') }}
+    </p>
+
+    <div
+      v-for="(row, index) in modelValue"
+      :key="rowKeys[index]"
+      class="space-y-2.5 rounded-xl border border-gray-200 bg-gray-50/60 p-3 dark:border-dark-700 dark:bg-dark-700/30"
+      data-test="model-limit-editor-row"
+    >
+      <div class="flex items-start gap-2">
+        <div class="min-w-0 flex-1">
+          <label :for="`model-limit-model-${rowKeys[index]}`" class="input-label">
+            {{ t('subscriptionModelLimits.model') }}
+          </label>
+          <div class="relative">
+            <span
+              v-if="row.model.trim()"
+              class="pointer-events-none absolute left-2.5 top-1/2 flex -translate-y-1/2 items-center"
+              aria-hidden="true"
+            >
+              <ModelIcon v-if="modelProviderInfo(row.model).known" :model="row.model" size="16px" />
+              <span v-else class="rounded bg-gray-200 px-1 text-[10px] font-semibold text-gray-600 dark:bg-dark-600 dark:text-gray-200">
+                {{ modelProviderInfo(row.model).label }}
+              </span>
+            </span>
+            <input
+              :id="`model-limit-model-${rowKeys[index]}`"
+              :value="row.model"
+              type="text"
+              class="input w-full"
+              :class="row.model.trim() ? 'pl-9' : ''"
+              :placeholder="t('subscriptionModelLimits.modelPlaceholder')"
+              :disabled="disabled"
+              :aria-invalid="hasIssue(index, 'modelRequired') || hasIssue(index, 'duplicateModel') ? 'true' : undefined"
+              autocomplete="off"
+              spellcheck="false"
+              @input="updateRow(index, { model: ($event.target as HTMLInputElement).value })"
+            />
+          </div>
+          <p v-if="row.model.trim()" class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+            {{ modelProviderInfo(row.model).label }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="mt-6 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+          :disabled="disabled"
+          :aria-label="t('subscriptionModelLimits.remove')"
+          :title="t('subscriptionModelLimits.remove')"
+          data-test="model-limit-remove"
+          @click="removeRow(index)"
+        >
+          <Icon name="trash" size="md" />
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div v-for="window in MODEL_LIMIT_WINDOWS" :key="window">
+          <label :for="`model-limit-${window}-${rowKeys[index]}`" class="input-label">
+            {{ t(`subscriptionModelLimits.${window}`) }}
+            <span class="font-normal text-gray-400 dark:text-gray-500">
+              ({{ unitSuffix }})
+            </span>
+          </label>
+          <input
+            :id="`model-limit-${window}-${rowKeys[index]}`"
+            :value="row[`${window}_limit`] ?? ''"
+            type="number"
+            class="input w-full tabular-nums"
+            min="0"
+            :step="kind === 'usd' ? '0.01' : '1'"
+            :placeholder="t('subscriptionModelLimits.unlimitedPlaceholder')"
+            :disabled="disabled"
+            :aria-invalid="windowIssue(index, window) ? 'true' : undefined"
+            @input="updateLimit(index, window, $event)"
+          />
+        </div>
+      </div>
+
+      <ul v-if="rowIssues(index).length" class="space-y-0.5" role="alert">
+        <li
+          v-for="issue in rowIssues(index)"
+          :key="`${issue.code}-${issue.window ?? ''}`"
+          class="text-xs text-red-600 dark:text-red-400"
+        >
+          {{ issueText(issue) }}
+        </li>
+      </ul>
+    </div>
+
+    <p v-if="listIssue" class="text-xs text-red-600 dark:text-red-400" role="alert">
+      {{ issueText(listIssue) }}
+    </p>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
+import ModelIcon from '@/components/common/ModelIcon.vue'
+import {
+  MAX_MODEL_LIMITS,
+  MODEL_LIMIT_WINDOWS,
+  emptyModelLimitDraft,
+  modelProviderInfo,
+  validateModelLimitDrafts,
+  type ModelLimitDraft,
+  type ModelLimitErrorCode,
+  type ModelLimitIssue,
+  type ModelLimitKind,
+  type ModelLimitWindow
+} from '@/utils/modelLimits'
+
+const props = withDefaults(
+  defineProps<{
+    modelValue: ModelLimitDraft[]
+    kind: ModelLimitKind
+    groupSelected?: boolean
+    disabled?: boolean
+    /** Only surface validation messages after a submit attempt. */
+    showErrors?: boolean
+  }>(),
+  { groupSelected: true, disabled: false, showErrors: false }
+)
+
+const emit = defineEmits<{
+  'update:modelValue': [value: ModelLimitDraft[]]
+}>()
+
+const { t } = useI18n()
+
+// Stable keys so removing a middle row does not reuse another row's inputs.
+let nextKey = 1
+const rowKeys = ref<number[]>(props.modelValue.map(() => nextKey++))
+watch(
+  () => props.modelValue.length,
+  (length) => {
+    while (rowKeys.value.length < length) rowKeys.value.push(nextKey++)
+    rowKeys.value.length = length
+  }
+)
+
+const unitSuffix = computed(() =>
+  props.kind === 'usd' ? '$' : t(`subscriptionModelLimits.unit.${props.kind}`)
+)
+
+const issues = computed(() =>
+  props.showErrors ? validateModelLimitDrafts(props.modelValue, props.kind) : []
+)
+const listIssue = computed(() => issues.value.find((issue) => issue.index === -1))
+
+function rowIssues(index: number): ModelLimitIssue[] {
+  return issues.value.filter((issue) => issue.index === index)
+}
+function hasIssue(index: number, code: ModelLimitErrorCode): boolean {
+  return issues.value.some((issue) => issue.index === index && issue.code === code)
+}
+function windowIssue(index: number, window: ModelLimitWindow): boolean {
+  return issues.value.some((issue) => issue.index === index && issue.window === window)
+}
+function issueText(issue: ModelLimitIssue): string {
+  return t(`subscriptionModelLimits.errors.${issue.code}`, { max: MAX_MODEL_LIMITS })
+}
+
+function addRow() {
+  rowKeys.value.push(nextKey++)
+  emit('update:modelValue', [...props.modelValue, emptyModelLimitDraft()])
+}
+function removeRow(index: number) {
+  rowKeys.value.splice(index, 1)
+  emit(
+    'update:modelValue',
+    props.modelValue.filter((_, i) => i !== index)
+  )
+}
+function updateRow(index: number, patch: Partial<ModelLimitDraft>) {
+  emit(
+    'update:modelValue',
+    props.modelValue.map((row, i) => (i === index ? { ...row, ...patch } : row))
+  )
+}
+function updateLimit(index: number, window: ModelLimitWindow, event: Event) {
+  const raw = (event.target as HTMLInputElement).value
+  updateRow(index, {
+    [`${window}_limit`]: raw === '' ? null : Number(raw)
+  } as Partial<ModelLimitDraft>)
+}
+</script>

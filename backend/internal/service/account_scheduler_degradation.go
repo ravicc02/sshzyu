@@ -198,6 +198,7 @@ type AccountSchedulerRunProgress struct {
 
 type AccountSchedulerRow struct {
 	ID                 int64      `json:"id"`
+	GroupID            int64      `json:"group_id"`
 	Name               string     `json:"name"`
 	Platform           string     `json:"platform"`
 	CredentialType     string     `json:"credential_type"`
@@ -385,10 +386,33 @@ func (s *AccountSchedulerService) Overview(ctx context.Context) (*AccountSchedul
 		return nil, err
 	}
 
+	// 只保留当前分组的成员关系：不在本次分组集合内、或同一分组内重复的
+	// 账号行一律丢弃，避免已移出分组的账号残留在调度列表中。
+	liveGroupIDs := make(map[int64]struct{}, len(groups))
+	for _, group := range groups {
+		liveGroupIDs[group.ID] = struct{}{}
+	}
 	accountsByGroup := make(map[int64][]AccountSchedulerAccount)
+	memberKeys := make(map[string]struct{}, len(accounts))
 	for _, account := range accounts {
+		if _, ok := liveGroupIDs[account.GroupID]; !ok {
+			continue
+		}
+		key := accountSchedulerStatKey(account.GroupID, account.ID)
+		if _, dup := memberKeys[key]; dup {
+			continue
+		}
+		memberKeys[key] = struct{}{}
 		accountsByGroup[account.GroupID] = append(accountsByGroup[account.GroupID], account)
 	}
+	// 探测记录同样只保留仍在对应分组内的账号，移出后不再残留展示。
+	filteredRecent := make([]AccountDegradationProbe, 0, len(recent))
+	for _, probe := range recent {
+		if _, ok := memberKeys[accountSchedulerStatKey(probe.GroupID, probe.AccountID)]; ok {
+			filteredRecent = append(filteredRecent, probe)
+		}
+	}
+	recent = filteredRecent
 	statsByKey := make(map[string]AccountDegradationStat, len(stats))
 	for _, stat := range stats {
 		statsByKey[accountSchedulerStatKey(stat.GroupID, stat.AccountID)] = stat
@@ -460,6 +484,7 @@ func (s *AccountSchedulerService) Overview(ctx context.Context) (*AccountSchedul
 			}
 			row := AccountSchedulerRow{
 				ID:                 account.ID,
+				GroupID:            group.ID,
 				Name:               account.Name,
 				Platform:           account.Platform,
 				CredentialType:     account.Type,

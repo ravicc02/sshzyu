@@ -39,6 +39,12 @@ type UsageBillingCommand struct {
 
 	BalanceCost      float64
 	SubscriptionCost float64
+	// RequestedModel is the client-requested model name (before mapping),
+	// used for per-model subscription limit accounting.
+	RequestedModel string
+	// SubscriptionModelUsage marks a subscription-billed request whose usage
+	// must also be added to the matching subscription_model_limits row.
+	SubscriptionModelUsage bool
 	// SubscriptionRequestCount counts one successful subscription-billed request.
 	// It is applied inside the same dedup transaction as monetary effects so free
 	// requests still consume request quotas exactly once.

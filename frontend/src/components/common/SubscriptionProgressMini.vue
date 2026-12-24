@@ -57,6 +57,34 @@
               </span>
             </div>
 
+            <!-- Model limits summary: logos + count, details on the subscriptions page -->
+            <div
+              v-if="subscription.model_limits?.length"
+              class="mb-2 flex items-center gap-2"
+              data-test="mini-model-limits"
+            >
+              <span class="flex items-center gap-1" aria-hidden="true">
+                <span
+                  v-for="limit in subscription.model_limits.slice(0, 5)"
+                  :key="limit.model"
+                  class="flex h-6 w-6 items-center justify-center rounded-md border border-gray-200 bg-gray-50 dark:border-dark-600 dark:bg-dark-700"
+                  :title="limit.model"
+                >
+                  <ModelIcon v-if="modelProviderInfo(limit.model).known" :model="limit.model" size="14px" />
+                  <span v-else class="text-[9px] font-semibold text-gray-600 dark:text-gray-300">
+                    {{ modelProviderInfo(limit.model).label.slice(0, 2) }}
+                  </span>
+                </span>
+                <span v-if="subscription.model_limits.length > 5" class="text-[10px] text-gray-500">
+                  +{{ subscription.model_limits.length - 5 }}
+                </span>
+              </span>
+              <span class="min-w-0 break-words text-[11px] text-gray-500 dark:text-gray-400">
+                {{ t('subscriptionProgress.modelLimitsCount', { count: subscription.model_limits.length }) }}
+                · {{ subscription.model_limits.map(limit => limit.model).join(', ') }}
+              </span>
+            </div>
+
             <!-- Progress bars or Unlimited badge -->
             <div class="space-y-1.5">
               <!-- Unlimited subscription badge -->
@@ -223,6 +251,8 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import ModelIcon from '@/components/common/ModelIcon.vue'
+import { modelLimitMaxPercent, modelProviderInfo } from '@/utils/modelLimits'
 import { useSubscriptionStore } from '@/stores'
 import type { UserSubscription } from '@/types'
 
@@ -266,6 +296,9 @@ function getMaxUsagePercentage(sub: UserSubscription): number {
   if (sub.group?.monthly_request_limit) {
     percentages.push(((sub.monthly_usage_requests || 0) / sub.group.monthly_request_limit) * 100)
   }
+  for (const limit of sub.model_limits ?? []) {
+    percentages.push(modelLimitMaxPercent(limit))
+  }
   return percentages.length > 0 ? Math.max(...percentages) : 0
 }
 
@@ -279,7 +312,8 @@ function isUnlimited(sub: UserSubscription): boolean {
     !sub.group?.monthly_token_limit &&
     !sub.group?.daily_request_limit &&
     !sub.group?.weekly_request_limit &&
-    !sub.group?.monthly_request_limit
+    !sub.group?.monthly_request_limit &&
+    !sub.model_limits?.length
   )
 }
 

@@ -31,6 +31,10 @@ type UserSubscription struct {
 	WeeklyUsageRequests  int64
 	MonthlyUsageRequests int64
 
+	// ModelLimits are the per-model usage limits configured at assign time
+	// (empty when none). Usage values are in each limit's LimitType unit.
+	ModelLimits []SubscriptionModelLimit
+
 	AssignedBy *int64
 	AssignedAt time.Time
 	Notes      string

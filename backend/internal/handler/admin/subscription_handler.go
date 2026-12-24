@@ -41,18 +41,20 @@ func NewSubscriptionHandler(subscriptionService *service.SubscriptionService) *S
 
 // AssignSubscriptionRequest represents assign subscription request
 type AssignSubscriptionRequest struct {
-	UserID       int64  `json:"user_id" binding:"required"`
-	GroupID      int64  `json:"group_id" binding:"required"`
-	ValidityDays int    `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
-	Notes        string `json:"notes"`
+	UserID       int64                                 `json:"user_id" binding:"required"`
+	GroupID      int64                                 `json:"group_id" binding:"required"`
+	ValidityDays int                                   `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
+	Notes        string                                `json:"notes"`
+	ModelLimits  []service.SubscriptionModelLimitInput `json:"model_limits"`
 }
 
 // BulkAssignSubscriptionRequest represents bulk assign subscription request
 type BulkAssignSubscriptionRequest struct {
-	UserIDs      []int64 `json:"user_ids" binding:"required,min=1,max=100,dive,gt=0"`
-	GroupID      int64   `json:"group_id" binding:"required"`
-	ValidityDays int     `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
-	Notes        string  `json:"notes"`
+	UserIDs      []int64                               `json:"user_ids" binding:"required,min=1,max=100,dive,gt=0"`
+	GroupID      int64                                 `json:"group_id" binding:"required"`
+	ValidityDays int                                   `json:"validity_days" binding:"omitempty,max=36500"` // max 100 years
+	Notes        string                                `json:"notes"`
+	ModelLimits  []service.SubscriptionModelLimitInput `json:"model_limits"`
 }
 
 // AdjustSubscriptionRequest represents adjust subscription request (extend or shorten)
@@ -151,6 +153,7 @@ func (h *SubscriptionHandler) Assign(c *gin.Context) {
 		ValidityDays: req.ValidityDays,
 		AssignedBy:   adminID,
 		Notes:        req.Notes,
+		ModelLimits:  req.ModelLimits,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)
@@ -178,6 +181,7 @@ func (h *SubscriptionHandler) BulkAssign(c *gin.Context) {
 		ValidityDays: req.ValidityDays,
 		AssignedBy:   adminID,
 		Notes:        req.Notes,
+		ModelLimits:  req.ModelLimits,
 	})
 	if err != nil {
 		response.ErrorFrom(c, err)

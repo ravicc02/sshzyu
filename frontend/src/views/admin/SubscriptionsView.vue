@@ -406,6 +406,34 @@
                 </div>
               </div>
 
+              <template v-for="window in MODEL_LIMIT_WINDOWS" :key="`token-${window}`">
+                <div v-if="row.group?.[`${window}_token_limit`]" class="usage-row">
+                  <div class="flex items-center gap-2">
+                    <span class="usage-label">{{ t(`admin.subscriptions.${window}`) }} Token</span>
+                    <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
+                      <div
+                        class="h-1.5 rounded-full transition-all"
+                        :class="getProgressClass(row[`${window}_usage_tokens`], row.group?.[`${window}_token_limit`])"
+                        :style="{ width: getProgressWidth(row[`${window}_usage_tokens`], row.group?.[`${window}_token_limit`]) }"
+                      ></div>
+                    </div>
+                    <span class="usage-amount">
+                      {{ formatModelLimitValue(row[`${window}_usage_tokens`], 'tokens') }}
+                      <span class="text-gray-400">/</span>
+                      {{ formatModelLimitValue(row.group?.[`${window}_token_limit`], 'tokens') }}
+                    </span>
+                  </div>
+                </div>
+              </template>
+
+              <ModelLimitsPanel
+                v-if="row.model_limits?.length"
+                :limits="row.model_limits"
+                :group="row.group"
+                compact
+                :default-expanded="false"
+              />
+
               <!-- No Limits - Unlimited badge -->
               <div
                 v-if="
@@ -417,7 +445,8 @@
                   !row.group?.monthly_token_limit &&
                   !row.group?.daily_request_limit &&
                   !row.group?.weekly_request_limit &&
-                  !row.group?.monthly_request_limit
+                  !row.group?.monthly_request_limit &&
+                  !row.model_limits?.length
                 "
                 class="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2 dark:from-emerald-900/20 dark:to-teal-900/20"
               >
@@ -564,7 +593,7 @@
     <BaseDialog
       :show="showAssignModal"
       :title="t('admin.subscriptions.assignSubscription')"
-      width="normal"
+      width="wide"
       @close="closeAssignModal"
     >
       <form
@@ -669,6 +698,13 @@
           <input v-model.number="assignForm.validity_days" type="number" min="1" class="input" />
           <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
         </div>
+        <ModelLimitEditor
+          v-model="modelLimitDrafts"
+          :kind="assignModelLimitKind"
+          :group-selected="assignForm.group_id != null"
+          :disabled="submitting"
+          :show-errors="showModelLimitErrors"
+        />
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -921,6 +957,17 @@ import {
   type RemainingDurationParts
 } from '@/utils/subscriptionQuota'
 import { GROUP_PLATFORM_OPTIONS } from '@/constants/platforms'
+import ModelLimitEditor from '@/components/subscription/ModelLimitEditor.vue'
+import ModelLimitsPanel from '@/components/subscription/ModelLimitsPanel.vue'
+import {
+  MAX_MODEL_LIMITS,
+  MODEL_LIMIT_WINDOWS,
+  formatModelLimitValue,
+  inferModelLimitKind,
+  modelLimitDraftsToPayload,
+  validateModelLimitDrafts,
+  type ModelLimitDraft
+} from '@/utils/modelLimits'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -1193,6 +1240,8 @@ const assignForm = reactive({
   group_id: null as number | null,
   validity_days: 30
 })
+const modelLimitDrafts = ref<ModelLimitDraft[]>([])
+const showModelLimitErrors = ref(false)
 const batchAssign = ref(false)
 const assignUsers = ref<SimpleUser[]>([])
 const batchAssignResult = ref<BulkAssignSubscriptionResult | null>(null)
@@ -1234,6 +1283,11 @@ const subscriptionGroupOptions = computed(() =>
       rate: g.rate_multiplier
     }))
 )
+
+const selectedAssignGroup = computed(
+  () => groups.value.find((g) => g.id === assignForm.group_id) ?? null
+)
+const assignModelLimitKind = computed(() => inferModelLimitKind(selectedAssignGroup.value))
 
 const applyFilters = () => {
   clearSubscriptionSelection()
@@ -1447,6 +1501,8 @@ const closeAssignModal = () => {
   batchAssign.value = false
   assignUsers.value = []
   batchAssignResult.value = null
+  modelLimitDrafts.value = []
+  showModelLimitErrors.value = false
 }
 
 const handleAssignSubscription = async () => {
@@ -1463,6 +1519,15 @@ const handleAssignSubscription = async () => {
     appStore.showError(t('admin.subscriptions.validityDaysRequired'))
     return
   }
+  const modelLimitIssues = validateModelLimitDrafts(modelLimitDrafts.value, assignModelLimitKind.value)
+  if (modelLimitIssues.length > 0) {
+    showModelLimitErrors.value = true
+    appStore.showError(
+      t(`subscriptionModelLimits.errors.${modelLimitIssues[0].code}`, { max: MAX_MODEL_LIMITS })
+    )
+    return
+  }
+  const modelLimits = modelLimitDraftsToPayload(modelLimitDrafts.value)
 
   submitting.value = true
   try {
@@ -1470,7 +1535,8 @@ const handleAssignSubscription = async () => {
       const result = await adminAPI.subscriptions.bulkAssign({
         user_ids: assignUsers.value.map(user => user.id),
         group_id: assignForm.group_id,
-        validity_days: assignForm.validity_days
+        validity_days: assignForm.validity_days,
+        ...(modelLimits ? { model_limits: modelLimits } : {})
       })
       batchAssignResult.value = result
       const succeeded = new Set(result.subscriptions.map(subscription => subscription.user_id))
@@ -1482,7 +1548,8 @@ const handleAssignSubscription = async () => {
       await adminAPI.subscriptions.assign({
         user_id: assignForm.user_id!,
         group_id: assignForm.group_id,
-        validity_days: assignForm.validity_days
+        validity_days: assignForm.validity_days,
+        ...(modelLimits ? { model_limits: modelLimits } : {})
       })
       appStore.showSuccess(t('admin.subscriptions.subscriptionAssigned'))
       submitting.value = false

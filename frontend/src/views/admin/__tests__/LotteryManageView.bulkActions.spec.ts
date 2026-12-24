@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   rejectDraw: vi.fn(),
   retryFulfillment: vi.fn(),
   reverseGrant: vi.fn(),
+  updatePrize: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn()
 }))
@@ -19,7 +20,7 @@ vi.mock('@/api/admin/lottery', () => ({
   getActivities: mocks.getActivities,
   getPrizes: mocks.getPrizes,
   updateActivity: vi.fn(),
-  updatePrize: vi.fn(),
+  updatePrize: mocks.updatePrize,
   updatePrizeWeights: vi.fn(),
   retryFulfillment: mocks.retryFulfillment,
   adjustDraws: vi.fn(),
@@ -100,5 +101,65 @@ describe('LotteryManageView bulk actions', () => {
     expect(mocks.approveDraw).toHaveBeenCalledTimes(1)
     expect(mocks.approveDraw).toHaveBeenCalledWith(1)
     expect(mocks.showSuccess).toHaveBeenCalled()
+  })
+})
+
+describe('LotteryManageView prize stock reset action', () => {
+  const activity = {
+    id: 1, name: '活动', status: 'active', tier_mode: 'fixed', tier_definitions: [],
+    starts_at: null, ends_at: null, rules_version: 1
+  }
+  const prize = (id: number, stock: number) => ({
+    id, activity_id: 1, name: `奖品${id}`, prize_type: 'balance_bonus', value: 1,
+    weight: 10, min_tier: 0, tier_weights: {}, stock, stock_issued: stock > 0 ? stock : 0,
+    enabled: true, sort_order: id
+  })
+
+  beforeEach(() => {
+    mocks.getActivities.mockResolvedValue({ activities: [activity] })
+    mocks.getPrizes.mockResolvedValue({ prizes: [prize(1, 5), prize(2, -1)] })
+    mocks.updatePrize.mockResolvedValue({ updated: true })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+  })
+
+  it('resets stock from the actions column and disables it for unlimited stock', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const configTab = wrapper.findAll('button').find((b) => b.text().includes('admin.lottery.tabConfig'))
+    await configTab!.trigger('click')
+    await flushPromises()
+
+    const resetButtons = wrapper.findAll('[data-test="reset-prize-stock"]')
+    expect(resetButtons).toHaveLength(2)
+    expect((resetButtons[1].element as HTMLButtonElement).disabled).toBe(true)
+
+    await resetButtons[0].trigger('click')
+    await flushPromises()
+
+    expect(window.confirm).toHaveBeenCalled()
+    expect(mocks.updatePrize).toHaveBeenCalledWith(
+      1,
+      { stock: 5, reset_stock: true },
+      expect.any(String)
+    )
+    expect(mocks.showSuccess).toHaveBeenCalled()
+    // 重置后刷新奖品列表（挂载时已加载一次）
+    expect(mocks.getPrizes.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('does not offer a reset-stock checkbox in the prize edit dialog', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const configTab = wrapper.findAll('button').find((b) => b.text().includes('admin.lottery.tabConfig'))
+    await configTab!.trigger('click')
+    await flushPromises()
+
+    const editButton = wrapper.findAll('button').find((b) => b.text().includes('common.edit'))
+    await editButton!.trigger('click')
+    await flushPromises()
+
+    // 编辑弹窗已打开（BaseDialog stub 不渲染 title prop，以表单字段为准）
+    expect(wrapper.text()).toContain('admin.lottery.prizeStockHint')
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(0)
   })
 })

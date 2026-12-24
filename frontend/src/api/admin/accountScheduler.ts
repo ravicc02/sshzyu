@@ -2,6 +2,8 @@ import { apiClient } from '../client'
 
 export interface AccountSchedulerRow {
   id: number
+  /** 该行所属分组；列表只展示与当前选中分组一致的行。 */
+  group_id?: number
   name: string
   platform: string
   credential_type: string

@@ -24,7 +24,44 @@ export default {
     expiresTomorrow: 'Expires tomorrow',
     viewAll: 'View all subscriptions',
     noSubscriptions: 'No active subscriptions',
-    unlimited: 'Unlimited'
+    unlimited: 'Unlimited',
+    modelLimitsCount: '{count} model limit(s)'
+  },
+
+  // Per-model subscription limits (admin assign form + user subscription cards)
+  subscriptionModelLimits: {
+    title: 'Model limits',
+    hint: 'Optional. Cap individual models per day/week/month. The unit follows the selected group\'s primary quota type; leave a window empty for no cap.',
+    add: 'Add model limit',
+    remove: 'Remove this model limit',
+    model: 'Model',
+    modelPlaceholder: 'e.g. gpt-5, claude-sonnet-4-5',
+    daily: 'Daily',
+    weekly: 'Weekly',
+    monthly: 'Monthly',
+    unlimitedPlaceholder: 'No cap',
+    empty: 'No model limits set; only the group base limits apply.',
+    count: '{count} model(s)',
+    expand: 'Expand model limits',
+    collapse: 'Collapse model limits',
+    usageOf: '{used} / {limit}',
+    noCap: 'No cap',
+    maxUsage: 'Up to {percent}% used',
+    unit: {
+      usd: 'Balance ($)',
+      tokens: 'Tokens',
+      requests: 'Requests'
+    },
+    unitHint: 'Current unit: {unit}',
+    unitPending: 'The unit follows the selected group\'s primary quota type (shown as balance $ until a group is chosen)',
+    errors: {
+      modelRequired: 'Enter a model name',
+      duplicateModel: 'Duplicate model name',
+      limitRequired: 'Set at least one window limit',
+      limitInvalid: 'Limit must be greater than 0',
+      limitInteger: 'Token / request limits must be whole numbers',
+      tooMany: 'At most {max} model limits'
+    }
   },
 
   // Version Badge
@@ -127,12 +164,17 @@ export default {
     noActiveSubscriptionsDesc:
       "You don't have any active subscriptions. Contact administrator to get one.",
     failedToLoad: 'Failed to load subscriptions',
+    failedToLoadDesc: 'Your subscriptions could not be loaded right now. Check your connection and try again.',
+    retry: 'Reload',
+    browsePlans: 'Browse subscription plans',
     status: {
       active: 'Active',
       expired: 'Expired',
-      revoked: 'Revoked'
+      revoked: 'Revoked',
+      suspended: 'Suspended'
     },
     usage: 'Usage',
+    baseLimits: 'Base limits',
     expires: 'Expires',
     noExpiration: 'No expiration',
     unlimited: 'Unlimited',
@@ -140,6 +182,9 @@ export default {
     daily: 'Daily',
     weekly: 'Weekly',
     monthly: 'Monthly',
+    dailyTokens: 'Daily token quota',
+    weeklyTokens: 'Weekly token quota',
+    monthlyTokens: 'Monthly token quota',
     dailyRequests: 'Daily requests',
     weeklyRequests: 'Weekly requests',
     monthlyRequests: 'Monthly requests',

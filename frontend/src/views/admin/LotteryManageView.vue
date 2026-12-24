@@ -343,10 +343,23 @@
                 </div>
               </template>
               <template #cell-actions="{ row }">
-                <button @click="openPrizeEdit(row)" class="btn btn-secondary btn-sm">
-                  <Icon name="edit" size="sm" />
-                  {{ t('common.edit') }}
-                </button>
+                <div class="flex flex-wrap gap-1">
+                  <button @click="openPrizeEdit(row)" class="btn btn-secondary btn-sm">
+                    <Icon name="edit" size="sm" />
+                    {{ t('common.edit') }}
+                  </button>
+                  <button
+                    type="button"
+                    data-test="reset-prize-stock"
+                    class="btn btn-secondary btn-sm"
+                    :disabled="resettingPrizeId === row.id || !(row.stock > 0)"
+                    :title="t(row.stock > 0 ? 'admin.lottery.prizeResetStockHint' : 'admin.lottery.prizeResetStockNeedsPositive')"
+                    @click="handleResetStock(row)"
+                  >
+                    <Icon name="refresh" size="sm" :class="resettingPrizeId === row.id ? 'animate-spin' : ''" />
+                    {{ t('admin.lottery.prizeResetStock') }}
+                  </button>
+                </div>
               </template>
               <template #empty>
                 <EmptyState :title="t('empty.noData')" :description="t('admin.lottery.noPrizes')" />
@@ -510,17 +523,6 @@
             <label class="input-label">{{ t('admin.lottery.prizeSortOrder') }}</label>
             <input v-model.number="prizeForm.sort_order" type="number" class="input" />
           </div>
-        </div>
-
-        <div>
-          <label class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
-            <input v-model="prizeForm.resetStock" type="checkbox" class="h-4 w-4"
-              :disabled="savingPrize || !(prizeForm.stock > 0)" aria-describedby="lottery-reset-stock-hint" />
-            {{ t('admin.lottery.prizeResetStock') }}
-          </label>
-          <p id="lottery-reset-stock-hint" class="input-hint">
-            {{ t(prizeForm.stock > 0 ? 'admin.lottery.prizeResetStockHint' : 'admin.lottery.prizeResetStockNeedsPositive') }}
-          </p>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
@@ -1096,11 +1098,8 @@ const prizeForm = ref<{
   prize_type: AdminLotteryPrize['prize_type']
   value: number
   stock: number
-  resetStock: boolean
   sort_order: number
 } | null>(null)
-let prizeResetAttempt: { payload: string; key: string } | null = null
-
 function openPrizeEdit(row: AdminLotteryPrize) {
   editingPrizeId.value = row.id
   prizeForm.value = {
@@ -1108,7 +1107,6 @@ function openPrizeEdit(row: AdminLotteryPrize) {
     prize_type: row.prize_type,
     value: row.value,
     stock: row.stock,
-    resetStock: false,
     sort_order: row.sort_order
   }
   showPrizeDialog.value = true
@@ -1118,7 +1116,6 @@ function closePrizeEdit() {
   showPrizeDialog.value = false
   editingPrizeId.value = null
   prizeForm.value = null
-  prizeResetAttempt = null
 }
 
 async function handleSavePrize() {
@@ -1126,28 +1123,17 @@ async function handleSavePrize() {
   const id = editingPrizeId.value
   if (!form || id == null || savingPrize.value) return
 
-  const resetStock = form.resetStock && form.stock > 0
   const request = {
     name: form.name,
     prize_type: form.prize_type,
     value: form.value,
     stock: form.stock,
-    sort_order: form.sort_order,
-    ...(resetStock ? { reset_stock: true } : {})
-  }
-  let idempotencyKey: string | undefined
-  if (resetStock) {
-    const payload = JSON.stringify({ id, request })
-    if (prizeResetAttempt?.payload !== payload) {
-      const key = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
-      prizeResetAttempt = { payload, key }
-    }
-    idempotencyKey = prizeResetAttempt.key
+    sort_order: form.sort_order
   }
 
   savingPrize.value = true
   try {
-    await updatePrize(id, request, idempotencyKey)
+    await updatePrize(id, request)
     appStore.showSuccess?.(t('admin.lottery.saveSuccess'))
     closePrizeEdit()
     await loadPrizes()
@@ -1155,6 +1141,36 @@ async function handleSavePrize() {
     appStore.showError(e instanceof Error ? e.message : String(e))
   } finally {
     savingPrize.value = false
+  }
+}
+
+// ---- 操作栏：重置库存 ----
+// 直接接通原有 reset_stock 逻辑：已发放计数归零、剩余恢复为当前总配额；
+// 同一奖品同一配额的重试复用幂等键，避免重复重置。
+const resettingPrizeId = ref<number | null>(null)
+let prizeResetAttempt: { payload: string; key: string } | null = null
+
+async function handleResetStock(row: AdminLotteryPrize) {
+  if (resettingPrizeId.value !== null || !(row.stock > 0)) return
+  if (!window.confirm(t('admin.lottery.prizeResetStockConfirm', { name: row.name, stock: row.stock }))) return
+
+  const request = { stock: row.stock, reset_stock: true }
+  const payload = JSON.stringify({ id: row.id, request })
+  if (prizeResetAttempt?.payload !== payload) {
+    const key = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    prizeResetAttempt = { payload, key }
+  }
+
+  resettingPrizeId.value = row.id
+  try {
+    await updatePrize(row.id, request, prizeResetAttempt.key)
+    prizeResetAttempt = null
+    appStore.showSuccess(t('admin.lottery.prizeResetStockSuccess', { name: row.name }))
+    await loadPrizes()
+  } catch (e) {
+    appStore.showError(e instanceof Error ? e.message : String(e))
+  } finally {
+    resettingPrizeId.value = null
   }
 }
 

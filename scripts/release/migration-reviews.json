@@ -133,5 +133,10 @@
     "checksum": "6d5c11e66f256cda8bd9faa0ae57cf30f06f62beb9341490a54e81e93c81cf5c",
     "risk": "backward-compatible",
     "description": "2026-12-16 审阅：仅将 channel_monitors、channel_monitor_request_templates 的 10 项 provider CHECK 扩为并集 ollama_cloud，无 DML、无平台约束重建。us-server 只读核对两表分别为 13/5 行、180224/65536 字节，旧约束均已 validated，存量 provider 全部兼容，243 尚未应用。DROP/ADD CHECK 持有 ACCESS EXCLUSIVE 锁并校验存量行，须在后端优雅排空停机、离线备份可读性验证通过后，由新后端在单事务中执行并记录 ledger。发布审阅不替代真人管理员对迁移、维护窗口和近期 TOTP 的确认。"
+  },
+  "274_subscription_model_limits.sql": {
+    "checksum": "e9f0a74eb6cc1d88087c51c3302ff280ef65fbc51570d0d2b0d4685806ac4b3d",
+    "risk": "backward-compatible",
+    "description": "Create subscription_model_limits for per-subscription per-model daily/weekly/monthly limits in the group primary quota unit (usd/tokens/requests) with usage counters; new table only, existing subscriptions have no model limits until an administrator assigns them."
   }
 }

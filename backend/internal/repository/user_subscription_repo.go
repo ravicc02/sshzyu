@@ -78,7 +78,7 @@ func (r *userSubscriptionRepository) GetByID(ctx context.Context, id int64) (*se
 	if err != nil {
 		return nil, translatePersistenceError(err, service.ErrSubscriptionNotFound, nil)
 	}
-	return userSubscriptionEntityToService(m), nil
+	return r.attachModelLimitsOne(ctx, userSubscriptionEntityToService(m))
 }
 
 func (r *userSubscriptionRepository) GetByIDForUpdate(ctx context.Context, id int64) (*service.UserSubscription, error) {
@@ -90,7 +90,7 @@ func (r *userSubscriptionRepository) GetByIDForUpdate(ctx context.Context, id in
 	if err != nil {
 		return nil, translatePersistenceError(err, service.ErrSubscriptionNotFound, nil)
 	}
-	return userSubscriptionEntityToService(m), nil
+	return r.attachModelLimitsOne(ctx, userSubscriptionEntityToService(m))
 }
 
 func (r *userSubscriptionRepository) GetByIDIncludeDeleted(ctx context.Context, id int64) (*service.UserSubscription, error) {
@@ -105,7 +105,7 @@ func (r *userSubscriptionRepository) GetByIDIncludeDeleted(ctx context.Context, 
 	if err != nil {
 		return nil, translatePersistenceError(err, service.ErrSubscriptionNotFound, nil)
 	}
-	return userSubscriptionEntityToServicePreserveStatus(m), nil
+	return r.attachModelLimitsOne(queryCtx, userSubscriptionEntityToServicePreserveStatus(m))
 }
 
 func (r *userSubscriptionRepository) GetByUserIDAndGroupID(ctx context.Context, userID, groupID int64) (*service.UserSubscription, error) {
@@ -117,7 +117,7 @@ func (r *userSubscriptionRepository) GetByUserIDAndGroupID(ctx context.Context, 
 	if err != nil {
 		return nil, translatePersistenceError(err, service.ErrSubscriptionNotFound, nil)
 	}
-	return userSubscriptionEntityToService(m), nil
+	return r.attachModelLimitsOne(ctx, userSubscriptionEntityToService(m))
 }
 
 func (r *userSubscriptionRepository) GetActiveByUserIDAndGroupID(ctx context.Context, userID, groupID int64) (*service.UserSubscription, error) {
@@ -134,7 +134,7 @@ func (r *userSubscriptionRepository) GetActiveByUserIDAndGroupID(ctx context.Con
 	if err != nil {
 		return nil, translatePersistenceError(err, service.ErrSubscriptionNotFound, nil)
 	}
-	return userSubscriptionEntityToService(m), nil
+	return r.attachModelLimitsOne(ctx, userSubscriptionEntityToService(m))
 }
 
 func (r *userSubscriptionRepository) Update(ctx context.Context, sub *service.UserSubscription) error {
@@ -204,7 +204,11 @@ func (r *userSubscriptionRepository) ListByUserID(ctx context.Context, userID in
 	if err != nil {
 		return nil, err
 	}
-	return userSubscriptionEntitiesToService(subs), nil
+	result := userSubscriptionEntitiesToService(subs)
+	if err := r.attachModelLimits(ctx, result); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 func (r *userSubscriptionRepository) ListActiveByUserID(ctx context.Context, userID int64) ([]service.UserSubscription, error) {
@@ -221,7 +225,11 @@ func (r *userSubscriptionRepository) ListActiveByUserID(ctx context.Context, use
 	if err != nil {
 		return nil, err
 	}
-	return userSubscriptionEntitiesToService(subs), nil
+	result := userSubscriptionEntitiesToService(subs)
+	if err := r.attachModelLimits(ctx, result); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 func (r *userSubscriptionRepository) ListByGroupID(ctx context.Context, groupID int64, params pagination.PaginationParams) ([]service.UserSubscription, *pagination.PaginationResult, error) {
@@ -244,7 +252,11 @@ func (r *userSubscriptionRepository) ListByGroupID(ctx context.Context, groupID 
 		return nil, nil, err
 	}
 
-	return userSubscriptionEntitiesToService(subs), paginationResultFromTotal(int64(total), params), nil
+	result := userSubscriptionEntitiesToService(subs)
+	if err := r.attachModelLimits(ctx, result); err != nil {
+		return nil, nil, err
+	}
+	return result, paginationResultFromTotal(int64(total), params), nil
 }
 
 func (r *userSubscriptionRepository) List(ctx context.Context, params pagination.PaginationParams, userID, groupID *int64, status, platform, sortBy, sortOrder string) ([]service.UserSubscription, *pagination.PaginationResult, error) {
@@ -341,6 +353,9 @@ func (r *userSubscriptionRepository) List(ctx context.Context, params pagination
 			return nil, nil, err
 		}
 	}
+	if err := r.attachModelLimits(ctx, result); err != nil {
+		return nil, nil, err
+	}
 
 	return result, paginationResultFromTotal(int64(total), params), nil
 }
@@ -408,8 +423,10 @@ func (r *userSubscriptionRepository) ResetUsageWindows(ctx context.Context, id i
 	if resetMonthly {
 		update.SetMonthlyUsageUsd(0).SetMonthlyUsageTokens(0).SetMonthlyUsageRequests(0).SetMonthlyWindowStart(periodicStart)
 	}
-	_, err := update.Save(ctx)
-	return translatePersistenceError(err, service.ErrSubscriptionNotFound, nil)
+	if _, err := update.Save(ctx); err != nil {
+		return translatePersistenceError(err, service.ErrSubscriptionNotFound, nil)
+	}
+	return r.ResetModelLimitUsage(ctx, id, resetDaily, resetWeekly, resetMonthly)
 }
 
 func (r *userSubscriptionRepository) ResetDailyUsage(ctx context.Context, id int64, expectedWindowStart *time.Time, newWindowStart time.Time) error {
@@ -426,6 +443,13 @@ func (r *userSubscriptionRepository) ResetDailyUsage(ctx context.Context, id int
 		SetDailyUsageRequests(0).
 		SetDailyWindowStart(newWindowStart).
 		Save(ctx)
+	if err == nil && n > 0 {
+		// Only the CAS winner clears model usage; a stale loser must not
+		// wipe usage already recorded into the new window.
+		if resetErr := r.ResetModelLimitUsage(ctx, id, true, false, false); resetErr != nil {
+			return resetErr
+		}
+	}
 	return r.translateConditionalWindowReset(ctx, client, id, n, err)
 }
 
@@ -443,6 +467,13 @@ func (r *userSubscriptionRepository) ResetWeeklyUsage(ctx context.Context, id in
 		SetWeeklyUsageRequests(0).
 		SetWeeklyWindowStart(newWindowStart).
 		Save(ctx)
+	if err == nil && n > 0 {
+		// Only the CAS winner clears model usage; a stale loser must not
+		// wipe usage already recorded into the new window.
+		if resetErr := r.ResetModelLimitUsage(ctx, id, false, true, false); resetErr != nil {
+			return resetErr
+		}
+	}
 	return r.translateConditionalWindowReset(ctx, client, id, n, err)
 }
 
@@ -460,6 +491,13 @@ func (r *userSubscriptionRepository) ResetMonthlyUsage(ctx context.Context, id i
 		SetMonthlyUsageRequests(0).
 		SetMonthlyWindowStart(newWindowStart).
 		Save(ctx)
+	if err == nil && n > 0 {
+		// Only the CAS winner clears model usage; a stale loser must not
+		// wipe usage already recorded into the new window.
+		if resetErr := r.ResetModelLimitUsage(ctx, id, false, false, true); resetErr != nil {
+			return resetErr
+		}
+	}
 	return r.translateConditionalWindowReset(ctx, client, id, n, err)
 }
 

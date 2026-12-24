@@ -313,6 +313,10 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 	}
 	if usageLog != nil {
 		cmd.Model = usageLog.Model
+		cmd.RequestedModel = strings.TrimSpace(usageLog.RequestedModel)
+		if cmd.RequestedModel == "" {
+			cmd.RequestedModel = strings.TrimSpace(usageLog.Model)
+		}
 		cmd.BillingType = usageLog.BillingType
 		cmd.InputTokens = usageLog.InputTokens
 		cmd.OutputTokens = usageLog.OutputTokens
@@ -344,6 +348,8 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 	// on "> 0" still correctly skip free subscriptions (RateMultiplier == 0).
 	if p.IsSubscriptionBill && p.Subscription != nil {
 		cmd.SubscriptionID = &p.Subscription.ID
+		cmd.SubscriptionModelUsage = cmd.RequestedModel != ""
+
 		if p.Cost.TotalCost > 0 {
 			cmd.SubscriptionCost = p.Cost.ActualCost
 		}
@@ -388,6 +394,7 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		postUsageBilling(ctx, p, deps)
 		applyTokenQuotaUsage(ctx, usageLog, p, deps)
 		applySubscriptionRequestQuotaUsage(ctx, p, deps)
+		applySubscriptionModelQuotaUsage(ctx, usageLog, p, deps)
 		return true, nil
 	}
 
@@ -478,6 +485,34 @@ func applySubscriptionRequestQuotaUsage(ctx context.Context, p *postUsageBilling
 			slog.Warn("invalidate subscription request usage cache failed",
 				"subscription_id", p.Subscription.ID, "error", err)
 		}
+	}
+}
+
+// applySubscriptionModelQuotaUsage is the legacy-fallback counterpart of the
+// model-limit increment inside the usage billing transaction.
+func applySubscriptionModelQuotaUsage(ctx context.Context, usageLog *UsageLog, p *postUsageBillingParams, deps *billingDeps) {
+	if usageLog == nil || p == nil || deps == nil || !p.IsSubscriptionBill || p.Subscription == nil {
+		return
+	}
+	model := strings.TrimSpace(usageLog.RequestedModel)
+	if model == "" {
+		model = strings.TrimSpace(usageLog.Model)
+	}
+	if model == "" {
+		return
+	}
+	updater, ok := deps.userSubRepo.(interface {
+		IncrementModelLimitUsage(context.Context, int64, string, float64, int64, int64) error
+	})
+	if !ok {
+		return
+	}
+	cost := 0.0
+	if p.Cost != nil {
+		cost = p.Cost.ActualCost
+	}
+	if err := updater.IncrementModelLimitUsage(ctx, p.Subscription.ID, model, cost, int64(usageLog.TotalTokens()), 1); err != nil {
+		slog.Error("increment subscription model limit usage failed", "subscription_id", p.Subscription.ID, "model", model, "error", err)
 	}
 }
 

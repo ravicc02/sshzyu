@@ -197,6 +197,34 @@ type AssignSubscriptionInput struct {
 	ValidityDays int
 	AssignedBy   int64
 	Notes        string
+	// ModelLimits optionally sets per-model usage limits (unit = group's
+	// primary quota type). Nil leaves existing limits unchanged on reuse;
+	// an empty slice clears them.
+	ModelLimits []SubscriptionModelLimitInput
+}
+
+// normalizedAssignModelLimits validates input.ModelLimits against the
+// group's primary quota type. provided=false means the field was omitted.
+func normalizedAssignModelLimits(input *AssignSubscriptionInput, group *Group) (limits []SubscriptionModelLimit, provided bool, err error) {
+	if input == nil || input.ModelLimits == nil {
+		return nil, false, nil
+	}
+	limits, err = NormalizeSubscriptionModelLimits(input.ModelLimits, group.PrimaryQuotaType())
+	return limits, true, err
+}
+
+func (s *SubscriptionService) applyModelLimits(ctx context.Context, subscriptionID int64, limits []SubscriptionModelLimit) error {
+	repo, ok := s.userSubRepo.(subscriptionModelLimitRepository)
+	if !ok {
+		return fmt.Errorf("subscription repository does not support model limits")
+	}
+	return repo.ReplaceModelLimits(ctx, subscriptionID, limits)
+}
+
+func (s *SubscriptionService) resetModelLimitUsage(ctx context.Context, subscriptionID int64) {
+	if repo, ok := s.userSubRepo.(subscriptionModelLimitRepository); ok {
+		_ = repo.ResetModelLimitUsage(ctx, subscriptionID, true, true, true)
+	}
 }
 
 // AssignSubscription 分配订阅给用户（不允许重复分配）
@@ -227,6 +255,10 @@ func (s *SubscriptionService) assignOrExtendSubscription(ctx context.Context, in
 	if !group.IsSubscriptionType() {
 		return nil, false, ErrGroupNotSubscriptionType
 	}
+	modelLimits, modelLimitsProvided, err := normalizedAssignModelLimits(input, group)
+	if err != nil {
+		return nil, false, err
+	}
 
 	// 查询是否已有订阅
 	existingSub, err := s.userSubRepo.GetByUserIDAndGroupID(ctx, input.UserID, input.GroupID)
@@ -247,6 +279,11 @@ func (s *SubscriptionService) assignOrExtendSubscription(ctx context.Context, in
 	if existingSub != nil {
 		if err := s.updateExistingSubscriptionTerm(ctx, existingSub.ID, validityDays, input.Notes, false); err != nil {
 			return nil, false, err
+		}
+		if modelLimitsProvided {
+			if err := s.applyModelLimits(ctx, existingSub.ID, modelLimits); err != nil {
+				return nil, false, err
+			}
 		}
 
 		// 失效订阅缓存
@@ -328,6 +365,7 @@ func (s *SubscriptionService) updateExistingSubscriptionTerm(
 			if err := s.userSubRepo.Update(txCtx, renewed); err != nil {
 				return fmt.Errorf("renew expired subscription: %w", err)
 			}
+			s.resetModelLimitUsage(txCtx, existingSub.ID)
 			return nil
 		}
 
@@ -413,8 +451,39 @@ func appendSubscriptionNotes(existingNotes, newNotes string) string {
 	return existingNotes + "\n" + newNotes
 }
 
-// createSubscription 创建新订阅（内部方法）
+// createSubscription 创建新订阅（内部方法）。带 model_limits 时在同一事务内
+// 创建订阅并写入限额，避免出现无限制的中间状态。
 func (s *SubscriptionService) createSubscription(ctx context.Context, input *AssignSubscriptionInput) (*UserSubscription, error) {
+	if input.ModelLimits == nil {
+		return s.createSubscriptionRow(ctx, input)
+	}
+	group, err := s.groupRepo.GetByID(ctx, input.GroupID)
+	if err != nil {
+		return nil, fmt.Errorf("group not found: %w", err)
+	}
+	modelLimits, _, err := normalizedAssignModelLimits(input, group)
+	if err != nil {
+		return nil, err
+	}
+	var created *UserSubscription
+	err = s.withSubscriptionUpdateTx(ctx, func(txCtx context.Context) error {
+		sub, err := s.createSubscriptionRow(txCtx, input)
+		if err != nil {
+			return err
+		}
+		if err := s.applyModelLimits(txCtx, sub.ID, modelLimits); err != nil {
+			return err
+		}
+		created, err = s.userSubRepo.GetByID(txCtx, sub.ID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return created, nil
+}
+
+func (s *SubscriptionService) createSubscriptionRow(ctx context.Context, input *AssignSubscriptionInput) (*UserSubscription, error) {
 	validityDays := input.ValidityDays
 	if validityDays <= 0 {
 		validityDays = 30
@@ -460,6 +529,9 @@ type BulkAssignSubscriptionInput struct {
 	ValidityDays int
 	AssignedBy   int64
 	Notes        string
+	// ModelLimits is applied to every assigned subscription; see
+	// AssignSubscriptionInput.ModelLimits for nil/empty semantics.
+	ModelLimits []SubscriptionModelLimitInput
 }
 
 // BulkAssignResult 批量分配结果
@@ -475,6 +547,16 @@ type BulkAssignResult struct {
 
 // BulkAssignSubscription 批量分配订阅
 func (s *SubscriptionService) BulkAssignSubscription(ctx context.Context, input *BulkAssignSubscriptionInput) (*BulkAssignResult, error) {
+	if input.ModelLimits != nil {
+		// Validate once up front so a malformed model_limits fails the whole
+		// request instead of producing one failure per user. A missing group
+		// keeps the existing per-user failure behavior.
+		if group, err := s.groupRepo.GetByID(ctx, input.GroupID); err == nil && group.IsSubscriptionType() {
+			if _, err := NormalizeSubscriptionModelLimits(input.ModelLimits, group.PrimaryQuotaType()); err != nil {
+				return nil, err
+			}
+		}
+	}
 	result := &BulkAssignResult{
 		Subscriptions: make([]UserSubscription, 0),
 		Errors:        make([]string, 0),
@@ -488,6 +570,7 @@ func (s *SubscriptionService) BulkAssignSubscription(ctx context.Context, input 
 			ValidityDays: input.ValidityDays,
 			AssignedBy:   input.AssignedBy,
 			Notes:        input.Notes,
+			ModelLimits:  input.ModelLimits,
 		})
 		if err != nil {
 			result.FailedCount++
@@ -518,6 +601,10 @@ func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, i
 	if !group.IsSubscriptionType() {
 		return nil, false, ErrGroupNotSubscriptionType
 	}
+	modelLimits, modelLimitsProvided, err := normalizedAssignModelLimits(input, group)
+	if err != nil {
+		return nil, false, err
+	}
 
 	// 检查是否已存在订阅；若已存在，则按幂等成功返回现有订阅
 	exists, err := s.userSubRepo.ExistsByUserIDAndGroupID(ctx, input.UserID, input.GroupID)
@@ -536,6 +623,11 @@ func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, i
 			if err := s.updateExistingSubscriptionTerm(ctx, sub.ID, validityDays, input.Notes, true); err != nil {
 				return nil, false, err
 			}
+			if modelLimitsProvided {
+				if err := s.applyModelLimits(ctx, sub.ID, modelLimits); err != nil {
+					return nil, false, err
+				}
+			}
 			s.maybeInvalidateAssignmentCaches(input.UserID, input.GroupID, false)
 			renewed, getErr := s.userSubRepo.GetByID(ctx, sub.ID)
 			return renewed, true, getErr
@@ -544,6 +636,14 @@ func (s *SubscriptionService) assignSubscriptionWithReuse(ctx context.Context, i
 			return nil, false, ErrSubscriptionAssignConflict.WithMetadata(map[string]string{
 				"conflict_reason": conflictReason,
 			})
+		}
+		if modelLimitsProvided {
+			if err := s.applyModelLimits(ctx, sub.ID, modelLimits); err != nil {
+				return nil, false, err
+			}
+			s.maybeInvalidateAssignmentCaches(input.UserID, input.GroupID, false)
+			refreshed, getErr := s.userSubRepo.GetByID(ctx, sub.ID)
+			return refreshed, true, getErr
 		}
 		return sub, true, nil
 	}
@@ -845,6 +945,9 @@ func normalizeExpiredWindowsAt(subs []UserSubscription, now time.Time) {
 			sub.DailyUsageUSD = 0
 			sub.DailyUsageTokens = 0
 			sub.DailyUsageRequests = 0
+			for i := range sub.ModelLimits {
+				sub.ModelLimits[i].DailyUsage = 0
+			}
 		}
 		// 周窗口过期：清零展示数据
 		if sub.canAutomaticallyResetWeeklyAt(now) {
@@ -852,6 +955,9 @@ func normalizeExpiredWindowsAt(subs []UserSubscription, now time.Time) {
 			sub.WeeklyUsageUSD = 0
 			sub.WeeklyUsageTokens = 0
 			sub.WeeklyUsageRequests = 0
+			for i := range sub.ModelLimits {
+				sub.ModelLimits[i].WeeklyUsage = 0
+			}
 		}
 		// 月窗口过期：清零展示数据
 		if sub.canAutomaticallyResetMonthlyAt(now) {
@@ -859,6 +965,9 @@ func normalizeExpiredWindowsAt(subs []UserSubscription, now time.Time) {
 			sub.MonthlyUsageUSD = 0
 			sub.MonthlyUsageTokens = 0
 			sub.MonthlyUsageRequests = 0
+			for i := range sub.ModelLimits {
+				sub.ModelLimits[i].MonthlyUsage = 0
+			}
 		}
 	}
 }
@@ -936,6 +1045,9 @@ func (s *SubscriptionService) CheckAndResetWindows(ctx context.Context, sub *Use
 		sub.DailyUsageUSD = 0
 		sub.DailyUsageTokens = 0
 		sub.DailyUsageRequests = 0
+		for i := range sub.ModelLimits {
+			sub.ModelLimits[i].DailyUsage = 0
+		}
 		needsInvalidateCache = true
 	}
 
@@ -949,6 +1061,9 @@ func (s *SubscriptionService) CheckAndResetWindows(ctx context.Context, sub *Use
 		sub.WeeklyUsageUSD = 0
 		sub.WeeklyUsageTokens = 0
 		sub.WeeklyUsageRequests = 0
+		for i := range sub.ModelLimits {
+			sub.ModelLimits[i].WeeklyUsage = 0
+		}
 		needsInvalidateCache = true
 	}
 
@@ -962,6 +1077,9 @@ func (s *SubscriptionService) CheckAndResetWindows(ctx context.Context, sub *Use
 		sub.MonthlyUsageUSD = 0
 		sub.MonthlyUsageTokens = 0
 		sub.MonthlyUsageRequests = 0
+		for i := range sub.ModelLimits {
+			sub.ModelLimits[i].MonthlyUsage = 0
+		}
 		needsInvalidateCache = true
 	}
 
@@ -1057,18 +1175,27 @@ func (s *SubscriptionService) ValidateAndCheckLimits(sub *UserSubscription, grou
 		sub.DailyUsageUSD = 0
 		sub.DailyUsageTokens = 0
 		sub.DailyUsageRequests = 0
+		for i := range sub.ModelLimits {
+			sub.ModelLimits[i].DailyUsage = 0
+		}
 		needsMaintenance = true
 	}
 	if sub.canAutomaticallyResetWeeklyAt(now) {
 		sub.WeeklyUsageUSD = 0
 		sub.WeeklyUsageTokens = 0
 		sub.WeeklyUsageRequests = 0
+		for i := range sub.ModelLimits {
+			sub.ModelLimits[i].WeeklyUsage = 0
+		}
 		needsMaintenance = true
 	}
 	if sub.canAutomaticallyResetMonthlyAt(now) {
 		sub.MonthlyUsageUSD = 0
 		sub.MonthlyUsageTokens = 0
 		sub.MonthlyUsageRequests = 0
+		for i := range sub.ModelLimits {
+			sub.ModelLimits[i].MonthlyUsage = 0
+		}
 		needsMaintenance = true
 	}
 	if !sub.IsWindowActivated() {

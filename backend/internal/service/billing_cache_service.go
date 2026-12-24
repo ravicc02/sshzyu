@@ -842,6 +842,9 @@ func (s *BillingCacheService) CheckBillingEligibility(ctx context.Context, user 
 		if err := s.checkSubscriptionEligibility(ctx, user.ID, group, subscription); err != nil {
 			return err
 		}
+		if err := s.checkSubscriptionModelLimit(ctx, subscription); err != nil {
+			return err
+		}
 	} else {
 		if err := s.checkBalanceEligibility(ctx, user.ID); err != nil {
 			return err
@@ -1215,6 +1218,35 @@ func (s *BillingCacheService) checkSubscriptionEligibility(ctx context.Context, 
 	}
 
 	return nil
+}
+
+// checkSubscriptionModelLimit enforces the per-model limit for the
+// client-requested model (recorded in ctx by the gateway middleware; mapping
+// aliases do not apply). Subscriptions without a limit for this model skip
+// the check entirely; when a limit exists its usage is re-read from the DB
+// because the subscription snapshot may be L1-cached and stale. A read
+// failure fails closed, like the subscription eligibility check above.
+func (s *BillingCacheService) checkSubscriptionModelLimit(ctx context.Context, subscription *UserSubscription) error {
+	if subscription == nil || len(subscription.ModelLimits) == 0 {
+		return nil
+	}
+	model := RequestedModelFromContext(ctx)
+	limit := FindModelLimit(subscription.ModelLimits, model)
+	if limit == nil {
+		return nil
+	}
+	if repo, ok := s.subRepo.(subscriptionModelLimitRepository); ok {
+		fresh, err := repo.GetModelLimit(ctx, subscription.ID, model)
+		if err != nil {
+			logger.LegacyPrintf("service.billing_cache", "ALERT: billing model limit check failed for subscription %d model %s: %v", subscription.ID, model, err)
+			return ErrBillingServiceUnavailable.WithCause(err)
+		}
+		if fresh == nil {
+			return nil
+		}
+		limit = fresh
+	}
+	return CheckModelLimitUsage(limit)
 }
 
 type billingCircuitBreakerState int

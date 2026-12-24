@@ -66,7 +66,7 @@
           <div>
             <span>当前分组账号</span>
             <strong>
-              {{ selectedGroup?.accounts.length ?? 0 }}
+              {{ currentGroupAccounts.length }}
               <small>个</small>
             </strong>
             <p class="overview-context" :title="selectedGroup?.name">
@@ -219,6 +219,7 @@
               <select
                 v-model.number="selectedGroupID"
                 aria-label="选择调度分组"
+                @change="load(true)"
               >
                 <option
                   v-for="group in overview.groups"
@@ -444,7 +445,7 @@
             <footer class="table-caption">
               <span
                 >显示 {{ filteredAccounts.length }} /
-                {{ selectedGroup?.accounts.length ?? 0 }} 个账号</span
+                {{ currentGroupAccounts.length }} 个账号</span
               >
             </footer>
           </section>
@@ -627,10 +628,15 @@ const showDegradationMetrics = computed(
 const selectedProgress = computed(
   () => selectedGroup.value?.test_progress ?? null,
 );
+const currentGroupAccounts = computed(() => {
+  const group = selectedGroup.value;
+  if (!group) return [];
+  return group.accounts.filter(
+    (account) => account.group_id == null || account.group_id === group.id,
+  );
+});
 const testableAccountCount = computed(
-  () =>
-    selectedGroup.value?.accounts.filter((account) => account.testable)
-      .length ?? 0,
+  () => currentGroupAccounts.value.filter((account) => account.testable).length,
 );
 const runProgressPercent = computed(() => {
   const progress = selectedProgress.value;
@@ -639,7 +645,8 @@ const runProgressPercent = computed(() => {
 });
 
 const filteredAccounts = computed(() => {
-  const accounts = selectedGroup.value?.accounts ?? [];
+  // 只显示当前分组账号（currentGroupAccounts 已按 group_id 过滤）。
+  const accounts = currentGroupAccounts.value;
   const query = accountQuery.value.toLowerCase();
   return accounts.filter((account) => {
     const matchesQuery =
@@ -664,8 +671,13 @@ const filteredAccounts = computed(() => {
 
 const selectedProbes = computed(() => {
   if (!overview.value || !selectedGroup.value) return [];
+  const memberIDs = new Set(currentGroupAccounts.value.map((a) => a.id));
   return overview.value.recent_probes
-    .filter((probe) => probe.group_id === selectedGroup.value?.id)
+    .filter(
+      (probe) =>
+        probe.group_id === selectedGroup.value?.id &&
+        memberIDs.has(probe.account_id),
+    )
     .slice(0, 50);
 });
 
@@ -1076,12 +1088,10 @@ onBeforeUnmount(() => {
   letter-spacing: 0;
 }
 .overview p {
-  overflow: hidden;
   color: var(--monitor-muted);
   font-size: 11px;
   line-height: 1.6;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .section-heading {
   align-items: flex-start;
@@ -1420,11 +1430,9 @@ select:focus {
 }
 .account-line strong {
   min-width: 0;
-  overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .account-column > small,
 .value-stack small,
@@ -1451,12 +1459,9 @@ select:focus {
   font-weight: 600;
 }
 .tag {
-  max-width: 190px;
-  overflow: hidden;
   color: var(--monitor-muted);
   background: var(--monitor-soft);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .state-cell {
   min-width: 120px;

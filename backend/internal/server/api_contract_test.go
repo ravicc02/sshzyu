@@ -476,6 +476,7 @@ func TestAPIContracts(t *testing.T) {
 						"daily_usage_requests": 0,
 						"weekly_usage_requests": 0,
 						"monthly_usage_requests": 0,
+						"model_limits": [],
 						"created_at": "2025-01-02T03:04:05Z",
 						"updated_at": "2025-01-02T03:04:05Z"
 					}

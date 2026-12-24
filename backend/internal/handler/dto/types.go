@@ -812,12 +812,30 @@ type UserSubscription struct {
 	WeeklyUsageRequests  int64   `json:"weekly_usage_requests"`
 	MonthlyUsageRequests int64   `json:"monthly_usage_requests"`
 
+	// ModelLimits are per-model limits in the group's primary quota unit
+	// (see limit_type); always an array, empty when none configured.
+	ModelLimits []SubscriptionModelLimit `json:"model_limits"`
+
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
 
 	User  *User  `json:"user,omitempty"`
 	Group *Group `json:"group,omitempty"`
+}
+
+// SubscriptionModelLimit is one per-model subscription limit with its
+// current window usage. Limit/usage values use the limit_type unit
+// (usd / tokens / requests); a null limit is unlimited.
+type SubscriptionModelLimit struct {
+	Model        string   `json:"model"`
+	LimitType    string   `json:"limit_type"`
+	DailyLimit   *float64 `json:"daily_limit"`
+	WeeklyLimit  *float64 `json:"weekly_limit"`
+	MonthlyLimit *float64 `json:"monthly_limit"`
+	DailyUsage   float64  `json:"daily_usage"`
+	WeeklyUsage  float64  `json:"weekly_usage"`
+	MonthlyUsage float64  `json:"monthly_usage"`
 }
 
 // AdminUserSubscription 是管理员接口使用的订阅 DTO（包含分配信息/备注等字段）。

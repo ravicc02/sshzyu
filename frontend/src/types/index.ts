@@ -2255,11 +2255,30 @@ export interface ChangePasswordRequest {
 
 // ==================== User Subscription Types ====================
 
+/** Per-model quota override sent when assigning a subscription. Limits use
+ * the group's primary quota unit (USD, tokens, or requests); null = no cap
+ * for that window. */
+export interface SubscriptionModelLimitInput {
+  model: string
+  daily_limit: number | null
+  weekly_limit: number | null
+  monthly_limit: number | null
+}
+
+/** Per-model quota override as returned on a subscription, with usage in the
+ * same unit as the limits. */
+export interface SubscriptionModelLimit extends SubscriptionModelLimitInput {
+  daily_usage: number
+  weekly_usage: number
+  monthly_usage: number
+}
+
 export interface UserSubscription {
   id: number
   user_id: number
   group_id: number
   status: 'active' | 'expired' | 'revoked' | 'suspended'
+  model_limits?: SubscriptionModelLimit[]
   starts_at: string
   daily_usage_usd: number
   weekly_usage_usd: number
@@ -2318,12 +2337,14 @@ export interface AssignSubscriptionRequest {
   user_id: number
   group_id: number
   validity_days?: number
+  model_limits?: SubscriptionModelLimitInput[]
 }
 
 export interface BulkAssignSubscriptionRequest {
   user_ids: number[]
   group_id: number
   validity_days?: number
+  model_limits?: SubscriptionModelLimitInput[]
 }
 
 export interface ExtendSubscriptionRequest {

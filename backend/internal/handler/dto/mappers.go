@@ -961,12 +961,30 @@ func userSubscriptionFromServiceBase(sub *service.UserSubscription) UserSubscrip
 		DailyUsageRequests:   sub.DailyUsageRequests,
 		WeeklyUsageRequests:  sub.WeeklyUsageRequests,
 		MonthlyUsageRequests: sub.MonthlyUsageRequests,
+		ModelLimits:          subscriptionModelLimitsFromService(sub.ModelLimits),
 		CreatedAt:            sub.CreatedAt,
 		UpdatedAt:            sub.UpdatedAt,
 		RevokedAt:            sub.DeletedAt,
 		User:                 UserFromServiceShallow(sub.User),
 		Group:                GroupFromServiceShallow(sub.Group),
 	}
+}
+
+func subscriptionModelLimitsFromService(limits []service.SubscriptionModelLimit) []SubscriptionModelLimit {
+	out := make([]SubscriptionModelLimit, 0, len(limits))
+	for _, limit := range limits {
+		out = append(out, SubscriptionModelLimit{
+			Model:        limit.Model,
+			LimitType:    limit.LimitType,
+			DailyLimit:   limit.DailyLimit,
+			WeeklyLimit:  limit.WeeklyLimit,
+			MonthlyLimit: limit.MonthlyLimit,
+			DailyUsage:   limit.DailyUsage,
+			WeeklyUsage:  limit.WeeklyUsage,
+			MonthlyUsage: limit.MonthlyUsage,
+		})
+	}
+	return out
 }
 
 func BulkAssignResultFromService(r *service.BulkAssignResult) *BulkAssignResult {

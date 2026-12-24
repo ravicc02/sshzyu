@@ -154,6 +154,32 @@ describe('PlazaGroupSection 模型卡片', () => {
   })
 })
 
+describe('PlazaGroupSection 路由示意隐藏', () => {
+  it.each([
+    ['gpt-6-luna', 'gpt-6.2-sol'],
+    ['gpt-6.1-terra', 'gpt-6.2-sol'],
+  ])('hides the %s -> %s route hint without hiding the model', (name, target) => {
+    const model = ladderModel(1)
+    model.name = name
+    model.route_target = target
+    const wrapper = mountSection(group({ models: [model] }))
+
+    expect(wrapper.text()).toContain(name)
+    expect(wrapper.text()).not.toContain(target)
+    expect(wrapper.find('[aria-label="modelPlaza.card.routesTo"]').exists()).toBe(false)
+  })
+
+  it('still shows other explicit route hints', () => {
+    const model = ladderModel(1)
+    model.name = 'gpt-6.1-sol'
+    model.route_target = 'gpt-6.2-sol'
+    const wrapper = mountSection(group({ models: [model] }))
+
+    expect(wrapper.text()).toContain('gpt-6.2-sol')
+    expect(wrapper.find('[aria-label="modelPlaza.card.routesTo"]').exists()).toBe(true)
+  })
+})
+
 describe('PlazaGroupSection 长上下文说明', () => {
   it('分组关闭阶梯且组内有官方阶梯模型时展开后显示说明', async () => {
     const wrapper = mountSection(group({ long_context_pricing_enabled: false }))

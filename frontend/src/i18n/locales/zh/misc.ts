@@ -24,7 +24,44 @@ export default {
     expiresTomorrow: '明天到期',
     viewAll: '查看全部订阅',
     noSubscriptions: '暂无有效订阅',
-    unlimited: '无限制'
+    unlimited: '无限制',
+    modelLimitsCount: '{count} 个模型限额'
+  },
+
+  // Per-model subscription limits (admin assign form + user subscription cards)
+  subscriptionModelLimits: {
+    title: '模型限额',
+    hint: '可选。按模型单独设日/周/月上限，单位跟随所选分组的主限额类型；留空表示该窗口不限。',
+    add: '添加模型限额',
+    remove: '删除该模型限额',
+    model: '模型',
+    modelPlaceholder: '如 gpt-5、claude-sonnet-4-5',
+    daily: '每日',
+    weekly: '每周',
+    monthly: '每月',
+    unlimitedPlaceholder: '不限',
+    empty: '未设置模型限额，该订阅仅受分组基础限额约束。',
+    count: '{count} 个模型',
+    expand: '展开模型限额',
+    collapse: '收起模型限额',
+    usageOf: '{used} / {limit}',
+    noCap: '不限',
+    maxUsage: '最高已用 {percent}%',
+    unit: {
+      usd: '余额（$）',
+      tokens: 'Token',
+      requests: '请求次数'
+    },
+    unitHint: '当前单位：{unit}',
+    unitPending: '选择分组后按其主限额类型确定单位（当前暂按余额 $ 显示）',
+    errors: {
+      modelRequired: '请填写模型名称',
+      duplicateModel: '模型名称重复',
+      limitRequired: '至少填写一个窗口的限额',
+      limitInvalid: '限额必须大于 0',
+      limitInteger: 'Token / 次数限额必须为整数',
+      tooMany: '模型限额最多 {max} 条'
+    }
   },
 
   // Version Badge
@@ -124,12 +161,17 @@ export default {
     noActiveSubscriptions: '暂无有效订阅',
     noActiveSubscriptionsDesc: '您没有任何有效订阅。请联系管理员获取订阅。',
     failedToLoad: '加载订阅失败',
+    failedToLoadDesc: '暂时无法获取您的订阅，请检查网络后重试。',
+    retry: '重新加载',
+    browsePlans: '查看订阅套餐',
     status: {
       active: '有效',
       expired: '已过期',
-      revoked: '已撤销'
+      revoked: '已撤销',
+      suspended: '已暂停'
     },
     usage: '用量',
+    baseLimits: '基础限额',
     expires: '到期时间',
     noExpiration: '无到期时间',
     unlimited: '无限制',
@@ -137,6 +179,9 @@ export default {
     daily: '每日',
     weekly: '每周',
     monthly: '每月',
+    dailyTokens: 'Token 日额度',
+    weeklyTokens: 'Token 周额度',
+    monthlyTokens: 'Token 月额度',
     dailyRequests: '每日请求',
     weeklyRequests: '每周请求',
     monthlyRequests: '每月请求',
