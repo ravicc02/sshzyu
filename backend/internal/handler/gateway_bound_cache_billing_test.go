@@ -95,7 +95,7 @@ func TestGatewayMessagesForceCacheBillingFollowsServingAccount(t *testing.T) {
 			}}
 			usageRepo := &compositePoolUsageLogRepo{}
 			cfg := &config.Config{RunMode: config.RunModeSimple}
-			snapshot := service.NewSchedulerSnapshotService(&fakeSchedulerCache{accounts: []*service.Account{bound, other}}, nil, nil, nil, nil, nil, nil)
+			snapshot := service.NewSchedulerSnapshotService(&fakeSchedulerCache{accounts: []*service.Account{bound, other}}, nil, nil, nil, nil)
 			gw := service.NewGatewayService(
 				nil, &fakeGroupRepo{group: group}, usageRepo, nil, nil, nil, nil, &stickyWritebackCache{accountID: tt.bound}, cfg,
 				snapshot, nil, service.NewBillingService(cfg, nil), nil, nil, nil, upstream,

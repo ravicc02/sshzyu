@@ -128,7 +128,7 @@ func newDrainMessagesHarnessWith(t *testing.T, opts drainHarnessOptions) *drainM
 	usageRepo := &compositePoolUsageLogRepo{}
 	concurrency := &releaseCountingConcurrencyCache{}
 	concurrencyService := service.NewConcurrencyService(concurrency)
-	snapshot := service.NewSchedulerSnapshotService(&fakeSchedulerCache{accounts: []*service.Account{account}}, nil, nil, nil, nil, nil, nil)
+	snapshot := service.NewSchedulerSnapshotService(&fakeSchedulerCache{accounts: []*service.Account{account}}, nil, nil, nil, nil)
 	gw := service.NewGatewayService(
 		nil, &fakeGroupRepo{group: group}, usageRepo, nil, nil, nil, nil, nil, cfg,
 		snapshot, concurrencyService, service.NewBillingService(cfg, nil), nil, nil, nil, upstream,

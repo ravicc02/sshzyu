@@ -313,7 +313,7 @@ func TestGatewayMessagesStickyWritebackAfterForward(t *testing.T) {
 				}
 				upstream := &stickyWritebackUpstream{responses: responses}
 				cfg := &config.Config{RunMode: config.RunModeSimple}
-				snapshot := service.NewSchedulerSnapshotService(&fakeSchedulerCache{accounts: []*service.Account{account, other, third}}, nil, nil, nil, nil, nil, nil)
+				snapshot := service.NewSchedulerSnapshotService(&fakeSchedulerCache{accounts: []*service.Account{account, other, third}}, nil, nil, nil, nil)
 				gw := service.NewGatewayService(
 					nil, &fakeGroupRepo{group: group}, nil, nil, nil, nil, nil, cache, cfg,
 					snapshot, nil, service.NewBillingService(cfg, nil), nil, nil, nil, upstream,
