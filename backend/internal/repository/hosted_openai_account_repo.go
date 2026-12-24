@@ -283,6 +283,21 @@ func (r *hostedOpenAIAccountRepository) UpdateIdentity(ctx context.Context, id i
 	return nil
 }
 
+func (r *hostedOpenAIAccountRepository) Delete(ctx context.Context, id int64) error {
+	result, err := r.db.ExecContext(ctx, `DELETE FROM hosted_openai_accounts WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("delete hosted account binding: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return service.ErrHostedOpenAIAccountNotFound
+	}
+	return nil
+}
+
 func (r *hostedOpenAIAccountRepository) DeleteSubscription(ctx context.Context, subscriptionID int64) error {
 	if subscriptionID <= 0 {
 		return nil

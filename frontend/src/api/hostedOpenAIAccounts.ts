@@ -120,6 +120,11 @@ export async function updateHostedOpenAIAccount(
   return data
 }
 
+export async function deleteHostedOpenAIAccount(id: number): Promise<{ message: string }> {
+  const { data } = await apiClient.delete<{ message: string }>(`/hosted-openai-accounts/${id}`)
+  return data
+}
+
 export async function setHostedOpenAIAccountSchedulable(
   id: number,
   schedulable: boolean

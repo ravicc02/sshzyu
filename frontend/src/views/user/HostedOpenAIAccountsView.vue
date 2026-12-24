@@ -99,10 +99,30 @@
             <button type="button" class="icon-button" title="重新授权" @click="openReauth(account)">
               <Icon name="key" size="sm" />
             </button>
+            <button
+              type="button"
+              class="icon-button danger"
+              title="删除托管账号"
+              :disabled="busyID === account.id"
+              @click="openDelete(account)"
+            >
+              <Icon name="trash" size="sm" />
+            </button>
           </div>
         </article>
       </section>
     </main>
+
+    <ConfirmDialog
+      :show="deleteTarget !== null"
+      title="删除托管账号"
+      :message="`确认删除「${deleteTarget?.account_name ?? ''}」？该账号、专属分组与订阅将一并移除，且无法恢复。`"
+      confirm-text="删除"
+      cancel-text="取消"
+      :danger="true"
+      @confirm="confirmDelete"
+      @cancel="deleteTarget = null"
+    />
 
     <div v-if="createOpen" class="modal-overlay" @click.self="closeCreate">
       <div class="modal-content hosted-modal w-full">
@@ -324,6 +344,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import {
   createHostedOpenAIAccount,
+  deleteHostedOpenAIAccount,
   generateHostedOpenAIAuthURL,
   getHostedOpenAIOptions,
   listHostedOpenAIAccounts,
@@ -334,6 +355,7 @@ import {
   type HostedOpenAIAccount,
   type HostedOpenAIOptions
 } from '@/api/hostedOpenAIAccounts'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import ModelWhitelistSelector from '@/components/account/ModelWhitelistSelector.vue'
 import HostedAccountCapacity from '@/components/hosted/HostedAccountCapacity.vue'
 import HostedAccountMeta from '@/components/hosted/HostedAccountMeta.vue'
@@ -372,6 +394,9 @@ const editForm = reactive({
   proxy_id: null as number | null,
   supports_messages: false
 })
+
+const deleteTarget = ref<HostedOpenAIAccount | null>(null)
+const deleting = ref(false)
 
 const reauthAccount = ref<HostedOpenAIAccount | null>(null)
 const reauthURL = ref('')
@@ -499,6 +524,28 @@ async function refreshQuota(account: HostedOpenAIAccount) {
     appStore.showError(extractApiErrorMessage(error, '刷新额度失败'))
   } finally {
     refreshingID.value = null
+    busyID.value = null
+  }
+}
+
+function openDelete(account: HostedOpenAIAccount) {
+  deleteTarget.value = account
+}
+
+async function confirmDelete() {
+  const target = deleteTarget.value
+  if (!target || deleting.value) return
+  deleting.value = true
+  busyID.value = target.id
+  try {
+    await deleteHostedOpenAIAccount(target.id)
+    accounts.value = accounts.value.filter((item) => item.id !== target.id)
+    appStore.showSuccess?.('托管账号已删除')
+    deleteTarget.value = null
+  } catch (error) {
+    appStore.showError(extractApiErrorMessage(error, '删除托管账号失败'))
+  } finally {
+    deleting.value = false
     busyID.value = null
   }
 }

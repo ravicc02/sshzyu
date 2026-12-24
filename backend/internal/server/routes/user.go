@@ -154,6 +154,7 @@ func RegisterUserRoutes(
 			hosted.POST("/:id/schedulable", h.HostedOpenAIAccounts.SetSchedulable)
 			hosted.POST("/:id/refresh-quota", h.HostedOpenAIAccounts.RefreshQuota)
 			hosted.POST("/:id/reauthorize", h.HostedOpenAIAccounts.Reauthorize)
+			hosted.DELETE("/:id", h.HostedOpenAIAccounts.Delete)
 		}
 
 		// 用户可用渠道（非管理员接口）

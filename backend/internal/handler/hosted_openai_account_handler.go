@@ -175,6 +175,22 @@ func (h *HostedOpenAIAccountHandler) Update(c *gin.Context) {
 	response.Success(c, item)
 }
 
+func (h *HostedOpenAIAccountHandler) Delete(c *gin.Context) {
+	userID, ok := currentHostedUserID(c)
+	if !ok {
+		return
+	}
+	id, ok := hostedPathID(c)
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteForUser(c.Request.Context(), userID, id); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"message": "hosted account deleted"})
+}
+
 func (h *HostedOpenAIAccountHandler) SetSchedulable(c *gin.Context) {
 	userID, ok := currentHostedUserID(c)
 	if !ok {

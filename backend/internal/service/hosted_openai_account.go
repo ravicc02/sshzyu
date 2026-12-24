@@ -48,6 +48,7 @@ type HostedOpenAIAccountRepository interface {
 	UpdateStatus(ctx context.Context, id int64, status string) error
 	UpdateQuotaMeta(ctx context.Context, id int64, planType string, refreshedAt time.Time) error
 	UpdateIdentity(ctx context.Context, id int64, email, planType string) error
+	Delete(ctx context.Context, id int64) error
 	DeleteSubscription(ctx context.Context, subscriptionID int64) error
 }
 
@@ -533,6 +534,42 @@ func (s *HostedOpenAIAccountService) refreshQuota(ctx context.Context, record *H
 	refreshedAt := time.Unix(usage.FetchedAt, 0).UTC()
 	view.LastQuotaRefreshedAt = &refreshedAt
 	return &view, nil
+}
+
+// DeleteForUser 彻底删除用户自己的托管账号：托管记录、托管订阅、托管账号、
+// 专属分组以及用户的 allowed_groups 授权一并清理，避免管理端列表残留。
+func (s *HostedOpenAIAccountService) DeleteForUser(ctx context.Context, userID, id int64) error {
+	record, err := s.repo.GetByIDForUser(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+	if record.Status == "archived" {
+		return infraerrors.Conflict("HOSTED_OPENAI_ACCOUNT_ARCHIVED", "hosted account is archived")
+	}
+
+	// 先删绑定记录，再清理其依赖资源；顺序保证中途失败时不会留下孤儿绑定。
+	if err := s.repo.Delete(ctx, record.ID); err != nil {
+		return err
+	}
+	if record.SubscriptionID != nil && *record.SubscriptionID > 0 {
+		if err := s.repo.DeleteSubscription(ctx, *record.SubscriptionID); err != nil {
+			slog.Warn("hosted_delete_subscription_failed", "subscription_id", *record.SubscriptionID, "error", err)
+		}
+	}
+	if record.AccountID > 0 {
+		if err := s.adminService.DeleteAccount(ctx, record.AccountID); err != nil {
+			slog.Warn("hosted_delete_account_failed", "account_id", record.AccountID, "error", err)
+		}
+	}
+	if record.GroupID > 0 {
+		if _, err := s.userRepo.RemoveGroupFromAllowedGroups(ctx, record.GroupID); err != nil {
+			slog.Warn("hosted_delete_allowed_group_failed", "group_id", record.GroupID, "error", err)
+		}
+		if err := s.adminService.DeleteGroupIfEmpty(ctx, record.GroupID); err != nil && !errors.Is(err, ErrGroupNotFound) {
+			slog.Warn("hosted_delete_group_failed", "group_id", record.GroupID, "error", err)
+		}
+	}
+	return nil
 }
 
 func (s *HostedOpenAIAccountService) ReauthorizeForUser(
