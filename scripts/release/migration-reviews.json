@@ -143,5 +143,10 @@
     "checksum": "91dc0cbdb7cade42659a5ec4a69d929dad79ec5eb5e467184322ba2842b36a94",
     "risk": "backward-compatible",
     "description": "Create subscription_model_limit_presets for named per-group model-limit templates (JSONB model_limits in the group primary quota unit, unique name per group case-insensitively); new table only, assigning with a preset snapshots limits into subscription_model_limits and preset edits/deletion never affect existing subscriptions."
+  },
+  "253_group_image_price_8k.sql": {
+    "checksum": "50556891b462e123d40c02d5f1cacc41de52ad07e17b1732cd8834e2b2ea5cec",
+    "risk": "backward-compatible",
+    "description": "Upstream v0.2.32: add nullable groups.image_price_8k column for 8K image pricing tier; additive only, IF NOT EXISTS."
   }
 }

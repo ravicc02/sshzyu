@@ -167,3 +167,11 @@ docker compose exec postgres pg_dump -U sub2api sub2api > backup.sql
 > 构建产物同步到 `playground/`（构建：`bash scripts/build-playground.sh`）。
 > 原外部目录 `gpt_image_playground` 已归档停用，不再作为源码源。
 > 产物缺失时该路由返回 404，不影响其它功能。
+
+## 上游来源
+
+本站基于官方 [Sub2API](https://github.com/Wei-Shaw/sub2api) 定制，当前整合官方 **v0.2.32**，
+保留 SSHZYU 品牌与本地定制（部署与发布以本仓库 `AGENTS.md` 为准，不使用官方镜像/install.sh 替换定制版）。
+官方原版说明见 [README_CN.md](README_CN.md) / [README_JA.md](README_JA.md)，
+新增功能文档见 [docs/ASYNC_IMAGE_TASKS.md](docs/ASYNC_IMAGE_TASKS.md) 与
+[docs/COMPOSITE_GROUPS.md](docs/COMPOSITE_GROUPS.md)。
