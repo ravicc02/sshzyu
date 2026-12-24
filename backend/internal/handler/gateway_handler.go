@@ -2814,6 +2814,11 @@ func extractQuotaResetSeconds(err error) int {
 }
 
 func billingErrorDetails(err error) (status int, code, message string, retryAfter int) {
+	// 订阅可用模型白名单外模型：与分组模型白名单一致返回 404 model_not_found，
+	// 而不是落入下方默认的 403 billing_error。
+	if errors.Is(err, service.ErrSubscriptionModelNotAvailable) {
+		return http.StatusNotFound, "model_not_found", pkgerrors.Message(err), 0
+	}
 	if errors.Is(err, service.ErrBillingServiceUnavailable) {
 		msg := pkgerrors.Message(err)
 		if msg == "" {

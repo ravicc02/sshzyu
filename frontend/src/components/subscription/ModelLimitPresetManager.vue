@@ -186,6 +186,11 @@
     @close="closeEditor"
   >
     <form id="model-limit-preset-form" class="space-y-5" @submit.prevent="savePreset">
+      <!-- Section 1: configuration details -->
+      <div class="space-y-4" data-test="preset-info-section">
+        <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-100">
+          <span aria-hidden="true">① </span>{{ t('subscriptionModelLimits.preset.infoSection') }}
+        </h4>
       <div>
         <label for="preset-name" class="input-label">
           {{ t('subscriptionModelLimits.preset.name') }}
@@ -198,6 +203,7 @@
           :placeholder="t('subscriptionModelLimits.preset.namePlaceholder')"
           maxlength="100"
           :disabled="saving"
+          :aria-invalid="nameMissing ? 'true' : undefined"
           autocomplete="off"
           data-test="preset-name-input"
         />
@@ -211,6 +217,7 @@
           v-model="form.group_id"
           class="input min-h-[44px]"
           :disabled="saving"
+          :aria-invalid="groupMissing ? 'true' : undefined"
           data-test="preset-group-select"
         >
           <option :value="null">{{ t('subscriptionModelLimits.preset.groupPlaceholder') }}</option>
@@ -220,18 +227,22 @@
         </select>
         <p class="input-hint">{{ t('subscriptionModelLimits.preset.groupHint') }}</p>
       </div>
+      </div>
 
       <ModelLimitEditor
         v-model="form.drafts"
         :kind="editorKind"
         :group-selected="form.group_id != null"
         :group-id="form.group_id"
+        :group-caps="editorCaps"
         :disabled="saving"
-        :show-errors="showEditorErrors"
+        :show-errors="true"
+        :numbered-sections="true"
+        :focus-errors-key="focusErrorsKey"
       />
 
-      <ul v-if="formIssues.length" class="space-y-0.5" role="alert" data-test="preset-form-issues">
-        <li v-for="issue in formIssues" :key="issue" class="text-xs text-red-600 dark:text-red-400">
+      <ul v-if="formIssues.length" class="space-y-0.5" aria-live="polite" data-test="preset-form-issues">
+        <li v-for="issue in formIssues" :key="issue" class="text-xs text-amber-700 dark:text-amber-300">
           {{ issue }}
         </li>
       </ul>
@@ -250,7 +261,7 @@
           type="submit"
           form="model-limit-preset-form"
           class="btn btn-primary min-h-[44px]"
-          :disabled="saving"
+          :disabled="saving || !canSave"
           data-test="preset-save"
         >
           {{ saving ? t('common.loading') : t('common.save') }}
@@ -285,9 +296,9 @@ import Icon from '@/components/icons/Icon.vue'
 import ModelLimitEditor from './ModelLimitEditor.vue'
 import ModelProviderBadge from './ModelProviderBadge.vue'
 import {
-  MAX_MODEL_LIMITS,
   MODEL_LIMIT_WINDOWS,
   formatModelLimitValue,
+  groupModelLimitCaps,
   inferModelLimitKind,
   modelLimitDraftsToPayload,
   validateModelLimitDrafts,
@@ -366,8 +377,7 @@ async function loadPresets() {
 const editorOpen = ref(false)
 const editingPreset = ref<ModelLimitPreset | null>(null)
 const saving = ref(false)
-const showEditorErrors = ref(false)
-const formIssues = ref<string[]>([])
+const focusErrorsKey = ref(0)
 const form = reactive({
   name: '',
   group_id: null as number | null,
@@ -384,17 +394,37 @@ const editorGroups = computed(() => {
   return groups
 })
 
-const editorKind = computed(() =>
-  inferModelLimitKind(props.groups.find((group) => group.id === form.group_id) ?? null)
+const editorGroup = computed(
+  () => props.groups.find((group) => group.id === form.group_id) ?? null
 )
+const editorKind = computed(() => inferModelLimitKind(editorGroup.value))
+/** Group total quota per window, from the group DTO's limit fields. */
+const editorCaps = computed(() => groupModelLimitCaps(editorGroup.value, editorKind.value))
+
+const nameMissing = computed(() => !form.name.trim())
+const groupMissing = computed(() => form.group_id == null)
+const draftIssues = computed(() =>
+  validateModelLimitDrafts(form.drafts, editorKind.value, editorCaps.value)
+)
+/** Live completeness checklist: saving stays disabled until this is empty. */
+const formIssues = computed<string[]>(() => {
+  const issues: string[] = []
+  if (nameMissing.value) issues.push(t('subscriptionModelLimits.preset.nameRequired'))
+  if (groupMissing.value) issues.push(t('subscriptionModelLimits.preset.groupRequired'))
+  if (form.drafts.length === 0) {
+    issues.push(t('subscriptionModelLimits.preset.limitsRequired'))
+  } else if (draftIssues.value.length > 0) {
+    issues.push(t('subscriptionModelLimits.preset.limitsInvalid'))
+  }
+  return issues
+})
+const canSave = computed(() => formIssues.value.length === 0)
 
 function openCreate(groupId?: number) {
   editingPreset.value = null
   form.name = ''
   form.group_id = groupId ?? (filterGroupId.value === '' ? null : Number(filterGroupId.value))
   form.drafts = []
-  showEditorErrors.value = false
-  formIssues.value = []
   editorOpen.value = true
 }
 
@@ -403,8 +433,6 @@ function openEdit(preset: ModelLimitPreset) {
   form.name = preset.name
   form.group_id = preset.group_id
   form.drafts = preset.model_limits.map((limit) => ({ ...limit }))
-  showEditorErrors.value = false
-  formIssues.value = []
   editorOpen.value = true
 }
 
@@ -416,19 +444,11 @@ function closeEditor() {
 
 async function savePreset() {
   if (saving.value) return
-  const issues: string[] = []
-  if (!form.name.trim()) issues.push(t('subscriptionModelLimits.preset.nameRequired'))
-  if (form.group_id == null) issues.push(t('subscriptionModelLimits.preset.groupRequired'))
-  if (form.drafts.length === 0) issues.push(t('subscriptionModelLimits.preset.limitsRequired'))
-  const draftIssues = validateModelLimitDrafts(form.drafts, editorKind.value)
-  showEditorErrors.value = draftIssues.length > 0
-  if (draftIssues.length > 0) {
-    issues.push(
-      t(`subscriptionModelLimits.errors.${draftIssues[0].code}`, { max: MAX_MODEL_LIMITS })
-    )
+  if (!canSave.value || form.group_id == null) {
+    // Inline errors are already visible; move focus to the first bad field.
+    focusErrorsKey.value++
+    return
   }
-  formIssues.value = issues
-  if (issues.length > 0 || form.group_id == null) return
 
   const request = {
     name: form.name.trim(),

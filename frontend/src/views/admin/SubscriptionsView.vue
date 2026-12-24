@@ -438,8 +438,6 @@
                 v-if="row.model_limits?.length"
                 :limits="row.model_limits"
                 :group="row.group"
-                compact
-                :default-expanded="false"
               />
 
               <!-- No Limits - Unlimited badge -->
@@ -720,8 +718,10 @@
           :kind="assignModelLimitKind"
           :group-selected="assignForm.group_id != null"
           :group-id="assignForm.group_id"
+          :group-caps="assignModelLimitCaps"
           :disabled="submitting"
           :show-errors="showModelLimitErrors"
+          :focus-errors-key="modelLimitFocusKey"
         />
       </form>
       <template #footer>
@@ -761,7 +761,7 @@
       </template>
     </BaseDialog>
 
-    <!-- Model limit preset management (stacks above the assign dialog when
+    <!-- Model configuration management (stacks above the assign dialog when
          opened from its empty state, so assign input is preserved) -->
     <ModelLimitPresetManager
       :show="showPresetManager"
@@ -991,16 +991,17 @@ import ModelLimitPresetPicker from '@/components/subscription/ModelLimitPresetPi
 import type { ModelLimitPreset } from '@/api/admin/subscriptions'
 import ModelLimitsPanel from '@/components/subscription/ModelLimitsPanel.vue'
 import {
-  MAX_MODEL_LIMITS,
   MODEL_LIMIT_WINDOWS,
+  formatModelLimitIssue,
   formatModelLimitValue,
+  groupModelLimitCaps,
   inferModelLimitKind,
   modelLimitDraftsToPayload,
   validateModelLimitDrafts,
   type ModelLimitDraft
 } from '@/utils/modelLimits'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 
 interface GroupOption {
@@ -1273,6 +1274,7 @@ const assignForm = reactive({
 })
 const modelLimitDrafts = ref<ModelLimitDraft[]>([])
 const showModelLimitErrors = ref(false)
+const modelLimitFocusKey = ref(0)
 const selectedPresetId = ref<number | null>(null)
 const showPresetManager = ref(false)
 const presetManagerInitialGroupId = ref<number | null>(null)
@@ -1288,7 +1290,14 @@ const openPresetManager = (groupId: number | null = null) => {
 const applyModelLimitPreset = (preset: ModelLimitPreset | null) => {
   if (!preset) return
   modelLimitDrafts.value = preset.model_limits.map((limit) => ({ ...limit }))
-  showModelLimitErrors.value = false
+  // Same validation as manual entry, surfaced right away: a preset saved
+  // before the group total quota was lowered must not slip through.
+  showModelLimitErrors.value =
+    validateModelLimitDrafts(
+      modelLimitDrafts.value,
+      assignModelLimitKind.value,
+      assignModelLimitCaps.value
+    ).length > 0
 }
 
 // Presets belong to one group: switching groups clears the selection and
@@ -1345,6 +1354,11 @@ const selectedAssignGroup = computed(
   () => groups.value.find((g) => g.id === assignForm.group_id) ?? null
 )
 const assignModelLimitKind = computed(() => inferModelLimitKind(selectedAssignGroup.value))
+/** Group total quota per window; manual and preset-filled limits alike
+ * may not exceed it for a single model. */
+const assignModelLimitCaps = computed(() =>
+  groupModelLimitCaps(selectedAssignGroup.value, assignModelLimitKind.value)
+)
 
 const applyFilters = () => {
   clearSubscriptionSelection()
@@ -1577,11 +1591,16 @@ const handleAssignSubscription = async () => {
     appStore.showError(t('admin.subscriptions.validityDaysRequired'))
     return
   }
-  const modelLimitIssues = validateModelLimitDrafts(modelLimitDrafts.value, assignModelLimitKind.value)
+  const modelLimitIssues = validateModelLimitDrafts(
+    modelLimitDrafts.value,
+    assignModelLimitKind.value,
+    assignModelLimitCaps.value
+  )
   if (modelLimitIssues.length > 0) {
     showModelLimitErrors.value = true
+    modelLimitFocusKey.value++
     appStore.showError(
-      t(`subscriptionModelLimits.errors.${modelLimitIssues[0].code}`, { max: MAX_MODEL_LIMITS })
+      formatModelLimitIssue(modelLimitIssues[0], assignModelLimitKind.value, locale.value, t)
     )
     return
   }

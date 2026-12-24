@@ -3257,6 +3257,13 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	}
 	if err := h.billingCacheService.CheckBillingEligibility(ctx, apiKey.User, apiKey, apiKey.Group, subscription, service.QuotaPlatform(c.Request.Context(), apiKey)); err != nil {
 		reqLog.Info("openai.websocket_billing_eligibility_check_failed", zap.Error(err))
+		if errors.Is(err, service.ErrSubscriptionModelNotAvailable) {
+			// 订阅可用模型白名单外模型：与分组白名单首帧一致，关闭原因写明模型。
+			service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalModelConfiguration)
+			middleware2.MarkIngressRejected(c, middleware2.IngressRejectModelNotAllowed)
+			closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, fmt.Sprintf("Model %q is not available for this subscription", reqModel))
+			return
+		}
 		closeOpenAIClientWS(wsConn, coderws.StatusPolicyViolation, "billing check failed")
 		return
 	}
@@ -3643,6 +3650,18 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalModelConfiguration)
 					middleware2.MarkIngressRejected(c, middleware2.IngressRejectModelNotAllowed)
 					return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, fmt.Sprintf("Model %q is not available for this group", blocked), nil)
+				}
+				// 订阅可用模型白名单：后续 turn 切换到未选中模型同样拒绝
+				// （首帧已由 CheckBillingEligibility 校验）。简易模式与
+				// CheckBillingEligibility 一致跳过计费类校验。
+				if subscription != nil && (h.cfg == nil || h.cfg.RunMode != config.RunModeSimple) {
+					for _, candidate := range candidates {
+						if err := service.CheckSubscriptionModelAvailable(subscription.ModelLimits, candidate); err != nil {
+							service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalModelConfiguration)
+							middleware2.MarkIngressRejected(c, middleware2.IngressRejectModelNotAllowed)
+							return service.NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, fmt.Sprintf("Model %q is not available for this subscription", strings.TrimSpace(candidate)), err)
+						}
+					}
 				}
 				// 后续 turn 同首帧：帧内有重复字段即关闭连接，避免计费/策略读到的
 				// 值与上游实际绑定的值分叉。

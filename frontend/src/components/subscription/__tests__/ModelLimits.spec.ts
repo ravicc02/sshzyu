@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import ModelLimitEditor from '../ModelLimitEditor.vue'
 import ModelLimitsPanel from '../ModelLimitsPanel.vue'
+import AvailableModelsPopover from '../AvailableModelsPopover.vue'
 import ModelProviderBadge from '../ModelProviderBadge.vue'
 import type { ModelLimitDraft } from '@/utils/modelLimits'
 
@@ -99,6 +100,73 @@ describe('ModelLimitEditor', () => {
     ])
   })
 
+  it('is sectioned: choose available models, then per-model limits for selected only', async () => {
+    const wrapper = mount(ModelLimitEditor, {
+      props: {
+        modelValue: [
+          { model: 'gpt-5', daily_limit: 5, weekly_limit: null, monthly_limit: null }
+        ] as ModelLimitDraft[],
+        kind: 'usd' as const,
+        groupId: 7,
+        numberedSections: true
+      },
+      global: { stubs }
+    })
+    expect(wrapper.find('[data-test="available-models-section"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="model-limits-section"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('subscriptionModelLimits.sections.availableModels')
+    expect(wrapper.text()).toContain('subscriptionModelLimits.sections.limits')
+    expect(wrapper.text()).toContain('②')
+    expect(wrapper.text()).toContain('③')
+    // Only the selected model appears in the limits section.
+    const limitsSection = wrapper.get('[data-test="model-limits-section"]')
+    expect(limitsSection.findAll('[data-test="model-limit-editor-row"]')).toHaveLength(1)
+    expect(limitsSection.text()).not.toContain('claude-sonnet-4-5')
+  })
+
+  it('shows group total quota and inline error when a single model exceeds it', async () => {
+    const wrapper = mount(ModelLimitEditor, {
+      props: {
+        modelValue: [
+          { model: 'gpt-5', daily_limit: 15, weekly_limit: null, monthly_limit: null }
+        ] as ModelLimitDraft[],
+        kind: 'usd' as const,
+        groupCaps: { daily: 10, weekly: null, monthly: 100 },
+        showErrors: true
+      },
+      global: { stubs }
+    })
+    expect(wrapper.find('[data-test="group-quota-caps"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('$10.00')
+    const errors = wrapper.get('[data-test="model-limit-row-errors"]')
+    expect(errors.text()).toContain('subscriptionModelLimits.errors.exceedsGroupQuota')
+    expect(errors.text()).toContain('$15.00')
+    expect(errors.text()).toContain('$10.00')
+    const dailyInput = wrapper.findAll('input[type="number"]')[0]
+    expect(dailyInput.attributes('aria-invalid')).toBe('true')
+    expect(dailyInput.attributes('aria-describedby')).toBe(errors.attributes('id'))
+  })
+
+  it('warns (without blocking) when model limits sum above the group total', () => {
+    const wrapper = mount(ModelLimitEditor, {
+      props: {
+        modelValue: [
+          { model: 'gpt-5', daily_limit: 8, weekly_limit: null, monthly_limit: null },
+          { model: 'claude-sonnet-4-5', daily_limit: 8, weekly_limit: null, monthly_limit: null }
+        ] as ModelLimitDraft[],
+        kind: 'usd' as const,
+        groupCaps: { daily: 10, weekly: null, monthly: null }
+      },
+      global: { stubs }
+    })
+    const warning = wrapper.get('[data-test="quota-sum-warning"]')
+    expect(warning.text()).toContain('subscriptionModelLimits.groupQuota.sumWarning')
+    expect(warning.text()).toContain('$16.00')
+    expect(warning.text()).toContain('$10.00')
+    // No validation error is shown for the sum itself.
+    expect(wrapper.find('[data-test="model-limit-row-errors"]').exists()).toBe(false)
+  })
+
   it('surfaces validation errors only after a submit attempt', async () => {
     const rows: ModelLimitDraft[] = [
       { model: '', daily_limit: null, weekly_limit: null, monthly_limit: null }
@@ -136,41 +204,48 @@ describe('ModelLimitsPanel', () => {
     }
   ]
 
-  it('is expanded by default with logos, usage and progress bars', () => {
+  it('renders only a compact summary on the card, no expanded detail list', () => {
     const wrapper = mount(ModelLimitsPanel, {
       props: { limits, group: { daily_limit_usd: 20 } as never },
       global: { stubs }
     })
-    const rows = wrapper.findAll('[data-test="model-limit-row"]')
-    expect(rows).toHaveLength(2)
-    expect(wrapper.findAll('svg.model-icon').length).toBeGreaterThanOrEqual(2)
-    expect(wrapper.text()).toContain('ChatGPT')
-    expect(wrapper.text()).toContain('Claude')
-    expect(wrapper.text()).toContain('$9.00')
-    expect(wrapper.text()).toContain('$10.00')
-    const bars = wrapper.findAll('[role="progressbar"]')
-    // gpt daily+monthly, claude daily+weekly; uncapped windows have no bar.
-    expect(bars).toHaveLength(4)
-    expect(bars[0].attributes('aria-valuenow')).toBe('90')
-  })
-
-  it('keeps the summary visible when collapsed', async () => {
-    const wrapper = mount(ModelLimitsPanel, {
-      props: { limits, kind: 'usd' as const, defaultExpanded: false },
-      global: { stubs }
-    })
-    expect(wrapper.findAll('[data-test="model-limit-row"]')).toHaveLength(0)
-    // Core summary (title, count, logos, worst usage) is not hidden.
     expect(wrapper.text()).toContain('subscriptionModelLimits.title')
     expect(wrapper.text()).toContain('subscriptionModelLimits.count:2')
     expect(wrapper.text()).toContain('subscriptionModelLimits.maxUsage:90')
+    expect(wrapper.text()).toContain('subscriptionModelLimits.summaryHint')
     expect(wrapper.findAll('svg.model-icon').length).toBe(2)
-    await wrapper.get('[data-test="model-limits-toggle"]').trigger('click')
-    expect(wrapper.findAll('[data-test="model-limit-row"]')).toHaveLength(2)
-    expect(wrapper.get('[data-test="model-limits-toggle"]').attributes('aria-expanded')).toBe('true')
+    // Details are not laid out on the card anymore.
+    expect(wrapper.findAll('[data-test="available-models-popover-row"]')).toHaveLength(0)
+    expect(document.querySelector('[data-test="available-models-popover"]')).toBeNull()
   })
 
-  it('formats token-kind limits in token units', () => {
+  it('opens the all-windows popover from the summary on hover', async () => {
+    const wrapper = mount(ModelLimitsPanel, {
+      props: { limits, kind: 'usd' as const },
+      attachTo: document.body,
+      global: { stubs }
+    })
+    const trigger = wrapper.get('[data-test="available-models-popover-trigger"]')
+    expect(trigger.attributes('aria-haspopup')).toBe('dialog')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+
+    await trigger.trigger('mouseenter')
+    await flushPromises()
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    const panel = document.querySelector('[data-test="available-models-popover"]')!
+    expect(panel).not.toBeNull()
+    expect(panel.getAttribute('role')).toBe('dialog')
+    expect(panel.textContent).toContain('gpt-5')
+    expect(panel.textContent).toContain('ChatGPT')
+    expect(panel.textContent).toContain('claude-sonnet-4-5')
+    expect(panel.textContent).toContain('$9.00')
+    expect(panel.textContent).toContain('$10.00')
+    // All three windows per model in the summary popover.
+    expect(panel.querySelectorAll('[role="progressbar"]')).toHaveLength(4)
+    wrapper.unmount()
+  })
+
+  it('formats token-kind limits in token units inside the popover', async () => {
     const wrapper = mount(ModelLimitsPanel, {
       props: {
         limits: [
@@ -186,15 +261,141 @@ describe('ModelLimitsPanel', () => {
         ],
         group: { daily_token_limit: 10_000_000 } as never
       },
+      attachTo: document.body,
       global: { stubs }
     })
-    expect(wrapper.text()).toContain('GLM')
-    expect(wrapper.text()).toContain('500K')
-    expect(wrapper.text()).toContain('2M')
-    expect(wrapper.text()).toContain('subscriptionModelLimits.unit.tokens')
+    await wrapper.get('[data-test="available-models-popover-trigger"]').trigger('click')
+    await flushPromises()
+    const panel = document.querySelector('[data-test="available-models-popover"]')!
+    expect(panel.textContent).toContain('GLM')
+    expect(panel.textContent).toContain('500K')
+    expect(panel.textContent).toContain('2M')
+    expect(panel.textContent).toContain('subscriptionModelLimits.unit.tokens')
+    wrapper.unmount()
   })
 })
 
+describe('AvailableModelsPopover', () => {
+  const limits = [
+    {
+      model: 'gpt-5',
+      daily_limit: 10,
+      weekly_limit: 40,
+      monthly_limit: 100,
+      daily_usage: 9,
+      weekly_usage: 3,
+      monthly_usage: 25
+    },
+    {
+      model: 'acme-very-long-model-name-that-must-not-be-truncated-v2',
+      daily_limit: null,
+      weekly_limit: null,
+      monthly_limit: null,
+      daily_usage: 1,
+      weekly_usage: 1,
+      monthly_usage: 1
+    }
+  ]
+
+  function mountPopover(props: Record<string, unknown> = {}) {
+    return mount(AvailableModelsPopover, {
+      props: { limits, kind: 'usd' as const, window: 'daily' as const, ...props },
+      slots: { default: '<span>每日 $4.00 / $10.00</span>' },
+      attachTo: document.body,
+      global: { stubs }
+    })
+  }
+
+  function panel() {
+    return document.querySelector('[data-test="available-models-popover"]')
+  }
+
+  it('shows only the hovered window: logo, full name, used/limit, small bar', async () => {
+    const wrapper = mountPopover()
+    await wrapper.get('[data-test="available-models-popover-trigger"]').trigger('mouseenter')
+    await flushPromises()
+
+    const el = panel()!
+    expect(el).not.toBeNull()
+    expect(el.textContent).toContain('subscriptionModelLimits.popoverTitle')
+    expect(el.textContent).toContain('gpt-5')
+    expect(el.textContent).toContain('ChatGPT')
+    expect(el.textContent).toContain('$9.00')
+    expect(el.textContent).toContain('$10.00')
+    expect(el.textContent).toContain('90%')
+    // Daily only: weekly/monthly caps are not in this popover.
+    expect(el.textContent).not.toContain('$40.00')
+    expect(el.textContent).not.toContain('$100.00')
+    expect(el.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+    // Long names are never truncated.
+    expect(el.textContent).toContain('acme-very-long-model-name-that-must-not-be-truncated-v2')
+    expect(el.innerHTML).toContain('break-all')
+    wrapper.unmount()
+  })
+
+  it('tap pins it open, tap outside closes, tap trigger again closes', async () => {
+    const wrapper = mountPopover()
+    const trigger = wrapper.get('[data-test="available-models-popover-trigger"]')
+
+    await trigger.trigger('click')
+    await flushPromises()
+    expect(panel()).not.toBeNull()
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+
+    // Outside pointerdown closes (mobile tap-outside).
+    document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(panel()).toBeNull()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+
+    await trigger.trigger('click')
+    await flushPromises()
+    expect(panel()).not.toBeNull()
+    await trigger.trigger('click')
+    await flushPromises()
+    expect(panel()).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('keyboard focus opens, Esc closes and refocuses the trigger', async () => {
+    const wrapper = mountPopover()
+    const trigger = wrapper.get('[data-test="available-models-popover-trigger"]')
+    ;(trigger.element as HTMLElement).focus()
+    await flushPromises()
+    expect(panel()).not.toBeNull()
+    expect(trigger.attributes('aria-controls')).toBe(panel()!.id)
+
+    await trigger.trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(panel()).toBeNull()
+    expect(document.activeElement).toBe(trigger.element)
+    wrapper.unmount()
+  })
+
+  it('hover leaving closes after a short grace period', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mountPopover()
+      const trigger = wrapper.get('[data-test="available-models-popover-trigger"]')
+      await trigger.trigger('mouseenter')
+      expect(panel()).not.toBeNull()
+      await trigger.trigger('mouseleave')
+      vi.advanceTimersByTime(200)
+      await flushPromises()
+      expect(panel()).toBeNull()
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('disabled renders the slot plainly without a trigger', () => {
+    const wrapper = mountPopover({ disabled: true })
+    expect(wrapper.find('[data-test="available-models-popover-trigger"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('每日 $4.00 / $10.00')
+    wrapper.unmount()
+  })
+})
 
 describe('ModelLimitEditor group models', () => {
   const catalog = ['gpt-5', 'claude-sonnet-4-5', 'glm-4.6', 'acme-very-long-model-name-v2']

@@ -50,6 +50,52 @@ export function inferModelLimitKind(
   return hasTokens && !hasUsd ? 'tokens' : 'usd'
 }
 
+/** Group total quota (总配额) per window, in the model-limit unit. A null
+ * cap means the group sets no total for that window, so a single model's
+ * limit is unbounded there (still must be > 0 when filled). */
+export type ModelLimitGroupCaps = Record<ModelLimitWindow, number | null>
+
+const GROUP_CAP_FIELDS: Record<ModelLimitKind, Record<ModelLimitWindow, keyof GroupQuotaFields>> = {
+  usd: {
+    daily: 'daily_limit_usd',
+    weekly: 'weekly_limit_usd',
+    monthly: 'monthly_limit_usd'
+  },
+  tokens: {
+    daily: 'daily_token_limit',
+    weekly: 'weekly_token_limit',
+    monthly: 'monthly_token_limit'
+  },
+  requests: {
+    daily: 'daily_request_limit',
+    weekly: 'weekly_request_limit',
+    monthly: 'monthly_request_limit'
+  }
+}
+
+/**
+ * Read the group's total quota for the model-limit unit from the group DTO
+ * (daily/weekly/monthly × USD/token/request fields are all present).
+ * A configured 0 is treated as "no total cap", matching how the rest of
+ * the UI treats falsy group limits as unlimited.
+ */
+export function groupModelLimitCaps(
+  group: Partial<GroupQuotaFields> | null | undefined,
+  kind: ModelLimitKind = inferModelLimitKind(group)
+): ModelLimitGroupCaps {
+  const fields = GROUP_CAP_FIELDS[kind]
+  const caps = {} as ModelLimitGroupCaps
+  for (const window of MODEL_LIMIT_WINDOWS) {
+    const value = group?.[fields[window]]
+    caps[window] = value != null && value > 0 ? value : null
+  }
+  return caps
+}
+
+export function hasAnyGroupCap(caps: ModelLimitGroupCaps | null | undefined): boolean {
+  return !!caps && MODEL_LIMIT_WINDOWS.some((window) => caps[window] != null)
+}
+
 /** Editable row in the assign form; '' comes from a cleared number input. */
 export interface ModelLimitDraft {
   model: string
@@ -68,6 +114,7 @@ export type ModelLimitErrorCode =
   | 'limitRequired'
   | 'limitInvalid'
   | 'limitInteger'
+  | 'exceedsGroupQuota'
   | 'tooMany'
 
 export interface ModelLimitIssue {
@@ -75,6 +122,10 @@ export interface ModelLimitIssue {
   index: number
   code: ModelLimitErrorCode
   window?: ModelLimitWindow
+  /** Offending value, for exceedsGroupQuota messages. */
+  value?: number
+  /** Group total quota the value exceeded, for exceedsGroupQuota. */
+  cap?: number
 }
 
 export const MAX_MODEL_LIMITS = 50
@@ -85,9 +136,18 @@ function parseDraftLimit(value: number | string | null | undefined): number | nu
   return parsed
 }
 
+/**
+ * Validate editable rows. Rules per selected model: at least one of
+ * daily/weekly/monthly filled with a value > 0; an empty window means no
+ * cap for that window; 0 (or negative) is invalid, never "unlimited".
+ * When group caps are given, a single model's limit may not exceed the
+ * same window's group total quota. The sum across models may exceed the
+ * total (see modelLimitQuotaWarnings) — the total stays a hard ceiling.
+ */
 export function validateModelLimitDrafts(
   drafts: ModelLimitDraft[],
-  kind: ModelLimitKind
+  kind: ModelLimitKind,
+  caps?: ModelLimitGroupCaps | null
 ): ModelLimitIssue[] {
   const issues: ModelLimitIssue[] = []
   if (drafts.length > MAX_MODEL_LIMITS) {
@@ -112,6 +172,8 @@ export function validateModelLimitDrafts(
         issues.push({ index, code: 'limitInvalid', window })
       } else if (kind !== 'usd' && !Number.isInteger(value)) {
         issues.push({ index, code: 'limitInteger', window })
+      } else if (caps?.[window] != null && value > caps[window]) {
+        issues.push({ index, code: 'exceedsGroupQuota', window, value, cap: caps[window] })
       }
     }
     if (!hasLimit) {
@@ -119,6 +181,54 @@ export function validateModelLimitDrafts(
     }
   })
   return issues
+}
+
+export interface ModelLimitQuotaWarning {
+  window: ModelLimitWindow
+  /** Sum of all models' filled limits in this window. */
+  sum: number
+  cap: number
+}
+
+/**
+ * Non-blocking warning: the models' limits in a window add up to more
+ * than the group total quota. Saving is allowed; the total quota is the
+ * hard ceiling, so whichever model reaches it first stops first.
+ */
+export function modelLimitQuotaWarnings(
+  drafts: ModelLimitDraft[],
+  caps: ModelLimitGroupCaps | null | undefined
+): ModelLimitQuotaWarning[] {
+  if (!caps) return []
+  const warnings: ModelLimitQuotaWarning[] = []
+  for (const window of MODEL_LIMIT_WINDOWS) {
+    const cap = caps[window]
+    if (cap == null) continue
+    let sum = 0
+    for (const draft of drafts) {
+      const value = parseDraftLimit(draft[`${window}_limit`])
+      if (value != null && Number.isFinite(value) && value > 0) sum += value
+    }
+    if (sum > cap) warnings.push({ window, sum, cap })
+  }
+  return warnings
+}
+
+/** Render one validation issue through the caller's i18n `t`, with the
+ * window name and the concrete numbers for quota violations. */
+export function formatModelLimitIssue(
+  issue: ModelLimitIssue,
+  kind: ModelLimitKind,
+  locale: string | undefined,
+  translate: (key: string, params?: Record<string, unknown>) => string
+): string {
+  const params: Record<string, unknown> = { max: MAX_MODEL_LIMITS }
+  if (issue.window) {
+    params.window = translate(`subscriptionModelLimits.${issue.window}`)
+  }
+  if (issue.value != null) params.value = formatModelLimitValue(issue.value, kind, locale)
+  if (issue.cap != null) params.cap = formatModelLimitValue(issue.cap, kind, locale)
+  return translate(`subscriptionModelLimits.errors.${issue.code}`, params)
 }
 
 /** Convert valid drafts to the API payload; returns undefined when empty so

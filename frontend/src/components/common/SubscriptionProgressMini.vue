@@ -57,7 +57,7 @@
               </span>
             </div>
 
-            <!-- Model limits summary: logos + count, details on the subscriptions page -->
+            <!-- Available-models summary: logos + count, details on the subscriptions page -->
             <div
               v-if="subscription.model_limits?.length"
               class="mb-2 flex items-center gap-2"

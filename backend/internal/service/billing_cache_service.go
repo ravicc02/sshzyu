@@ -1220,19 +1220,27 @@ func (s *BillingCacheService) checkSubscriptionEligibility(ctx context.Context, 
 	return nil
 }
 
-// checkSubscriptionModelLimit enforces the per-model limit for the
-// client-requested model (recorded in ctx by the gateway middleware; mapping
-// aliases do not apply). Subscriptions without a limit for this model skip
-// the check entirely; when a limit exists its usage is re-read from the DB
-// because the subscription snapshot may be L1-cached and stale. A read
-// failure fails closed, like the subscription eligibility check above.
+// checkSubscriptionModelLimit enforces the subscription's available models
+// and per-model limit for the client-requested model (recorded in ctx by
+// the gateway middleware; mapping aliases do not apply). When the
+// subscription has any configured model rows they are a whitelist: a
+// requested model outside them is rejected with a 404, like the group model
+// allowlist. Subscriptions without rows are unrestricted. For a configured
+// model its usage is re-read from the DB because the subscription snapshot
+// may be L1-cached and stale; a read failure fails closed, like the
+// subscription eligibility check above.
 func (s *BillingCacheService) checkSubscriptionModelLimit(ctx context.Context, subscription *UserSubscription) error {
 	if subscription == nil || len(subscription.ModelLimits) == 0 {
 		return nil
 	}
 	model := RequestedModelFromContext(ctx)
+	if err := CheckSubscriptionModelAvailable(subscription.ModelLimits, model); err != nil {
+		return err
+	}
 	limit := FindModelLimit(subscription.ModelLimits, model)
 	if limit == nil {
+		// Empty requested model: keep the existing behavior and let the
+		// handler decide whether a model is required.
 		return nil
 	}
 	if repo, ok := s.subRepo.(subscriptionModelLimitRepository); ok {

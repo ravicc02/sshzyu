@@ -1,5 +1,5 @@
 <template>
-  <section class="space-y-3" data-test="model-limit-editor" :aria-label="t('subscriptionModelLimits.title')">
+  <section ref="rootRef" class="space-y-4" data-test="model-limit-editor" :aria-label="t('subscriptionModelLimits.title')">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0">
         <span class="mr-2 text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -14,6 +14,20 @@
           {{ t('subscriptionModelLimits.hint') }}
         </p>
       </div>
+    </div>
+
+    <!-- Section: choose available models. Checked = open for requests,
+         unchecked = cannot be requested. -->
+    <div class="space-y-3" data-test="available-models-section">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <span v-if="numberedSections" aria-hidden="true">② </span>{{ t('subscriptionModelLimits.sections.availableModels') }}
+          </h4>
+          <p class="pt-0.5 text-xs leading-relaxed text-gray-500 dark:text-dark-400">
+            {{ t('subscriptionModelLimits.sections.availableModelsHint') }}
+          </p>
+        </div>
       <div class="flex shrink-0 flex-wrap gap-2">
         <button
           v-if="groupId != null"
@@ -40,7 +54,7 @@
           {{ t('subscriptionModelLimits.add') }}
         </button>
       </div>
-    </div>
+      </div>
 
     <!-- Group model picker: checking a model adds a limit row, unchecking
          removes it. Manual rows not in the catalog are left alone. -->
@@ -164,11 +178,64 @@
       </p>
     </div>
 
+    </div>
+
+    <!-- Section: per-model limits. Only selected models appear here. -->
+    <div class="space-y-3" data-test="model-limits-section">
+      <div>
+        <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-100">
+          <span v-if="numberedSections" aria-hidden="true">③ </span>{{ t('subscriptionModelLimits.sections.limits') }}
+        </h4>
+        <p class="pt-0.5 text-xs leading-relaxed text-gray-500 dark:text-dark-400">
+          {{ t('subscriptionModelLimits.sections.limitsHint') }}
+        </p>
+        <p
+          v-if="groupSelected && hasCaps"
+          class="flex flex-wrap gap-1.5 pt-2 text-[11px] font-medium text-gray-600 dark:text-gray-300"
+          data-test="group-quota-caps"
+        >
+          <span class="rounded-md bg-gray-100 px-1.5 py-0.5 dark:bg-dark-700">
+            {{ t('subscriptionModelLimits.groupQuota.label') }}
+          </span>
+          <span
+            v-for="window in MODEL_LIMIT_WINDOWS"
+            :key="window"
+            class="rounded-md bg-gray-100 px-1.5 py-0.5 tabular-nums dark:bg-dark-700"
+          >
+            {{ t(`subscriptionModelLimits.${window}`) }}
+            {{ groupCaps?.[window] != null
+              ? formatModelLimitValue(groupCaps[window], kind, locale)
+              : t('subscriptionModelLimits.noCap') }}
+          </span>
+        </p>
+        <p
+          v-else-if="groupSelected"
+          class="pt-1 text-xs text-gray-500 dark:text-gray-400"
+          data-test="group-quota-none"
+        >
+          {{ t('subscriptionModelLimits.groupQuota.noCap') }}
+        </p>
+      </div>
+
+      <div
+        v-for="warning in quotaWarnings"
+        :key="warning.window"
+        class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-200"
+        role="status"
+        data-test="quota-sum-warning"
+      >
+        {{ t('subscriptionModelLimits.groupQuota.sumWarning', {
+          window: t(`subscriptionModelLimits.${warning.window}`),
+          sum: formatModelLimitValue(warning.sum, kind, locale),
+          cap: formatModelLimitValue(warning.cap, kind, locale)
+        }) }}
+      </div>
+
     <p
       v-if="modelValue.length === 0"
       class="rounded-lg border border-dashed border-gray-200 px-3 py-2.5 text-xs text-gray-500 dark:border-dark-600 dark:text-gray-400"
     >
-      {{ t('subscriptionModelLimits.empty') }}
+      {{ numberedSections ? t('subscriptionModelLimits.sections.limitsEmpty') : t('subscriptionModelLimits.empty') }}
     </p>
 
     <div
@@ -197,8 +264,13 @@
               :id="`model-limit-model-${rowKeys[index]}`"
               :value="row.model"
               type="text"
-              class="input w-full"
-              :class="row.model.trim() ? 'pl-9' : ''"
+              class="input min-h-[44px] w-full"
+              :class="[
+                row.model.trim() ? 'pl-9' : '',
+                hasIssue(index, 'modelRequired') || hasIssue(index, 'duplicateModel')
+                  ? 'border-red-400 dark:border-red-500'
+                  : ''
+              ]"
               :placeholder="t('subscriptionModelLimits.modelPlaceholder')"
               :disabled="disabled"
               :aria-invalid="hasIssue(index, 'modelRequired') || hasIssue(index, 'duplicateModel') ? 'true' : undefined"
@@ -236,18 +308,28 @@
             :id="`model-limit-${window}-${rowKeys[index]}`"
             :value="row[`${window}_limit`] ?? ''"
             type="number"
-            class="input w-full tabular-nums"
+            class="input min-h-[44px] w-full tabular-nums"
+            :class="windowIssue(index, window) ? 'border-red-400 dark:border-red-500' : ''"
             min="0"
             :step="kind === 'usd' ? '0.01' : '1'"
             :placeholder="t('subscriptionModelLimits.unlimitedPlaceholder')"
             :disabled="disabled"
             :aria-invalid="windowIssue(index, window) ? 'true' : undefined"
+            :aria-describedby="rowIssues(index).length ? `model-limit-errors-${rowKeys[index]}` : undefined"
             @input="updateLimit(index, window, $event)"
           />
+          <p
+            v-if="groupCaps?.[window] != null"
+            class="pt-1 text-[11px] tabular-nums text-gray-500 dark:text-gray-400"
+          >
+            {{ t('subscriptionModelLimits.groupQuota.windowCap', {
+              cap: formatModelLimitValue(groupCaps[window], kind, locale)
+            }) }}
+          </p>
         </div>
       </div>
 
-      <ul v-if="rowIssues(index).length" class="space-y-0.5" role="alert">
+      <ul v-if="rowIssues(index).length" :id="`model-limit-errors-${rowKeys[index]}`" class="space-y-0.5" role="alert" data-test="model-limit-row-errors">
         <li
           v-for="issue in rowIssues(index)"
           :key="`${issue.code}-${issue.window ?? ''}`"
@@ -261,11 +343,12 @@
     <p v-if="listIssue" class="text-xs text-red-600 dark:text-red-400" role="alert">
       {{ issueText(listIssue) }}
     </p>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
@@ -275,9 +358,14 @@ import {
   MAX_MODEL_LIMITS,
   MODEL_LIMIT_WINDOWS,
   emptyModelLimitDraft,
+  formatModelLimitIssue,
+  formatModelLimitValue,
+  hasAnyGroupCap,
+  modelLimitQuotaWarnings,
   modelProviderInfo,
   validateModelLimitDrafts,
   type ModelLimitDraft,
+  type ModelLimitGroupCaps,
   type ModelLimitErrorCode,
   type ModelLimitIssue,
   type ModelLimitKind,
@@ -295,15 +383,30 @@ const props = withDefaults(
     disabled?: boolean
     /** Only surface validation messages after a submit attempt. */
     showErrors?: boolean
+    /** Group total quota per window; a single model may not exceed it. */
+    groupCaps?: ModelLimitGroupCaps | null
+    /** Number the sections ②/③ (preset create/edit, after ① details). */
+    numberedSections?: boolean
+    /** Bump on each failed save attempt to focus the first invalid field. */
+    focusErrorsKey?: number
   }>(),
-  { groupSelected: true, groupId: null, disabled: false, showErrors: false }
+  {
+    groupSelected: true,
+    groupId: null,
+    disabled: false,
+    showErrors: false,
+    groupCaps: null,
+    numberedSections: false,
+    focusErrorsKey: 0
+  }
 )
 
 const emit = defineEmits<{
   'update:modelValue': [value: ModelLimitDraft[]]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const rootRef = ref<HTMLElement | null>(null)
 
 // Stable keys so removing a middle row does not reuse another row's inputs.
 let nextKey = 1
@@ -321,8 +424,13 @@ const unitSuffix = computed(() =>
 )
 
 const issues = computed(() =>
-  props.showErrors ? validateModelLimitDrafts(props.modelValue, props.kind) : []
+  props.showErrors
+    ? validateModelLimitDrafts(props.modelValue, props.kind, props.groupCaps)
+    : []
 )
+const hasCaps = computed(() => hasAnyGroupCap(props.groupCaps))
+/** Sum-over-total is a warning only; the total quota stays a hard ceiling. */
+const quotaWarnings = computed(() => modelLimitQuotaWarnings(props.modelValue, props.groupCaps))
 const listIssue = computed(() => issues.value.find((issue) => issue.index === -1))
 
 function rowIssues(index: number): ModelLimitIssue[] {
@@ -335,8 +443,23 @@ function windowIssue(index: number, window: ModelLimitWindow): boolean {
   return issues.value.some((issue) => issue.index === index && issue.window === window)
 }
 function issueText(issue: ModelLimitIssue): string {
-  return t(`subscriptionModelLimits.errors.${issue.code}`, { max: MAX_MODEL_LIMITS })
+  return formatModelLimitIssue(issue, props.kind, locale.value, t)
 }
+
+/** Locate the first invalid field for the admin after a failed save. */
+watch(
+  () => props.focusErrorsKey,
+  async (key) => {
+    if (!key) return
+    await nextTick()
+    const target = rootRef.value?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    if (!target) return
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }
+    target.focus({ preventScroll: true })
+  }
+)
 
 function addRow() {
   rowKeys.value.push(nextKey++)

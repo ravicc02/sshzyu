@@ -673,6 +673,7 @@ func registerHostedOpenAIRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		hosted.PUT("/:id", h.Admin.HostedOpenAIAccounts.AdminUpdate)
 		hosted.POST("/:id/refresh-quota", h.Admin.HostedOpenAIAccounts.AdminRefreshQuota)
 		hosted.POST("/:id/status", h.Admin.HostedOpenAIAccounts.AdminSetStatus)
+		hosted.DELETE("/:id", h.Admin.HostedOpenAIAccounts.AdminDelete)
 	}
 }
 

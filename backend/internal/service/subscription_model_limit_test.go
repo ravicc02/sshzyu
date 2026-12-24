@@ -25,7 +25,7 @@ func TestGroupPrimaryQuotaType(t *testing.T) {
 
 func TestNormalizeSubscriptionModelLimits(t *testing.T) {
 	limits, err := NormalizeSubscriptionModelLimits([]SubscriptionModelLimitInput{
-		{Model: " gpt-5 ", DailyLimit: mlF64(10), WeeklyLimit: mlF64(0)},
+		{Model: " gpt-5 ", DailyLimit: mlF64(10)},
 		{Model: "claude-opus-4", MonthlyLimit: mlF64(99.5)},
 	}, SubscriptionModelLimitTypeUSD)
 	require.NoError(t, err)
@@ -33,13 +33,13 @@ func TestNormalizeSubscriptionModelLimits(t *testing.T) {
 	require.Equal(t, "gpt-5", limits[0].Model)
 	require.Equal(t, SubscriptionModelLimitTypeUSD, limits[0].LimitType)
 	require.NotNil(t, limits[0].DailyLimit)
-	require.Nil(t, limits[0].WeeklyLimit, "0 means unlimited")
+	require.Nil(t, limits[0].WeeklyLimit, "empty window means unlimited")
 
 	_, err = NormalizeSubscriptionModelLimits([]SubscriptionModelLimitInput{{Model: " "}}, SubscriptionModelLimitTypeUSD)
 	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
 
 	_, err = NormalizeSubscriptionModelLimits([]SubscriptionModelLimitInput{
-		{Model: "gpt-5"}, {Model: "GPT-5"},
+		{Model: "gpt-5", DailyLimit: mlF64(1)}, {Model: "GPT-5", DailyLimit: mlF64(1)},
 	}, SubscriptionModelLimitTypeUSD)
 	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
 
@@ -52,6 +52,82 @@ func TestNormalizeSubscriptionModelLimits(t *testing.T) {
 		{Model: "gpt-5", DailyLimit: mlF64(1.5)},
 	}, SubscriptionModelLimitTypeTokens)
 	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "gpt-5")
+	require.Contains(t, err.Error(), "daily")
+
+	// Each available model must set at least one window limit.
+	_, err = NormalizeSubscriptionModelLimits([]SubscriptionModelLimitInput{
+		{Model: "gpt-5"},
+	}, SubscriptionModelLimitTypeUSD)
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "gpt-5")
+	require.Contains(t, err.Error(), "at least one of the daily, weekly or monthly limits")
+
+	// An explicit 0 or negative limit is invalid (empty means unlimited),
+	// and the error locates the model and window.
+	for _, tc := range []struct {
+		input  SubscriptionModelLimitInput
+		window string
+	}{
+		{SubscriptionModelLimitInput{Model: "gpt-5", DailyLimit: mlF64(0)}, "daily"},
+		{SubscriptionModelLimitInput{Model: "gpt-5", WeeklyLimit: mlF64(-3)}, "weekly"},
+		{SubscriptionModelLimitInput{Model: "gpt-5", DailyLimit: mlF64(5), MonthlyLimit: mlF64(0)}, "monthly"},
+	} {
+		_, err = NormalizeSubscriptionModelLimits([]SubscriptionModelLimitInput{tc.input}, SubscriptionModelLimitTypeUSD)
+		require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+		require.Contains(t, err.Error(), "gpt-5")
+		require.Contains(t, err.Error(), tc.window)
+	}
+}
+
+func TestNormalizeSubscriptionModelLimitsForGroupTotalQuota(t *testing.T) {
+	usdGroup := &Group{DailyLimitUSD: mlF64(10), MonthlyLimitUSD: mlF64(100)}
+
+	// Equal to the group total is allowed; a window without a group total
+	// is unconstrained; the sum across models may exceed the group total.
+	limits, err := NormalizeSubscriptionModelLimitsForGroup([]SubscriptionModelLimitInput{
+		{Model: "gpt-5", DailyLimit: mlF64(10), WeeklyLimit: mlF64(9999)},
+		{Model: "claude-opus-4", DailyLimit: mlF64(10), MonthlyLimit: mlF64(100)},
+	}, usdGroup)
+	require.NoError(t, err)
+	require.Len(t, limits, 2)
+
+	// A single model above the same-window group total is rejected with
+	// the model, window, per-model value and group total in the error.
+	_, err = NormalizeSubscriptionModelLimitsForGroup([]SubscriptionModelLimitInput{
+		{Model: "gpt-5", DailyLimit: mlF64(10.5)},
+	}, usdGroup)
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "gpt-5")
+	require.Contains(t, err.Error(), "daily")
+	require.Contains(t, err.Error(), "10.5")
+	require.Contains(t, err.Error(), "total quota 10")
+
+	_, err = NormalizeSubscriptionModelLimitsForGroup([]SubscriptionModelLimitInput{
+		{Model: "gpt-5", MonthlyLimit: mlF64(101)},
+	}, usdGroup)
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "monthly")
+
+	// A group total of 0 does not constrain per-model limits.
+	_, err = NormalizeSubscriptionModelLimitsForGroup([]SubscriptionModelLimitInput{
+		{Model: "gpt-5", DailyLimit: mlF64(9999)},
+	}, &Group{DailyLimitUSD: mlF64(0)})
+	require.NoError(t, err)
+
+	// Token and request groups constrain against their own total fields.
+	_, err = NormalizeSubscriptionModelLimitsForGroup([]SubscriptionModelLimitInput{
+		{Model: "gpt-5", DailyLimit: mlF64(1001)},
+	}, &Group{DailyTokenLimit: mlI64(1000)})
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "1001")
+	require.Contains(t, err.Error(), "total quota 1000")
+
+	_, err = NormalizeSubscriptionModelLimitsForGroup([]SubscriptionModelLimitInput{
+		{Model: "gpt-5", WeeklyLimit: mlF64(51)},
+	}, &Group{WeeklyRequestLimit: mlI64(50)})
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "weekly")
 }
 
 func TestCheckModelLimitUsage(t *testing.T) {
@@ -150,6 +226,20 @@ func TestAssignSubscriptionWithModelLimits(t *testing.T) {
 		ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5", DailyLimit: mlF64(-1)}},
 	})
 	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+
+	// A per-model limit above the group daily token total (1,000,000) and a
+	// model without any window limit are both rejected at assign time.
+	_, err = svc.AssignSubscription(context.Background(), &AssignSubscriptionInput{
+		UserID: 7, GroupID: 9, ValidityDays: 30,
+		ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5", DailyLimit: mlF64(1_000_001)}},
+	})
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "total quota 1000000")
+	_, err = svc.AssignSubscription(context.Background(), &AssignSubscriptionInput{
+		UserID: 7, GroupID: 9, ValidityDays: 30,
+		ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5"}},
+	})
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
 }
 
 func TestBulkAssignSubscriptionWithModelLimitsValidation(t *testing.T) {
@@ -164,6 +254,14 @@ func TestBulkAssignSubscriptionWithModelLimitsValidation(t *testing.T) {
 		ModelLimits: []SubscriptionModelLimitInput{{Model: ""}},
 	})
 	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+
+	// Bulk assign validates the group total quota up front too (daily USD 10).
+	_, err = svc.BulkAssignSubscription(context.Background(), &BulkAssignSubscriptionInput{
+		UserIDs: []int64{1, 2}, GroupID: 9,
+		ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5", DailyLimit: mlF64(11)}},
+	})
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "gpt-5")
 }
 
 func TestBillingCacheServiceCheckSubscriptionModelLimit(t *testing.T) {
@@ -177,9 +275,28 @@ func TestBillingCacheServiceCheckSubscriptionModelLimit(t *testing.T) {
 	ctx := WithRequestedModel(context.Background(), "GPT-5")
 	require.ErrorIs(t, svc.checkSubscriptionModelLimit(ctx, sub), ErrDailyLimitExceeded)
 
-	// Other models and missing model context are not limited.
+	// Configured rows are a whitelist: an unselected model is a 404 naming
+	// the model, matched case-insensitively on the requested model.
 	ctx = WithRequestedModel(context.Background(), "claude-opus-4")
-	require.NoError(t, svc.checkSubscriptionModelLimit(ctx, sub))
+	err := svc.checkSubscriptionModelLimit(ctx, sub)
+	require.ErrorIs(t, err, ErrSubscriptionModelNotAvailable)
+	require.Contains(t, err.Error(), "claude-opus-4")
+	require.Contains(t, err.Error(), "is not available for this subscription")
+
+	// A selected model under its limit passes (case-insensitive match).
+	under := &UserSubscription{ID: 42, ModelLimits: []SubscriptionModelLimit{{
+		Model: "gpt-5", LimitType: SubscriptionModelLimitTypeUSD,
+		DailyLimit: mlF64(10), DailyUsage: 1,
+	}}}
+	repo.limits = under.ModelLimits
+	require.NoError(t, svc.checkSubscriptionModelLimit(
+		WithRequestedModel(context.Background(), "GPT-5"), under))
+
+	// Missing model context keeps the existing behavior, and a subscription
+	// without configured rows is unrestricted.
 	require.NoError(t, svc.checkSubscriptionModelLimit(context.Background(), sub))
 	require.NoError(t, svc.checkSubscriptionModelLimit(ctx, &UserSubscription{ID: 42}))
+	require.NoError(t, CheckSubscriptionModelAvailable(nil, "anything"))
+	require.NoError(t, CheckSubscriptionModelAvailable(under.ModelLimits, ""))
+	require.ErrorIs(t, CheckSubscriptionModelAvailable(under.ModelLimits, "other"), ErrSubscriptionModelNotAvailable)
 }

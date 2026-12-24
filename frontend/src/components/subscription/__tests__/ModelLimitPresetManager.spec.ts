@@ -258,6 +258,14 @@ describe('ModelLimitPresetManager', () => {
     const wrapper = mountManager()
     await flushPromises()
     await wrapper.get('[data-test="preset-create"]').trigger('click')
+    // Sectioned create flow: ① details, ② available models, ③ limits.
+    expect(wrapper.find('[data-test="preset-info-section"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="available-models-section"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="model-limits-section"]').exists()).toBe(true)
+    // Save stays disabled until the form is complete.
+    expect(
+      (wrapper.get('[data-test="preset-save"]').element as HTMLButtonElement).disabled
+    ).toBe(true)
     await wrapper.get('#model-limit-preset-form').trigger('submit')
     await flushPromises()
     expect(createPreset).not.toHaveBeenCalled()
@@ -265,6 +273,87 @@ describe('ModelLimitPresetManager', () => {
     expect(issues).toContain('subscriptionModelLimits.preset.nameRequired')
     expect(issues).toContain('subscriptionModelLimits.preset.groupRequired')
     expect(issues).toContain('subscriptionModelLimits.preset.limitsRequired')
+  })
+
+  it('blocks saving when a single model exceeds the group total quota', async () => {
+    const wrapper = mountManager()
+    await flushPromises()
+    await wrapper.get('[data-test="preset-create"]').trigger('click')
+    await wrapper.get('[data-test="preset-name-input"]').setValue('Too Big')
+    // USD group daily total quota is $20.
+    await wrapper.get('[data-test="preset-group-select"]').setValue('8')
+    expect(wrapper.find('[data-test="group-quota-caps"]').exists()).toBe(true)
+    await wrapper.get('[data-test="model-limit-add"]').trigger('click')
+    const row = wrapper.get('[data-test="model-limit-editor-row"]')
+    await row.get('input[type="text"]').setValue('gpt-5')
+    await row.findAll('input[type="number"]')[0].setValue('25')
+
+    const errors = wrapper.get('[data-test="model-limit-row-errors"]')
+    expect(errors.text()).toContain('subscriptionModelLimits.errors.exceedsGroupQuota')
+    expect(errors.text()).toContain('$25.00')
+    expect(errors.text()).toContain('$20.00')
+    expect(
+      (wrapper.get('[data-test="preset-save"]').element as HTMLButtonElement).disabled
+    ).toBe(true)
+    await wrapper.get('#model-limit-preset-form').trigger('submit')
+    await flushPromises()
+    expect(createPreset).not.toHaveBeenCalled()
+
+    // Lowering to the total quota unblocks saving.
+    await row.findAll('input[type="number"]')[0].setValue('20')
+    expect(wrapper.find('[data-test="model-limit-row-errors"]').exists()).toBe(false)
+    expect(
+      (wrapper.get('[data-test="preset-save"]').element as HTMLButtonElement).disabled
+    ).toBe(false)
+  })
+
+  it('warns but allows saving when model limits sum above the group total', async () => {
+    createPreset.mockResolvedValue({ ...usdPreset, id: 9, name: 'Shared' })
+    const wrapper = mountManager()
+    await flushPromises()
+    await wrapper.get('[data-test="preset-create"]').trigger('click')
+    await wrapper.get('[data-test="preset-name-input"]').setValue('Shared')
+    await wrapper.get('[data-test="preset-group-select"]').setValue('8')
+    for (const model of ['gpt-5', 'claude-sonnet-4-5']) {
+      await wrapper.get('[data-test="model-limit-add"]').trigger('click')
+      const rows = wrapper.findAll('[data-test="model-limit-editor-row"]')
+      const row = rows[rows.length - 1]
+      await row.get('input[type="text"]').setValue(model)
+      await row.findAll('input[type="number"]')[0].setValue('15')
+    }
+    // $15 + $15 > $20 daily total: warning only, save stays enabled.
+    expect(wrapper.find('[data-test="quota-sum-warning"]').exists()).toBe(true)
+    expect(
+      (wrapper.get('[data-test="preset-save"]').element as HTMLButtonElement).disabled
+    ).toBe(false)
+    await wrapper.get('#model-limit-preset-form').trigger('submit')
+    await flushPromises()
+    expect(createPreset).toHaveBeenCalled()
+  })
+
+  it('requires at least one filled window per selected model before saving', async () => {
+    const wrapper = mountManager()
+    await flushPromises()
+    await wrapper.get('[data-test="preset-create"]').trigger('click')
+    await wrapper.get('[data-test="preset-name-input"]').setValue('Empty Limits')
+    await wrapper.get('[data-test="preset-group-select"]').setValue('8')
+    await wrapper.get('[data-test="model-limit-add"]').trigger('click')
+    const row = wrapper.get('[data-test="model-limit-editor-row"]')
+    await row.get('input[type="text"]').setValue('gpt-5')
+    // No window filled yet, and 0 is invalid rather than unlimited.
+    expect(wrapper.get('[data-test="model-limit-row-errors"]').text()).toContain(
+      'subscriptionModelLimits.errors.limitRequired'
+    )
+    expect(
+      (wrapper.get('[data-test="preset-save"]').element as HTMLButtonElement).disabled
+    ).toBe(true)
+    await row.findAll('input[type="number"]')[0].setValue('0')
+    expect(wrapper.get('[data-test="model-limit-row-errors"]').text()).toContain(
+      'subscriptionModelLimits.errors.limitInvalid'
+    )
+    expect(
+      (wrapper.get('[data-test="preset-save"]').element as HTMLButtonElement).disabled
+    ).toBe(true)
   })
 
   it('opens the create editor prefilled when initialGroupId is given', async () => {

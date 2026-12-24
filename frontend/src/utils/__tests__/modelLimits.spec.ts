@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatModelLimitIssue,
   formatModelLimitValue,
+  groupModelLimitCaps,
+  hasAnyGroupCap,
   inferModelLimitKind,
   modelLimitDraftsToPayload,
   modelLimitMaxPercent,
+  modelLimitQuotaWarnings,
   modelProviderInfo,
   validateModelLimitDrafts
 } from '../modelLimits'
@@ -129,5 +133,125 @@ describe('modelProviderInfo', () => {
 
   it('falls back to a text badge for unknown models', () => {
     expect(modelProviderInfo('acme-turbo-1')).toEqual({ label: 'Acme', known: false })
+  })
+})
+
+describe('groupModelLimitCaps', () => {
+  it('reads daily/weekly/monthly totals for the model-limit unit from the group DTO', () => {
+    const group = {
+      daily_limit_usd: 10,
+      weekly_limit_usd: null,
+      monthly_limit_usd: 100,
+      daily_token_limit: 1_000_000,
+      weekly_token_limit: 5_000_000,
+      monthly_token_limit: null,
+      daily_request_limit: 100,
+      weekly_request_limit: null,
+      monthly_request_limit: 3000
+    }
+    expect(groupModelLimitCaps(group, 'usd')).toEqual({ daily: 10, weekly: null, monthly: 100 })
+    expect(groupModelLimitCaps(group, 'tokens')).toEqual({
+      daily: 1_000_000,
+      weekly: 5_000_000,
+      monthly: null
+    })
+    expect(groupModelLimitCaps(group, 'requests')).toEqual({
+      daily: 100,
+      weekly: null,
+      monthly: 3000
+    })
+    // Kind inferred from the group when omitted (USD wins).
+    expect(groupModelLimitCaps(group)).toEqual({ daily: 10, weekly: null, monthly: 100 })
+  })
+
+  it('treats missing group, null and 0 totals as no cap', () => {
+    expect(groupModelLimitCaps(null)).toEqual({ daily: null, weekly: null, monthly: null })
+    expect(groupModelLimitCaps({ daily_limit_usd: 0 }, 'usd').daily).toBeNull()
+    expect(hasAnyGroupCap(groupModelLimitCaps(null))).toBe(false)
+    expect(hasAnyGroupCap({ daily: 1, weekly: null, monthly: null })).toBe(true)
+    expect(hasAnyGroupCap(null)).toBe(false)
+  })
+})
+
+describe('validateModelLimitDrafts with group total quota', () => {
+  const caps = { daily: 10, weekly: null, monthly: 100 }
+
+  it('rejects a single model above the same-window group total, with numbers', () => {
+    expect(
+      validateModelLimitDrafts(
+        [{ model: 'gpt-5', daily_limit: 15, weekly_limit: 999, monthly_limit: 100 }],
+        'usd',
+        caps
+      )
+    ).toEqual([
+      { index: 0, code: 'exceedsGroupQuota', window: 'daily', value: 15, cap: 10 }
+    ])
+    // Equal to the total is allowed; a window without a total is unbounded.
+    expect(
+      validateModelLimitDrafts(
+        [{ model: 'gpt-5', daily_limit: 10, weekly_limit: 999, monthly_limit: null }],
+        'usd',
+        caps
+      )
+    ).toEqual([])
+  })
+
+  it('still requires at least one window > 0 and rejects 0 even with caps', () => {
+    expect(
+      validateModelLimitDrafts(
+        [{ model: 'gpt-5', daily_limit: 0, weekly_limit: null, monthly_limit: null }],
+        'usd',
+        caps
+      )
+    ).toEqual([{ index: 0, code: 'limitInvalid', window: 'daily' }])
+    expect(
+      validateModelLimitDrafts(
+        [{ model: 'gpt-5', daily_limit: null, weekly_limit: null, monthly_limit: null }],
+        'usd',
+        caps
+      )
+    ).toEqual([{ index: 0, code: 'limitRequired' }])
+  })
+
+  it('allows the sum across models to exceed the total (warning only)', () => {
+    const drafts = [
+      { model: 'gpt-5', daily_limit: 8, weekly_limit: null, monthly_limit: null },
+      { model: 'claude-sonnet-4-5', daily_limit: 8, weekly_limit: null, monthly_limit: null }
+    ]
+    expect(validateModelLimitDrafts(drafts, 'usd', caps)).toEqual([])
+    expect(modelLimitQuotaWarnings(drafts, caps)).toEqual([
+      { window: 'daily', sum: 16, cap: 10 }
+    ])
+    expect(modelLimitQuotaWarnings(drafts, null)).toEqual([])
+    expect(
+      modelLimitQuotaWarnings(
+        [{ model: 'gpt-5', daily_limit: 10, weekly_limit: null, monthly_limit: null }],
+        caps
+      )
+    ).toEqual([])
+  })
+})
+
+describe('formatModelLimitIssue', () => {
+  const t = (key: string, params?: Record<string, unknown>) =>
+    params ? `${key}:${Object.values(params).join('/')}` : key
+
+  it('includes window name and formatted value/cap for quota violations', () => {
+    expect(
+      formatModelLimitIssue(
+        { index: 0, code: 'exceedsGroupQuota', window: 'daily', value: 15, cap: 10 },
+        'usd',
+        'en-US',
+        t
+      )
+    ).toBe(
+      'subscriptionModelLimits.errors.exceedsGroupQuota:50/subscriptionModelLimits.daily/$15.00/$10.00'
+    )
+  })
+
+  it('keeps plain issues plain', () => {
+    expect(formatModelLimitIssue({ index: 0, code: 'modelRequired' }, 'usd', 'en-US', t)).toBe(
+      'subscriptionModelLimits.errors.modelRequired:50'
+    )
   })
 })

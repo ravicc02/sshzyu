@@ -100,7 +100,7 @@ beforeEach(() => {
 })
 
 describe('user SubscriptionsView model limits', () => {
-  it('shows base limits, then model limits with logos, usage and progress', async () => {
+  it('shows base limits and only a compact available-models summary on the card', async () => {
     getMySubscriptions.mockResolvedValue([subscription()])
     const wrapper = mountView()
     await flushPromises()
@@ -109,19 +109,70 @@ describe('user SubscriptionsView model limits', () => {
     // Base limits area
     expect(text).toContain('userSubscriptions.baseLimits')
     expect(text).toContain('$4.00 / $10.00')
-    // Model limits entry expanded by default, provider logos + labels
+    // Compact summary only: title, count, logos, worst usage, hint.
     expect(wrapper.find('[data-test="model-limits-panel"]').exists()).toBe(true)
-    expect(wrapper.findAll('[data-test="model-limit-row"]')).toHaveLength(2)
-    expect(text).toContain('ChatGPT')
-    expect(text).toContain('gpt-5')
-    expect(text).toContain('$4.50')
-    // Unknown model falls back to a text badge, full name visible
-    expect(text).toContain('Acme')
-    expect(text).toContain('acme-turbo-1')
+    expect(text).toContain('subscriptionModelLimits.title')
+    expect(text).toContain('subscriptionModelLimits.count:2')
+    expect(text).toContain('subscriptionModelLimits.summaryHint')
     expect(wrapper.findAll('svg.model-icon').length).toBeGreaterThanOrEqual(2)
-    expect(wrapper.findAll('[role="progressbar"]').length).toBeGreaterThanOrEqual(4)
+    // No per-model detail rows laid out on the card itself.
+    expect(wrapper.findAll('[data-test="available-models-popover-row"]')).toHaveLength(0)
+    expect(text).not.toContain('$4.50')
+    expect(document.querySelector('[data-test="available-models-popover"]')).toBeNull()
+    // Only the two base quota bars are on the card.
+    expect(wrapper.findAll('[role="progressbar"]')).toHaveLength(2)
     // Renew entry present for active subscription
     expect(text).toContain('payment.renewNow')
+    wrapper.unmount()
+  })
+
+  it('hovering the daily quota bar pops over that window\'s available models', async () => {
+    getMySubscriptions.mockResolvedValue([subscription()])
+    const wrapper = mountView()
+    await flushPromises()
+
+    const triggers = wrapper.findAll('[data-test="available-models-popover-trigger"]')
+    // Daily bar, monthly bar, compact summary.
+    expect(triggers.length).toBe(3)
+    await triggers[0].trigger('mouseenter')
+    await flushPromises()
+
+    const panel = document.querySelector('[data-test="available-models-popover"]')!
+    expect(panel).not.toBeNull()
+    expect(panel.getAttribute('role')).toBe('dialog')
+    expect(panel.textContent).toContain('gpt-5')
+    expect(panel.textContent).toContain('ChatGPT')
+    expect(panel.textContent).toContain('$4.50')
+    expect(panel.textContent).toContain('$5.00')
+    // Unknown model falls back to a text badge, full name visible.
+    expect(panel.textContent).toContain('Acme')
+    expect(panel.textContent).toContain('acme-turbo-1')
+    // Daily window only: the monthly cap is not shown here.
+    expect(panel.textContent).not.toContain('$50.00')
+    wrapper.unmount()
+  })
+
+  it('tapping the monthly quota bar pins its popover; tapping outside closes', async () => {
+    getMySubscriptions.mockResolvedValue([subscription()])
+    const wrapper = mount(SubscriptionsView, {
+      attachTo: document.body,
+      global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Icon: true } }
+    })
+    await flushPromises()
+
+    const triggers = wrapper.findAll('[data-test="available-models-popover-trigger"]')
+    await triggers[1].trigger('click')
+    await flushPromises()
+    const panel = document.querySelector('[data-test="available-models-popover"]')!
+    expect(panel).not.toBeNull()
+    expect(panel.textContent).toContain('$10.00')
+    expect(panel.textContent).toContain('$50.00')
+    expect(triggers[1].attributes('aria-expanded')).toBe('true')
+
+    document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[data-test="available-models-popover"]')).toBeNull()
+    wrapper.unmount()
   })
 
   it('does not call a subscription unlimited when only model limits exist', async () => {

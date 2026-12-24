@@ -127,14 +127,14 @@ func TestModelLimitPresetCRUD(t *testing.T) {
 		Name:    "  标准档 ",
 		GroupID: 9,
 		ModelLimits: []SubscriptionModelLimitInput{
-			{Model: " gpt-5 ", DailyLimit: mlF64(100000), WeeklyLimit: mlF64(0)},
+			{Model: " gpt-5 ", DailyLimit: mlF64(100000)},
 		},
 	})
 	require.NoError(t, err)
 	require.Equal(t, "标准档", created.Name)
 	require.Equal(t, SubscriptionModelLimitTypeTokens, created.LimitType)
 	require.Equal(t, "gpt-5", created.ModelLimits[0].Model)
-	require.Nil(t, created.ModelLimits[0].WeeklyLimit, "0 normalizes to nil (unlimited)")
+	require.Nil(t, created.ModelLimits[0].WeeklyLimit, "empty window stays nil (unlimited)")
 
 	other, err := svc.CreateModelLimitPreset(ctx, &SubscriptionModelLimitPresetInput{
 		Name: "标准档", GroupID: 10,
@@ -187,6 +187,9 @@ func TestModelLimitPresetValidation(t *testing.T) {
 		{"group missing", &SubscriptionModelLimitPresetInput{Name: "a", GroupID: 404, ModelLimits: validLimits}, ErrGroupNotFound},
 		{"group not subscription", &SubscriptionModelLimitPresetInput{Name: "a", GroupID: 11, ModelLimits: validLimits}, ErrGroupNotSubscriptionType},
 		{"fractional token limit", &SubscriptionModelLimitPresetInput{Name: "a", GroupID: 9, ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5", DailyLimit: mlF64(1.5)}}}, ErrInvalidSubscriptionModelLimits},
+		{"model without any limit", &SubscriptionModelLimitPresetInput{Name: "a", GroupID: 9, ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5"}}}, ErrInvalidSubscriptionModelLimits},
+		{"zero limit", &SubscriptionModelLimitPresetInput{Name: "a", GroupID: 9, ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5", DailyLimit: mlF64(0)}}}, ErrInvalidSubscriptionModelLimits},
+		{"limit above group total", &SubscriptionModelLimitPresetInput{Name: "a", GroupID: 9, ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5", DailyLimit: mlF64(1_000_001)}}}, ErrInvalidSubscriptionModelLimits},
 	}
 	for _, tc := range cases {
 		_, err := svc.CreateModelLimitPreset(ctx, tc.input)
@@ -326,4 +329,27 @@ func TestAssignOrExtendSubscriptionWithModelLimitPreset(t *testing.T) {
 	require.Len(t, sub.ModelLimits, 1)
 	require.Equal(t, "gpt-5", sub.ModelLimits[0].Model)
 	require.Len(t, repo.limits, 1)
+}
+
+func TestAssignSubscriptionWithModelLimitPresetSnapshotRevalidatesGroupQuota(t *testing.T) {
+	svc, repo := newPresetTestService()
+	ctx := context.Background()
+
+	preset, err := svc.CreateModelLimitPreset(ctx, &SubscriptionModelLimitPresetInput{
+		Name: "标准档", GroupID: 9,
+		ModelLimits: []SubscriptionModelLimitInput{{Model: "gpt-5", DailyLimit: mlF64(100000)}},
+	})
+	require.NoError(t, err)
+
+	// The group daily token total drops below the preset's per-model limit:
+	// assigning the snapshot must now fail instead of storing an over-quota
+	// available model.
+	svc.groupRepo.(*presetGroupRepoStub).groups[9].DailyTokenLimit = mlI64(50000)
+	_, err = svc.AssignSubscription(ctx, &AssignSubscriptionInput{
+		UserID: 7, GroupID: 9, ValidityDays: 30, ModelLimitPresetID: &preset.ID,
+	})
+	require.ErrorIs(t, err, ErrInvalidSubscriptionModelLimits)
+	require.Contains(t, err.Error(), "gpt-5")
+	require.Contains(t, err.Error(), "total quota 50000")
+	require.False(t, repo.created)
 }

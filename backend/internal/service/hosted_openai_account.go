@@ -536,29 +536,44 @@ func (s *HostedOpenAIAccountService) refreshQuota(ctx context.Context, record *H
 	return &view, nil
 }
 
-// DeleteForUser 彻底删除用户自己的托管账号：托管记录、托管订阅、托管账号、
-// 专属分组以及用户的 allowed_groups 授权一并清理，避免管理端列表残留。
+// DeleteForUser 彻底删除用户自己的托管账号：托管账号、托管订阅、专属分组、
+// 用户的 allowed_groups 授权与托管记录一并清理，避免管理端列表残留。
+// 已归档记录同样可删：归档后用户端已看不到，再挡删除只会让管理端留一行删不掉的残留。
 func (s *HostedOpenAIAccountService) DeleteForUser(ctx context.Context, userID, id int64) error {
 	record, err := s.repo.GetByIDForUser(ctx, id, userID)
 	if err != nil {
 		return err
 	}
-	if record.Status == "archived" {
-		return infraerrors.Conflict("HOSTED_OPENAI_ACCOUNT_ARCHIVED", "hosted account is archived")
-	}
+	return s.deleteRecord(ctx, record)
+}
 
-	// 先删绑定记录，再清理其依赖资源；顺序保证中途失败时不会留下孤儿绑定。
-	if err := s.repo.Delete(ctx, record.ID); err != nil {
+// DeleteForAdmin 管理员彻底删除托管账号。记录已不存在时幂等成功，
+// 管理端刷新列表即可，不要让残留行点删除报 not found 卡死。
+func (s *HostedOpenAIAccountService) DeleteForAdmin(ctx context.Context, id int64) error {
+	record, err := s.repo.GetByID(ctx, id)
+	if errors.Is(err, ErrHostedOpenAIAccountNotFound) {
+		return nil
+	}
+	if err != nil {
 		return err
+	}
+	return s.deleteRecord(ctx, record)
+}
+
+// deleteRecord 按「先依赖资源、最后绑定记录」的顺序清理。
+// 旧顺序先删绑定再吞掉账号删除失败：账号还在但绑定没了，账号会以普通账号
+// 身份冒进管理端账号列表（托管过滤靠绑定行排除），且再无绑定可重试清理；
+// 反之账号先删失败时绑定仍在，删除可重试、列表口径一致。
+// 账号/分组已不存在视为已清理（残留绑定可直接删），其余失败返回错误不吞。
+func (s *HostedOpenAIAccountService) deleteRecord(ctx context.Context, record *HostedOpenAIAccountRecord) error {
+	if record.AccountID > 0 {
+		if err := s.adminService.DeleteAccount(ctx, record.AccountID); err != nil && !errors.Is(err, ErrAccountNotFound) {
+			return fmt.Errorf("delete hosted account: %w", err)
+		}
 	}
 	if record.SubscriptionID != nil && *record.SubscriptionID > 0 {
 		if err := s.repo.DeleteSubscription(ctx, *record.SubscriptionID); err != nil {
-			slog.Warn("hosted_delete_subscription_failed", "subscription_id", *record.SubscriptionID, "error", err)
-		}
-	}
-	if record.AccountID > 0 {
-		if err := s.adminService.DeleteAccount(ctx, record.AccountID); err != nil {
-			slog.Warn("hosted_delete_account_failed", "account_id", record.AccountID, "error", err)
+			return fmt.Errorf("delete hosted subscription: %w", err)
 		}
 	}
 	if record.GroupID > 0 {
@@ -566,8 +581,12 @@ func (s *HostedOpenAIAccountService) DeleteForUser(ctx context.Context, userID, 
 			slog.Warn("hosted_delete_allowed_group_failed", "group_id", record.GroupID, "error", err)
 		}
 		if err := s.adminService.DeleteGroupIfEmpty(ctx, record.GroupID); err != nil && !errors.Is(err, ErrGroupNotFound) {
+			// 分组非空（如还有其它账号）时保留分组，不阻断托管账号删除。
 			slog.Warn("hosted_delete_group_failed", "group_id", record.GroupID, "error", err)
 		}
+	}
+	if err := s.repo.Delete(ctx, record.ID); err != nil && !errors.Is(err, ErrHostedOpenAIAccountNotFound) {
+		return err
 	}
 	return nil
 }
@@ -621,7 +640,11 @@ func (s *HostedOpenAIAccountService) SetStatusForAdmin(ctx context.Context, id i
 		return nil, err
 	}
 	if _, err := s.adminService.SetAccountSchedulable(ctx, record.AccountID, status == "active"); err != nil {
-		return nil, fmt.Errorf("update hosted account scheduling state: %w", err)
+		// 残留绑定（账号已删）停用/归档不应报 account not found 卡死；
+		// 恢复 active 仍需真实账号，错误照常返回。
+		if status == "active" || !errors.Is(err, ErrAccountNotFound) {
+			return nil, fmt.Errorf("update hosted account scheduling state: %w", err)
+		}
 	}
 	if err := s.repo.UpdateStatus(ctx, id, status); err != nil {
 		return nil, err

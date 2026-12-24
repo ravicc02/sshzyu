@@ -10,17 +10,18 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
-// Model-limit presets are named per-group templates for the assign-time
-// model_limits field. Assigning with a preset snapshots its limits into
-// subscription_model_limits; editing or deleting a preset never changes
+// Model configuration presets are named per-group templates for the
+// assign-time model_limits (available models) field. Assigning with a
+// preset snapshots its limits into subscription_model_limits; editing or
+// deleting a preset never changes
 // already-assigned subscriptions. The limit unit is not stored on the
 // preset: it follows the group's current primary quota type, exactly like
 // a fresh assignment would.
 var (
 	ErrModelLimitPresetNotFound = infraerrors.NotFound(
-		"MODEL_LIMIT_PRESET_NOT_FOUND", "model limit preset not found")
+		"MODEL_LIMIT_PRESET_NOT_FOUND", "model configuration preset not found")
 	ErrInvalidModelLimitPreset = infraerrors.BadRequest(
-		"INVALID_MODEL_LIMIT_PRESET", "invalid model limit preset")
+		"INVALID_MODEL_LIMIT_PRESET", "invalid model configuration preset")
 )
 
 // MaxModelLimitPresetNameLength caps preset names (in runes).
@@ -58,7 +59,7 @@ type subscriptionModelLimitPresetRepository interface {
 func (s *SubscriptionService) modelLimitPresetRepo() (subscriptionModelLimitPresetRepository, error) {
 	repo, ok := s.userSubRepo.(subscriptionModelLimitPresetRepository)
 	if !ok {
-		return nil, fmt.Errorf("subscription repository does not support model limit presets")
+		return nil, fmt.Errorf("subscription repository does not support model configuration presets")
 	}
 	return repo, nil
 }
@@ -143,7 +144,7 @@ func (s *SubscriptionService) UpdateModelLimitPreset(ctx context.Context, id int
 	return preset, nil
 }
 
-// DeleteModelLimitPreset removes only the preset; model limits already
+// DeleteModelLimitPreset removes only the preset; available models already
 // snapshotted onto subscriptions are untouched.
 func (s *SubscriptionService) DeleteModelLimitPreset(ctx context.Context, id int64) error {
 	repo, err := s.modelLimitPresetRepo()
@@ -184,7 +185,7 @@ func (s *SubscriptionService) validateModelLimitPresetInput(ctx context.Context,
 	if !group.IsSubscriptionType() {
 		return nil, nil, ErrGroupNotSubscriptionType
 	}
-	normalized, err := NormalizeSubscriptionModelLimits(input.ModelLimits, group.PrimaryQuotaType())
+	normalized, err := NormalizeSubscriptionModelLimitsForGroup(input.ModelLimits, group)
 	if err != nil {
 		return nil, nil, err
 	}

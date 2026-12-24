@@ -10,7 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ModelLimitPresetRequest is the create/update body for a model-limit preset.
+// ModelLimitPresetRequest is the create/update body for a model configuration preset.
 type ModelLimitPresetRequest struct {
 	Name        string                                `json:"name"`
 	GroupID     int64                                 `json:"group_id"`
@@ -47,7 +47,7 @@ func toModelLimitPresetResponse(preset *service.SubscriptionModelLimitPreset) mo
 	}
 }
 
-// ListModelLimitPresets handles listing model-limit presets, optionally
+// ListModelLimitPresets handles listing model configuration presets, optionally
 // filtered by group.
 // GET /api/v1/admin/subscriptions/model-limit-presets?group_id=
 func (h *SubscriptionHandler) ListModelLimitPresets(c *gin.Context) {
@@ -74,7 +74,7 @@ func (h *SubscriptionHandler) ListModelLimitPresets(c *gin.Context) {
 	response.Success(c, out)
 }
 
-// CreateModelLimitPreset handles creating a model-limit preset.
+// CreateModelLimitPreset handles creating a model configuration preset.
 // POST /api/v1/admin/subscriptions/model-limit-presets
 func (h *SubscriptionHandler) CreateModelLimitPreset(c *gin.Context) {
 	var req ModelLimitPresetRequest
@@ -96,7 +96,7 @@ func (h *SubscriptionHandler) CreateModelLimitPreset(c *gin.Context) {
 	response.Success(c, toModelLimitPresetResponse(preset))
 }
 
-// UpdateModelLimitPreset handles replacing a model-limit preset.
+// UpdateModelLimitPreset handles replacing a model configuration preset.
 // PUT /api/v1/admin/subscriptions/model-limit-presets/:preset_id
 func (h *SubscriptionHandler) UpdateModelLimitPreset(c *gin.Context) {
 	presetID, err := strconv.ParseInt(c.Param("preset_id"), 10, 64)
@@ -124,8 +124,8 @@ func (h *SubscriptionHandler) UpdateModelLimitPreset(c *gin.Context) {
 	response.Success(c, toModelLimitPresetResponse(preset))
 }
 
-// DeleteModelLimitPreset handles deleting a model-limit preset. Limits
-// already snapshotted onto subscriptions are not affected.
+// DeleteModelLimitPreset handles deleting a model configuration preset.
+// Available models already snapshotted onto subscriptions are not affected.
 // DELETE /api/v1/admin/subscriptions/model-limit-presets/:preset_id
 func (h *SubscriptionHandler) DeleteModelLimitPreset(c *gin.Context) {
 	presetID, err := strconv.ParseInt(c.Param("preset_id"), 10, 64)
@@ -139,5 +139,5 @@ func (h *SubscriptionHandler) DeleteModelLimitPreset(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, gin.H{"message": "Model limit preset deleted successfully"})
+	response.Success(c, gin.H{"message": "Model configuration preset deleted successfully"})
 }

@@ -106,12 +106,32 @@
               :disabled="busyID === account.id"
               @click="archive(account)"
             >
+              <Icon name="pauseCircle" size="sm" />
+            </button>
+            <button
+              type="button"
+              class="icon-button danger"
+              title="彻底删除托管账号"
+              :disabled="busyID === account.id"
+              @click="deleteTarget = account"
+            >
               <Icon name="trash" size="sm" />
             </button>
           </div>
         </article>
       </section>
     </main>
+
+    <ConfirmDialog
+      :show="deleteTarget !== null"
+      title="彻底删除托管账号"
+      :message="`确认删除「${deleteTarget?.account_name || deleteTarget?.account_email || ''}」？该账号、专属分组与订阅将一并移除，且无法恢复。`"
+      confirm-text="删除"
+      cancel-text="取消"
+      :danger="true"
+      @confirm="confirmDelete"
+      @cancel="deleteTarget = null"
+    />
 
     <div v-if="editing" class="modal-overlay" @click.self="editing = null">
       <div class="modal-content hosted-modal w-full">
@@ -181,8 +201,10 @@ import HostedAccountCapacity from '@/components/hosted/HostedAccountCapacity.vue
 import HostedAccountMeta from '@/components/hosted/HostedAccountMeta.vue'
 import HostedAccountUsage from '@/components/hosted/HostedAccountUsage.vue'
 import { useAppStore } from '@/stores/app'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import {
+  deleteAdminHostedOpenAIAccount,
   getAdminHostedOpenAIOptions,
   listAdminHostedOpenAIAccounts,
   refreshAdminHostedOpenAIQuota,
@@ -200,6 +222,7 @@ const search = ref('')
 const statusFilter = ref('')
 const busyID = ref<number | null>(null)
 const editing = ref<HostedOpenAIAccount | null>(null)
+const deleteTarget = ref<HostedOpenAIAccount | null>(null)
 const saving = ref(false)
 const editForm = reactive({
   account_name: '',
@@ -299,6 +322,25 @@ async function archive(account: HostedOpenAIAccount) {
     appStore.showError(extractApiErrorMessage(error, '归档失败'))
   } finally {
     busyID.value = null
+  }
+}
+
+async function confirmDelete() {
+  const target = deleteTarget.value
+  if (!target) return
+  busyID.value = target.id
+  try {
+    await deleteAdminHostedOpenAIAccount(target.id)
+    accounts.value = accounts.value.filter((item) => item.id !== target.id)
+    appStore.showSuccess?.('托管账号已删除')
+    deleteTarget.value = null
+  } catch (error) {
+    appStore.showError(extractApiErrorMessage(error, '删除托管账号失败'))
+    deleteTarget.value = null
+  } finally {
+    busyID.value = null
+    // 无论成功失败都刷新列表，残留/过期行不继续挂在页面上。
+    await load()
   }
 }
 

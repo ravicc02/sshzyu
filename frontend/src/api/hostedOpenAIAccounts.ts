@@ -171,6 +171,11 @@ export async function refreshAdminHostedOpenAIQuota(id: number): Promise<HostedO
   return data
 }
 
+export async function deleteAdminHostedOpenAIAccount(id: number): Promise<{ message: string }> {
+  const { data } = await apiClient.delete<{ message: string }>(`/admin/hosted-openai-accounts/${id}`)
+  return data
+}
+
 export async function setAdminHostedOpenAIStatus(
   id: number,
   status: HostedOpenAIAccount['status']

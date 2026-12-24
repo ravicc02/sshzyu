@@ -329,6 +329,19 @@ func (h *HostedOpenAIAccountHandler) AdminSetStatus(c *gin.Context) {
 	response.Success(c, item)
 }
 
+// AdminDelete 彻底删除托管账号（含残留绑定）；记录已不存在时幂等成功。
+func (h *HostedOpenAIAccountHandler) AdminDelete(c *gin.Context) {
+	id, ok := hostedPathID(c)
+	if !ok {
+		return
+	}
+	if err := h.service.DeleteForAdmin(c.Request.Context(), id); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"message": "hosted account deleted"})
+}
+
 func currentHostedUserID(c *gin.Context) (int64, bool) {
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok || subject.UserID <= 0 {

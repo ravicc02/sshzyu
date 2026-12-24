@@ -125,7 +125,7 @@ func (r *userSubscriptionRepository) CreateModelLimitPreset(ctx context.Context,
 		if err := rows.Err(); err != nil {
 			return translateModelLimitPresetError(err)
 		}
-		return errors.New("create model limit preset: no row returned")
+		return errors.New("create model configuration preset: no row returned")
 	}
 	if err := rows.Scan(&preset.ID, &preset.CreatedAt, &preset.UpdatedAt); err != nil {
 		return err

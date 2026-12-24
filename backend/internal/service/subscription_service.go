@@ -197,11 +197,12 @@ type AssignSubscriptionInput struct {
 	ValidityDays int
 	AssignedBy   int64
 	Notes        string
-	// ModelLimits optionally sets per-model usage limits (unit = group's
-	// primary quota type). Nil leaves existing limits unchanged on reuse;
-	// an empty slice clears them.
+	// ModelLimits optionally sets the subscription's available models and
+	// their per-model usage limits (unit = group's primary quota type).
+	// Nil leaves existing available models unchanged on reuse; an empty
+	// slice clears them.
 	ModelLimits []SubscriptionModelLimitInput
-	// ModelLimitPresetID optionally references a model-limit preset of the
+	// ModelLimitPresetID optionally references a model configuration preset of the
 	// same group. It is expanded into ModelLimits at assign entry, but only
 	// when ModelLimits is nil; explicit ModelLimits always win.
 	ModelLimitPresetID *int64
@@ -213,14 +214,14 @@ func normalizedAssignModelLimits(input *AssignSubscriptionInput, group *Group) (
 	if input == nil || input.ModelLimits == nil {
 		return nil, false, nil
 	}
-	limits, err = NormalizeSubscriptionModelLimits(input.ModelLimits, group.PrimaryQuotaType())
+	limits, err = NormalizeSubscriptionModelLimitsForGroup(input.ModelLimits, group)
 	return limits, true, err
 }
 
 func (s *SubscriptionService) applyModelLimits(ctx context.Context, subscriptionID int64, limits []SubscriptionModelLimit) error {
 	repo, ok := s.userSubRepo.(subscriptionModelLimitRepository)
 	if !ok {
-		return fmt.Errorf("subscription repository does not support model limits")
+		return fmt.Errorf("subscription repository does not support available models")
 	}
 	return repo.ReplaceModelLimits(ctx, subscriptionID, limits)
 }
@@ -577,7 +578,7 @@ func (s *SubscriptionService) BulkAssignSubscription(ctx context.Context, input 
 		// request instead of producing one failure per user. A missing group
 		// keeps the existing per-user failure behavior.
 		if group, err := s.groupRepo.GetByID(ctx, input.GroupID); err == nil && group.IsSubscriptionType() {
-			if _, err := NormalizeSubscriptionModelLimits(input.ModelLimits, group.PrimaryQuotaType()); err != nil {
+			if _, err := NormalizeSubscriptionModelLimitsForGroup(input.ModelLimits, group); err != nil {
 				return nil, err
 			}
 		}

@@ -48,6 +48,14 @@ func TestBillingErrorDetails_BillingServiceUnavailableMapsTo503(t *testing.T) {
 	require.Equal(t, 0, retryAfter, "non-RPM errors should not set Retry-After")
 }
 
+func TestBillingErrorDetails_SubscriptionModelNotAvailableMapsTo404(t *testing.T) {
+	status, code, msg, retryAfter := billingErrorDetails(service.SubscriptionModelNotAvailableError("claude-opus-4"))
+	require.Equal(t, http.StatusNotFound, status)
+	require.Equal(t, "model_not_found", code)
+	require.Equal(t, `Model "claude-opus-4" is not available for this subscription`, msg)
+	require.Equal(t, 0, retryAfter)
+}
+
 func TestBillingErrorDetails_UnknownErrorFallsBackTo403(t *testing.T) {
 	status, code, msg, _ := billingErrorDetails(service.ErrInsufficientBalance)
 	require.Equal(t, http.StatusForbidden, status)

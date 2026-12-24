@@ -173,14 +173,25 @@
             </div>
           </header>
 
-          <!-- Base limits + model limits -->
+          <!-- Base limits + available models -->
           <div class="space-y-4 p-5 pt-4">
             <section v-if="baseWindows(subscription).length > 0" :aria-label="t('userSubscriptions.baseLimits')">
               <h3 class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
                 {{ t('userSubscriptions.baseLimits') }}
               </h3>
               <div class="space-y-3.5">
-                <div v-for="window in baseWindows(subscription)" :key="window.key" class="space-y-1.5">
+                <!-- Hover / tap / focus a quota bar to see that window's
+                     available-model limits and usage in a popover. -->
+                <AvailableModelsPopover
+                  v-for="window in baseWindows(subscription)"
+                  :key="window.key"
+                  :limits="subscription.model_limits ?? []"
+                  :kind="window.kind"
+                  :window="window.window"
+                  :disabled="!hasAvailableModelsFor(subscription, window)"
+                  :aria-label="`${window.label} · ${t('subscriptionModelLimits.viewDetails')}`"
+                >
+                <div class="space-y-1.5" data-test="quota-bar-row">
                   <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ window.label }}</span>
                     <span class="text-sm tabular-nums text-gray-500 dark:text-dark-400">
@@ -206,10 +217,11 @@
                     {{ window.resetLabel }}
                   </p>
                 </div>
+                </AvailableModelsPopover>
               </div>
             </section>
 
-            <!-- Model limits entry, directly under the base limits -->
+            <!-- Compact available-models summary, directly under the base limits -->
             <ModelLimitsPanel
               v-if="subscription.model_limits?.length"
               :limits="subscription.model_limits"
@@ -251,9 +263,15 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import ModelIcon from '@/components/common/ModelIcon.vue'
 import ModelLimitsPanel from '@/components/subscription/ModelLimitsPanel.vue'
+import AvailableModelsPopover from '@/components/subscription/AvailableModelsPopover.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-import { formatModelLimitValue, type ModelLimitKind } from '@/utils/modelLimits'
+import {
+  formatModelLimitValue,
+  inferModelLimitKind,
+  type ModelLimitKind,
+  type ModelLimitWindow
+} from '@/utils/modelLimits'
 import { platformBorderClass, platformBadgeClass, platformButtonClass, platformLabel } from '@/utils/platformColors'
 import {
   getExpirationDateRelation,
@@ -312,6 +330,8 @@ async function loadSubscriptions() {
 
 interface BaseWindow {
   key: string
+  kind: ModelLimitKind
+  window: ModelLimitWindow
   label: string
   usedLabel: string
   limitLabel: string
@@ -380,6 +400,8 @@ function baseWindows(subscription: UserSubscription): BaseWindow[] {
       if (!limit) continue
       windows.push({
         key: `${kind}-${window}`,
+        kind,
+        window,
         label: t(labelKeys[window]),
         usedLabel: formatModelLimitValue(usage[window], kind, locale.value),
         limitLabel: formatModelLimitValue(limit, kind, locale.value),
@@ -389,6 +411,15 @@ function baseWindows(subscription: UserSubscription): BaseWindow[] {
     }
   }
   return windows
+}
+
+/** Model limits share the group's primary quota unit, so only that
+ * unit's quota bars carry the available-models popover. */
+function hasAvailableModelsFor(subscription: UserSubscription, window: BaseWindow): boolean {
+  return (
+    !!subscription.model_limits?.length &&
+    window.kind === inferModelLimitKind(subscription.group)
+  )
 }
 
 function usdResetLabel(

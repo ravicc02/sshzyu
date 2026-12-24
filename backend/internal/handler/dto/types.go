@@ -812,7 +812,8 @@ type UserSubscription struct {
 	WeeklyUsageRequests  int64   `json:"weekly_usage_requests"`
 	MonthlyUsageRequests int64   `json:"monthly_usage_requests"`
 
-	// ModelLimits are per-model limits in the group's primary quota unit
+	// ModelLimits are the subscription's available models with per-model
+	// limits in the group's primary quota unit
 	// (see limit_type); always an array, empty when none configured.
 	ModelLimits []SubscriptionModelLimit `json:"model_limits"`
 

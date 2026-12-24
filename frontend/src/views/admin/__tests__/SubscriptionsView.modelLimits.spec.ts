@@ -180,6 +180,54 @@ describe('admin assign subscription model limits', () => {
     expect(form.text()).toContain('subscriptionModelLimits.errors.limitRequired')
   })
 
+  it('blocks manual limits above the group total quota with inline numbers', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const form = await openAssignWithUserAndGroup(wrapper)
+
+    // Token group daily total quota is 10M; a single model may not exceed it.
+    expect(form.find('[data-test="group-quota-caps"]').exists()).toBe(true)
+    await form.get('[data-test="model-limit-add"]').trigger('click')
+    const row = form.get('[data-test="model-limit-editor-row"]')
+    await row.get('input[type="text"]').setValue('glm-4.6')
+    await row.findAll('input[type="number"]')[0].setValue('20000000')
+
+    await form.trigger('submit')
+    await flushPromises()
+    expect(assign).not.toHaveBeenCalled()
+    const errors = form.get('[data-test="model-limit-row-errors"]')
+    expect(errors.text()).toContain('subscriptionModelLimits.errors.exceedsGroupQuota')
+    expect(errors.text()).toContain('20M')
+    expect(errors.text()).toContain('10M')
+  })
+
+  it('warns but submits when manual limits sum above the group total', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const form = await openAssignWithUserAndGroup(wrapper)
+
+    for (const model of ['glm-4.6', 'kimi-k2']) {
+      await form.get('[data-test="model-limit-add"]').trigger('click')
+      const rows = form.findAll('[data-test="model-limit-editor-row"]')
+      const row = rows[rows.length - 1]
+      await row.get('input[type="text"]').setValue(model)
+      await row.findAll('input[type="number"]')[0].setValue('6000000')
+    }
+    // 6M + 6M > 10M daily total: warning only.
+    expect(form.find('[data-test="quota-sum-warning"]').exists()).toBe(true)
+    await form.trigger('submit')
+    await flushPromises()
+    expect(assign).toHaveBeenCalledWith({
+      user_id: 11,
+      group_id: 7,
+      validity_days: 30,
+      model_limits: [
+        { model: 'glm-4.6', daily_limit: 6000000, weekly_limit: null, monthly_limit: null },
+        { model: 'kimi-k2', daily_limit: 6000000, weekly_limit: null, monthly_limit: null }
+      ]
+    })
+  })
+
   it('omits model_limits when no rows are added', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -220,6 +268,32 @@ describe('admin assign subscription model limit presets', () => {
         { model: 'glm-4.6', daily_limit: 3000000, weekly_limit: null, monthly_limit: 20000000 }
       ]
     })
+  })
+
+  it('validates preset-filled limits against the group total right away', async () => {
+    // Preset saved when the total was higher: daily 20M > current 10M total.
+    listPresets.mockResolvedValue([
+      {
+        ...tokenPreset,
+        model_limits: [
+          { model: 'glm-4.6', daily_limit: 20000000, weekly_limit: null, monthly_limit: null }
+        ]
+      }
+    ])
+    const wrapper = mountView()
+    await flushPromises()
+    const form = await openAssignWithUserAndGroup(wrapper)
+
+    await form.get('[data-test="preset-picker-select"]').setValue('5')
+    // Error is visible immediately after filling, before any submit.
+    const errors = form.get('[data-test="model-limit-row-errors"]')
+    expect(errors.text()).toContain('subscriptionModelLimits.errors.exceedsGroupQuota')
+    expect(errors.text()).toContain('20M')
+    expect(errors.text()).toContain('10M')
+
+    await form.trigger('submit')
+    await flushPromises()
+    expect(assign).not.toHaveBeenCalled()
   })
 
   it('clears the selected preset and reloads when the group changes', async () => {
