@@ -312,7 +312,7 @@ describe('AppSidebar Dock navigation', () => {
     const wrapper = await renderSidebar('/keys')
     // Simple mode keeps flag-free primary entries: image-studio (no flag by
     // design) and lottery (engagement entry, visible in both run modes).
-    expect(navigationPaths(wrapper)).toEqual(['/dashboard', '/keys', '/model-plaza?embedded=1', '/agent', '/image-studio', '/batch-image', '/lottery', '/monitor', '/profile'].sort())
+    expect(navigationPaths(wrapper)).toEqual(['/dashboard', '/keys', '/available-channels', '/model-plaza?embedded=1', '/agent', '/image-studio', '/batch-image', '/lottery', '/monitor', '/profile'].sort())
     appStore.backendModeEnabled = true
     await nextTick()
     expect(navigationPaths(wrapper)).toEqual([])

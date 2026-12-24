@@ -17,14 +17,14 @@ vi.mock('@/stores/app', () => ({ useAppStore: () => app }))
 vi.mock('@/stores', () => ({
   useAppStore: () => app,
   useAuthStore: () => auth,
-  useOnboardingStore: () => ({}),
+  useOnboardingStore: () => ({ getDriverInstance: () => null }),
   useAdminSettingsStore: () => ({ customMenuItems: [], fetch: vi.fn() })
 }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ path: '/admin/channels/monitor' }),
   useRouter: () => ({})
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh' } }) }))
 vi.mock('@/composables/useBatchImageAccess', () => ({
   useBatchImageAccess: () => ({ canUseBatchImage: { value: false }, refreshBatchImageAccess: vi.fn() })
 }))
@@ -74,8 +74,12 @@ describe('channel navigation', () => {
   it('keeps one copy of each link in the full admin sidebar', () => {
     auth.isSimpleMode = false
     const links = renderLinks()
-    for (const path of ['/available-channels', '/monitor', '/admin/channels/monitor', '/admin/channels/pricing']) {
+    for (const path of ['/admin/channels/monitor', '/admin/channels/pricing']) {
       expect(links().filter((link) => link === path)).toHaveLength(1)
+    }
+    // Personal-space links are not duplicated into the admin space.
+    for (const path of ['/available-channels', '/monitor']) {
+      expect(links().filter((link) => link === path)).toHaveLength(0)
     }
   })
 })

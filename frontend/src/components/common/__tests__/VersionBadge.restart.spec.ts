@@ -2,7 +2,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { restartService } = vi.hoisted(() => ({ restartService: vi.fn() }))
-vi.mock('@/api/admin/system', () => ({
+vi.mock('@/api/admin/system', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/admin/system')>()),
   restartService,
   performUpdate: vi.fn().mockResolvedValue({ need_restart: true })
 }))
@@ -13,7 +13,7 @@ vi.mock('@/stores', () => ({
     fetchVersion: vi.fn(), clearVersionCache: vi.fn()
   })
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('@/composables/useClipboard', () => ({ useClipboard: () => ({ copied: false, copyToClipboard: vi.fn() }) }))
 
 enableAutoUnmount(afterEach)
