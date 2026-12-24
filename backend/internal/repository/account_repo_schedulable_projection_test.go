@@ -23,7 +23,7 @@ func (m captureEntQueryMatcher) Match(_, actual string) error {
 	if m.actual == nil {
 		return fmt.Errorf("query capture target is nil")
 	}
-	*m.actual = actual
+	*m.actual += " " + actual
 	return nil
 }
 

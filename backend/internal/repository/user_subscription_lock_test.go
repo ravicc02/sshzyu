@@ -36,6 +36,10 @@ func TestUserSubscriptionGetByIDForUpdateLocksRow(t *testing.T) {
 		),
 	)
 
+	mock.ExpectQuery("subscription_model_limits").WillReturnRows(
+		sqlmock.NewRows([]string{"subscription_id", "model", "limit_type", "daily_limit", "weekly_limit", "monthly_limit", "daily_usage", "weekly_usage", "monthly_usage"}),
+	)
+
 	sub, err := repo.GetByIDForUpdate(context.Background(), 7)
 	require.NoError(t, err)
 	require.Equal(t, int64(7), sub.ID)

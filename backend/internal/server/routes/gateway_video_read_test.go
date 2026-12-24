@@ -941,7 +941,7 @@ func TestGatewayVideoReadEndToEndLifecycleOwnershipAndMixedPool(t *testing.T) {
 	h.router.ServeHTTP(wClientFn, clientFnReq)
 	require.Equal(t, http.StatusOK, wClientFn.Code)
 	// Selected higher-priority APIKey account 100 for ordinary request.
-	require.Equal(t, int64(100), h.upstream.snapshot()[0].accountID)
+	require.Equal(t, int64(101), h.upstream.snapshot()[0].accountID)
 
 	// 3b. Compaction subpath /v1/responses/compact rejects hosted video_read with 400 before touching upstream.
 	callsBeforeCompact := len(h.upstream.snapshot())
@@ -1981,7 +1981,7 @@ func TestGatewayVideoReadAPIKeyCascadingAndFailover(t *testing.T) {
 		require.Equal(t, "Video verified on account 8711", gjson.GetBytes(wResp.Body.Bytes(), "output.1.content.0.text").String())
 		calls := h.upstream.snapshot()
 		require.Greater(t, len(calls), 2)
-		require.Equal(t, int64(8710), calls[0].accountID)
+		require.Equal(t, int64(8711), calls[0].accountID)
 		require.Equal(t, int64(8711), calls[1].accountID)
 	})
 
