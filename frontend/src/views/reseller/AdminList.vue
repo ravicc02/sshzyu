@@ -23,17 +23,21 @@
     <template #empty><button v-if="!busy" class="rp-link" @click="rows.length ? clearFilters() : open()">{{ rows.length ? '清空筛选' : '开通代理' }}</button></template>
   </ResellerTable>
   <BaseDialog :show="creating" title="代开通代理" @close="creating = false">
-    <form id="rp-open" class="rp-dialog rp-form" @submit.prevent="create">
+    <form id="rp-open" class="rp-dialog rp-form rp-open-form" @submit.prevent="create">
       <label class="rp-field">查找现有账号<input v-model.trim="query" type="search" placeholder="名称或邮箱" @input="queueSearch" /></label>
       <label class="rp-field">开通账号<select v-model="owner" required><option value="">请选择账号</option><option v-for="u in choices" :key="u.id" :value="u.id">{{ u.name }} · {{ u.email }} · {{ money(u.balance) }}</option></select></label>
       <p v-if="!choices.length && !searching" class="rp-hint">暂无可开通账号。已有租户的账号不会重复出现。</p>
       <label class="rp-actions min-h-[44px]"><input v-model="waive" type="checkbox" />免收一次性 50 解锁费</label>
       <label class="rp-field">最低主余额（可选）<input v-model="minimum" type="number" min="0" step="any" placeholder="未设定" /></label>
-      <h3 v-if="groups.length">初始账号分组倍率</h3>
-      <label v-for="g in groups" :key="g.id" class="rp-field">{{ g.name }}<input v-model="rates[g.id]" type="number" min="0.000001" step="any" required /></label>
+      <fieldset v-if="groups.length" class="rp-opening-rates">
+        <legend>初始账号分组倍率</legend>
+        <label v-for="g in groups" :key="g.id" class="rp-field rp-opening-rate">
+          <span>{{ g.name }}</span><input v-model="rates[g.id]" type="number" min="0.000001" step="any" inputmode="decimal" required />
+        </label>
+      </fieldset>
       <p v-if="selected" class="rp-hint">开通后主余额 {{ money(afterFee) }}，至少保留 {{ money(Number(minimum) || 0) }}。</p>
       <p v-if="site.mode === 'main'" class="rp-warn">修改初始倍率会写入本地 Sub 账号。解锁费只在模拟账本扣除。</p>
-      <p v-if="formError || insufficient" role="alert" class="rp-error">{{ formError || '扣除解锁费后不足最低主余额，请先充值或调整门槛。' }}</p>
+      <p v-if="formError || insufficient" role="alert" class="rp-error">{{ formError || (waive ? '账号余额低于设置的最低主余额。' : '扣除解锁费后不足最低主余额，请先充值或调整门槛。') }}</p>
     </form>
     <template #footer><div class="rp-actions justify-end"><button class="rp-button" @click="creating=false">取消</button><button class="rp-button rp-primary" form="rp-open" type="submit" :disabled="!selected || searching || saving || insufficient || !groupsLoaded">确认开通</button></div></template>
   </BaseDialog>
@@ -58,7 +62,7 @@ function clearFilters() { search.value = ''; state.value = ''; risk.value = '' }
 const columns = [
   {key:'name',label:'代理账号'}, {key:'domain',label:'域名与客户'}, {key:'status',label:'状态'},
   {key:'balance',label:'主余额',numeric:true},
-  {key:'distribution',label:'分销余额',numeric:true,format:(r:Summary)=>money(r.distribution)},
+  {key:'distribution',label:'分销余额',numeric:true,format:(r:Summary)=>money(r.distribution,6)},
   {key:'coverage',label:'覆盖率',numeric:true}
 ]
 const load=()=>run(async()=>{ rows.value=await panel<Summary[]>('/admin/tenants') })
@@ -101,3 +105,11 @@ function create(){ if (insufficient.value || !groupsLoaded.value) return; void s
   await router.push({path:'/admin/resellers/detail',query:{id:result.id}})
 }) }
 </script>
+
+<style scoped>
+.rp-open-form { gap: 12px; }
+.rp-opening-rates { min-width: 0; border-top: 1px solid var(--rp-line); padding-top: 4px; }
+.rp-opening-rates legend { padding-inline-end: 8px; font-size: 13px; font-weight: 650; }
+.rp-opening-rate { grid-template-columns: minmax(0, 1fr) min(105px, 42%); align-items: center; gap: 12px; padding-block: 4px; }
+.rp-opening-rate span { overflow-wrap: anywhere; }
+</style>

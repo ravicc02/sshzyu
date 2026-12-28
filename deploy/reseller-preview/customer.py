@@ -7,7 +7,7 @@ import math
 import re
 import secrets
 from time import monotonic
-from ledger import DB, Error, account, api_key, charge, clients, live_demo_groups, new_id, redeem, require, save, stamp, status
+from ledger import DB, DEMO_NEW_OWNER, Error, account, api_key, charge, clients, live_demo_groups, new_id, redeem, require, save, stamp, status
 
 SESSION_SECONDS = 8 * 60 * 60
 EMAIL = re.compile(r'[^\s@]+@[^\s@]+\.test')
@@ -57,7 +57,7 @@ def session_for(host, t, user):
 
 def preview_signin(host, t, preset):
     if host == 'reseller.localhost':
-        uid = {'partner': 1002, 'admin': 1001, 'new': 1003, 'low': 1004}.get(preset)
+        uid = {'partner': 1002, 'admin': 1001, 'new': DEMO_NEW_OWNER, 'low': 1004}.get(preset)
         user = next((u for u in DB['owners'] if u['id'] == uid), None)
     else:
         uid = {'D-1002': 2001, 'D-1005': 2004}.get(t['id']) if t and preset == 'customer' else None

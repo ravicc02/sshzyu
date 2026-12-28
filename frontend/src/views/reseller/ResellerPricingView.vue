@@ -15,9 +15,9 @@
               <span v-if="notes[row.id]" :id="'rp-rate-error-' + row.id" class="rp-error rp-hint block" role="alert">{{ notes[row.id] }}</span>
             </template>
           </ResellerTable>
-          <p v-if="error" class="rp-error mt-3" role="alert">{{ error }} <button type="button" class="rp-link" @click="load(true)">刷新拿货倍率</button></p>
+          <p v-if="error || loadError" class="rp-error mt-3" role="alert">{{ loadError || error }} <button type="button" class="rp-link" @click="refreshRates">刷新拿货倍率</button></p>
           <p v-if="saved" class="rp-ok mt-3" role="status">零售倍率已保存。</p>
-          <p v-if="tenant.groups.some(g => !g.available)" class="rp-notice mt-4" role="status">拿货倍率已上涨。低于当前拿货倍率的分组暂停销售，改价后自动恢复。</p>
+          <p v-if="tenant.groups.some(g => !g.available)" class="rp-notice mt-4" role="status">暂停销售的分组需要调整零售倍率。达到当前拿货倍率后自动恢复。</p>
         </section>
         <aside class="rp-panel rp-soft rp-price-preview">
           <h2>差价估算</h2>
@@ -39,22 +39,30 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useResellerMock, type Price } from '@/composables/useResellerMock'
 import ResellerTable from './ResellerTable.vue'
 import { money, rate, sum, time } from './format'
 import { useAction } from './useAction'
 
-const { tenant, change, load } = useResellerMock()
+const { tenant, change, load, loadError } = useResellerMock()
 const { busy, error, run } = useAction()
 const markup = ref<number | string>('')
 const draft = reactive<Record<number, number | string>>({})
 const notes = reactive<Record<number, string>>({})
 const saved = ref(false)
-watch(() => tenant.value?.groups, groups => {
+function refreshRates() {
+  if (!busy.value && document.visibilityState === 'visible') void load(true)
+}
+onMounted(() => document.addEventListener('visibilitychange', refreshRates))
+onUnmounted(() => document.removeEventListener('visibilitychange', refreshRates))
+watch(() => tenant.value?.groups, (groups, previous) => {
   const ids = new Set((groups ?? []).map(g => g.id))
   for (const id of Object.keys(draft).map(Number)) if (!ids.has(id)) { delete draft[id]; delete notes[id] }
-  for (const g of groups ?? []) if (!(g.id in draft)) draft[g.id] = g.retail
+  for (const g of groups ?? []) {
+    const old = previous?.find(p => p.id === g.id)
+    if (!(g.id in draft) || draft[g.id] === old?.retail) draft[g.id] = g.retail
+  }
 }, { immediate: true })
 const validMarkup = computed(() => markup.value !== '' && Number.isFinite(Number(markup.value)) && Number(markup.value) >= 0)
 const dirty = computed(() => tenant.value?.groups.some(g => draft[g.id] === '' || Number(draft[g.id]) !== g.retail))

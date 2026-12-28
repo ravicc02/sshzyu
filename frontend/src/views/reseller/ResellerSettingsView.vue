@@ -1,6 +1,6 @@
 <template>
   <template v-if="tenant">
-  <header class="rp-page-head"><div><h1>店铺设置</h1><p class="rp-lead">管理客户在子站看到的品牌、公告和客服。</p></div></header>
+  <header class="rp-page-head"><div><h1>店铺设置</h1></div></header>
   <div class="rp-split rp-store-edit">
     <form class="rp-form" @submit.prevent="save" @input="saved = false">
       <h2>品牌与联系信息</h2>

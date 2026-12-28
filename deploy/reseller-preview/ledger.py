@@ -8,6 +8,7 @@ import secrets
 FILE = Path('/state/preview.json')
 FEE = 50
 DEFAULT_MINIMUM = 0  # No global reserve is configured for this preview.
+DEMO_NEW_OWNER = 1008
 ZONE = timezone(timedelta(hours=8))
 GROUPS = [
     dict(id=11, name='OpenAI 标准', platform='openai', take=0.8, retail=1.2),
@@ -249,6 +250,8 @@ def upgrade_v1(db):
 
 
 DB = upgrade_v1(json.loads(FILE.read_text(encoding='utf-8'))) if FILE.exists() else seed()
+if not any(u['id'] == DEMO_NEW_OWNER for u in DB['owners']):
+    DB['owners'].append(account(DEMO_NEW_OWNER, '待开通代理', 'start@preview.test', 168))
 
 
 def save():

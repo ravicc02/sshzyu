@@ -15,7 +15,6 @@
       <h2 id="settlement-heading" class="sr-only">消费结算</h2>
       <p class="rp-amount-label">主余额扣费</p>
       <p class="rp-amount">{{ money(sum(rows, r => r.debit), 6) }}</p>
-      <p class="rp-hint mt-2">仅统计代理客户的调用扣费。</p>
     </div>
     <dl class="rp-facts">
       <div><dt>分销余额新增</dt><dd>{{ money(sum(rows, r => r.distributed), 6) }}<span class="rp-hint block">按消耗结算时间确认的差价</span></dd></div>

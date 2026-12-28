@@ -22,7 +22,7 @@
         <div class="rp-section-head"><h2>资金与用量</h2><RouterLink v-if="row.status !== 'sealed'" class="rp-link" :to="{path:'/admin/resellers/codes',query:{id:row.id}}">给该代理发码</RouterLink></div>
         <dl class="rp-facts">
           <div><dt>主余额</dt><dd :class="{ 'rp-danger': low(row) }">{{ money(row.balance) }}<span class="rp-hint block">可扣 {{ money(row.spendable) }}</span></dd></div>
-          <div><dt>分销余额</dt><dd>{{ money(row.distribution) }}</dd></div>
+          <div><dt>分销余额</dt><dd>{{ money(row.distribution, 6) }}</dd></div>
           <div><dt>客户预付</dt><dd>{{ money(row.prepaid) }}</dd></div>
           <div><dt>覆盖率估算</dt><dd :class="{ 'rp-danger': atRisk(row) }">{{ coverage(row) }}</dd></div>
           <div><dt>今日官方价用量</dt><dd>{{ money(row.todayUsage, 6) }}<span class="rp-hint block">主余额扣费 {{ money(row.todayDebit, 6) }}</span></dd></div>

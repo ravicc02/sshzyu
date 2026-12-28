@@ -1,7 +1,7 @@
 <template>
   <template v-if="tenant">
     <header class="rp-page-head">
-      <div><h1>自定义域名</h1><p class="rp-lead">为子站设置访问地址并查看证书状态。</p></div>
+      <div><h1>自定义域名</h1><p class="rp-lead">DNS 验证与 HTTPS 证书状态为本地模拟。</p></div>
     </header>
     <div class="rp-domain-layout">
       <div class="rp-domain-main">
@@ -48,7 +48,7 @@
           <li>在 DNS 服务商添加记录，再回本页验证。</li>
           <li>验证通过后等待证书签发。</li>
         </ol>
-        <p class="rp-hint rp-guide-note">DNS 校验和 HTTPS 证书为模拟状态。使用 <code>.localhost</code> 域名可预览子站。</p>
+        <p class="rp-hint rp-guide-note">使用 <code>.localhost</code> 域名可预览子站。</p>
       </aside>
     </div>
     <ConfirmDialog :show="!!removing" title="解绑自定义域名" :message="'解绑后 ' + removing + ' 会显示未开通，账号和记录仍保留。'" confirm-text="确认解绑" danger @cancel="removing = ''" @confirm="unbind" />

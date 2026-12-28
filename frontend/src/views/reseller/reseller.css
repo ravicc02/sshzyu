@@ -104,7 +104,8 @@
 .rp-table .rp-cell-first { font-weight: 620; }
 .rp-table :is(td,th).rp-num { text-align: right; }
 .rp-table .rp-link { font-size: 13px; min-height: 44px; }
-.rp-table .rp-cell-actions { width: 1%; }
+.rp-table .rp-cell-actions { width: 1%; white-space: nowrap; }
+.rp-table .rp-cell-actions :is(a,button) { white-space: nowrap; }
 .rp-table .rp-cell-actions:empty { padding-block: 0; }
 .rp-empty { padding: 20px 0; color: var(--rp-muted); border-top: 1px solid var(--rp-line); }
 .rp-empty .rp-link { margin-top: 2px; }
@@ -124,7 +125,8 @@
 }
 @media (max-width: 720px) {
   .reseller-workspace .workspace-content { padding-inline: 18px; }
-  .rp-page-head { align-items: flex-start; }
+  .rp-page-head { display: grid; align-items: start; justify-content: stretch; }
+  .rp-page-head > :is(a,button,span) { justify-self: start; }
   .rp-grid, .rp-row-form { grid-template-columns: minmax(0,1fr); }
   .rp-metric { padding: 13px 0; }
   .rp-metric + .rp-metric { border-top: 1px solid var(--rp-line); }
