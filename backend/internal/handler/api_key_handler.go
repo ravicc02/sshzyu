@@ -199,6 +199,14 @@ func (h *APIKeyHandler) List(c *gin.Context) {
 	}
 
 	out := make([]dto.APIKey, 0, len(keys))
+	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
+		prices, err := scope.Store.CustomerRates(c.Request.Context(), scope.Site.ID)
+		if err != nil {
+			response.InternalError(c, "无法读取分组价格")
+			return
+		}
+		c.Set("reseller_retail_rates", prices)
+	}
 	for i := range keys {
 		out = append(out, customerKey(c, &keys[i]))
 	}
@@ -500,8 +508,13 @@ func customerKey(c *gin.Context, key *service.APIKey) dto.APIKey {
 			out.Key = "••••"
 		}
 		if out.Group != nil && key.GroupID != nil {
-			if rates, err := scope.Store.CustomerRates(c.Request.Context(), scope.Site.ID); err == nil {
-				out.Group.RateMultiplier = rates[*key.GroupID]
+			cached, _ := c.Get("reseller_retail_rates")
+			rates, ok := cached.(map[int64]float64)
+			if !ok {
+				rates, _ = scope.Store.CustomerRates(c.Request.Context(), scope.Site.ID)
+			}
+			if retail, available := rates[*key.GroupID]; available {
+				out.Group.RateMultiplier = retail
 			} else {
 				out.Group = nil
 			}

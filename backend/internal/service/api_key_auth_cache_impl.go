@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 31 // v30: merged v29s — per-key model restrictions, token quotas, privacy scheduling, group force_openai_ultrafast, and group image_price_8k
+const apiKeyAuthSnapshotVersion = 31 // Includes the owning user’s immutable tenant ID.
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int

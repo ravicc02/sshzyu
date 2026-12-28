@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"net/mail"
 	"strings"
 	"time"
@@ -293,7 +294,7 @@ func replaceBoundEmailAuthIdentityWithClient(
 		Where(
 			authidentity.UserIDEQ(userID),
 			authidentity.ProviderTypeEQ("email"),
-			authidentity.ProviderKeyEQ("email"),
+			authidentity.ProviderKeyEQ(reseller.EmailNamespace(ctx)),
 			authidentity.ProviderSubjectEQ(oldSubject),
 		).
 		Exec(ctx)
@@ -318,7 +319,7 @@ func ensureBoundEmailAuthIdentityWithClient(
 	if err := client.AuthIdentity.Create().
 		SetUserID(userID).
 		SetProviderType("email").
-		SetProviderKey("email").
+		SetProviderKey(reseller.EmailNamespace(ctx)).
 		SetProviderSubject(subject).
 		SetVerifiedAt(time.Now().UTC()).
 		SetMetadata(map[string]any{"source": strings.TrimSpace(source)}).
@@ -337,7 +338,7 @@ func ensureBoundEmailAuthIdentityWithClient(
 	identity, err := client.AuthIdentity.Query().
 		Where(
 			authidentity.ProviderTypeEQ("email"),
-			authidentity.ProviderKeyEQ("email"),
+			authidentity.ProviderKeyEQ(reseller.EmailNamespace(ctx)),
 			authidentity.ProviderSubjectEQ(subject),
 		).
 		Only(ctx)

@@ -1331,6 +1331,7 @@ func (r *userRepository) UpdateEmailWithAliasGuard(
 	}
 
 	if _, err := client.User.UpdateOneID(userID).
+		Where(tenantEmailScope(ctx)).
 		SetEmail(email).
 		SetPasswordHash(passwordHash).
 		Save(ctx); err != nil {

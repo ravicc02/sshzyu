@@ -228,12 +228,12 @@ func (q Quote) Amounts(official float64) (debit, cost, margin decimal.Decimal) {
 }
 func (s *Store) Quote(ctx context.Context, tid, uid, kid, gid int64) (*Quote, error) {
 	q := &Quote{TenantID: tid, GroupID: gid}
-	var enabled bool
-	err := s.DB.QueryRowContext(ctx, `SELECT r.owner_id,r.take,r.retail,t.status='active' AND u.balance>=50 AND c.balance>0
+	var enabled, funded bool
+	err := s.DB.QueryRowContext(ctx, `SELECT r.owner_id,r.take,r.retail,t.status='active' AND u.balance>=50, c.balance>0
  FROM reseller_current_rates r JOIN reseller_tenants t ON t.id=r.tenant_id
  JOIN users u ON u.id=t.owner_id JOIN users c ON c.id=$2 AND c.tenant_id=t.id AND c.status='active' AND c.deleted_at IS NULL
  JOIN api_keys k ON k.id=$3 AND k.user_id=c.id AND k.tenant_id=t.id AND k.group_id=r.group_id AND k.deleted_at IS NULL
- WHERE r.tenant_id=$1 AND r.group_id=$4`, tid, uid, kid, gid).Scan(&q.OwnerID, &q.Take, &q.Retail, &enabled)
+ WHERE r.tenant_id=$1 AND r.group_id=$4`, tid, uid, kid, gid).Scan(&q.OwnerID, &q.Take, &q.Retail, &enabled, &funded)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrDenied
 	}
@@ -242,6 +242,9 @@ func (s *Store) Quote(ctx context.Context, tid, uid, kid, gid int64) (*Quote, er
 	}
 	if !enabled {
 		return nil, ErrUnavailable
+	}
+	if !funded {
+		return nil, ErrBalance
 	}
 	if q.Take.Sign() <= 0 || q.Retail.LessThan(q.Take) {
 		return nil, ErrPrice

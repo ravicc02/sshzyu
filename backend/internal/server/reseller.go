@@ -39,6 +39,11 @@ func resellerHost(store *reseller.Store) gin.HandlerFunc {
 			return
 		}
 		if site.ID > 0 {
+			if site.Status != "active" && (strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") || path == "/messages" || path == "/responses") {
+				response.Error(c, 402, reseller.ErrUnavailable.Message)
+				c.Abort()
+				return
+			}
 			if !customerRoute(c.FullPath()) || (site.Status == "sealed" && (path == "/api/v1/auth/register" || path == "/api/v1/auth/send-verify-code")) {
 				response.NotFound(c, "当前站点没有此功能。")
 				c.Abort()

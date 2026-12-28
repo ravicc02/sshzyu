@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"net/http"
 	"strconv"
 	"strings"
@@ -96,6 +97,16 @@ func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog)
 	out := make([]dto.UsageLog, 0, len(records))
 	for i := range records {
 		item := dto.UsageLogFromService(&records[i]).Localized(acceptLanguage)
+		if reseller.ID(c.Request.Context()) > 0 {
+			item.AccountID = 0
+			if item.APIKey != nil {
+				item.APIKey.Key = ""
+				item.APIKey.Group = nil
+			}
+			if item.Group != nil {
+				item.Group.RateMultiplier = item.RateMultiplier
+			}
+		}
 		if records[i].ChannelID != nil && exposed[*records[i].ChannelID] {
 			item.ApplyResponseModel(&records[i])
 		}

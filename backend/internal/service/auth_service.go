@@ -1152,7 +1152,7 @@ func (s *AuthService) ensureEmailAuthIdentity(ctx context.Context, user *User, s
 	buildQuery := func() *dbent.AuthIdentityQuery {
 		return client.AuthIdentity.Query().Where(
 			authidentity.ProviderTypeEQ("email"),
-			authidentity.ProviderKeyEQ("email"),
+			authidentity.ProviderKeyEQ(reseller.EmailNamespace(ctx)),
 			authidentity.ProviderSubjectEQ(email),
 		)
 	}
@@ -1167,7 +1167,7 @@ func (s *AuthService) ensureEmailAuthIdentity(ctx context.Context, user *User, s
 		if err = client.AuthIdentity.Create().
 			SetUserID(user.ID).
 			SetProviderType("email").
-			SetProviderKey("email").
+			SetProviderKey(reseller.EmailNamespace(ctx)).
 			SetProviderSubject(email).
 			SetVerifiedAt(time.Now().UTC()).
 			SetMetadata(map[string]any{

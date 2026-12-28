@@ -24,8 +24,11 @@ func (s *Store) Brand(ctx context.Context, tid int64, b Brand) error {
 	if !validHTTPS(b.RechargeURL) {
 		return invalid("充值页面必须使用有效的 HTTPS 网址。")
 	}
-	for text, limit := range map[string]int{b.Name: 60, b.Email: 120, b.QQ: 60, b.Wechat: 60, b.Announcement: 600} {
-		if utf8.RuneCountInString(text) > limit {
+	for _, field := range []struct {
+		text  string
+		limit int
+	}{{b.Name, 60}, {b.Email, 120}, {b.QQ, 60}, {b.Wechat, 60}, {b.Announcement, 600}} {
+		if utf8.RuneCountInString(field.text) > field.limit {
 			return invalid("店铺资料超过长度限制。")
 		}
 	}

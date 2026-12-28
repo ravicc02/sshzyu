@@ -343,6 +343,10 @@ func (h *AuthHandler) Login2FA(c *gin.Context) {
 
 	// Get the user (before session deletion so we can check backend mode)
 	user, err := h.userService.GetByID(c.Request.Context(), session.UserID)
+	if err == nil && user.TenantID != reseller.ID(c.Request.Context()) {
+		response.Unauthorized(c, "账号不属于本站")
+		return
+	}
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
