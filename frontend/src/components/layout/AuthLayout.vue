@@ -57,7 +57,7 @@ onMounted(() => {
 .auth-header { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 16px 36px; }
 .auth-home-link { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: var(--auth-ink); font-size: 15px; font-weight: 600; letter-spacing: -.35px; }
 .auth-home-link img { width: 27px; height: 27px; object-fit: contain; border-radius: 8px; flex: none; }
-.auth-home-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-home-link span { overflow-wrap: anywhere; }
 .auth-main { display: flex; flex: 1; align-items: center; justify-content: center; padding: 22px 24px 32px; }
 .auth-content { width: min(100%, 440px); animation: auth-enter 450ms both; }
 .auth-brand { margin-bottom: 26px; text-align: center; }

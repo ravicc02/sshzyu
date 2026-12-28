@@ -34,7 +34,7 @@
         />
       </button>
 
-      <button v-if="canUseBatchImage" @click="router.push('/batch-image')" class="dashboard-action group">
+      <button v-if="!isStorefront && canUseBatchImage" @click="router.push('/batch-image')" class="dashboard-action group">
         <div class="dashboard-action-icon">
           <Icon name="sparkles" size="lg" class="text-sky-600 dark:text-sky-400" />
         </div>
@@ -69,6 +69,7 @@
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { isStorefront } from '@/composables/useReseller'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
@@ -78,6 +79,6 @@ const { t } = useI18n()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 
 onMounted(() => {
-  void refreshBatchImageAccess()
+  if (!isStorefront.value) void refreshBatchImageAccess()
 })
 </script>

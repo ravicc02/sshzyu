@@ -126,7 +126,7 @@
               <span v-else>{{ userInitials }}</span>
             </div>
             <div class="workspace-user-name hidden min-w-0 text-left xl:block">
-              <div class="max-w-24 truncate text-sm font-medium text-gray-900 dark:text-white" :title="displayName">
+              <div :class="isStorefront || route.meta.reseller ? 'max-w-56 break-all' : 'max-w-24 truncate'" class="text-sm font-medium text-gray-900 dark:text-white" :title="displayName">
                 {{ displayName }}
               </div>
               <div class="text-xs text-gray-500 dark:text-dark-400">
@@ -373,7 +373,7 @@ function handleReplayGuide() {
 
 function formatHeaderMoney(value: number) {
   if (!Number.isFinite(value)) return '$0.00'
-  return `$${value.toFixed(2)}`
+  return isStorefront.value ? '$' + value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 }) : '$' + value.toFixed(2)
 }
 
 function handleClickOutside(event: MouseEvent) {

@@ -21,7 +21,7 @@
           <div class="min-w-0 flex-1 space-y-5">
             <div class="space-y-3">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-2xl font-semibold text-gray-900 dark:text-white">
+                <h2 class="break-all text-2xl font-semibold text-gray-900 dark:text-white">
                   {{ displayName }}
                 </h2>
                 <span :class="['badge', user?.role === 'admin' ? 'badge-primary' : 'badge-gray']">
@@ -39,7 +39,7 @@
               </div>
 
               <div class="space-y-1">
-                <p class="truncate text-sm text-gray-600 dark:text-gray-300">
+                <p class="break-all text-sm text-gray-600 dark:text-gray-300">
                   {{ primaryEmailDisplay }}
                 </p>
                 <div
@@ -180,6 +180,7 @@
 </template>
 
 <script setup lang="ts">
+import { isStorefront } from '@/composables/useReseller'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
@@ -273,6 +274,7 @@ const providerLabels = computed<Record<UserAuthProvider, string>>(() => ({
 }))
 
 function formatCurrency(value: number): string {
+  if (isStorefront.value) return '$' + value.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:8})
   return `$${value.toFixed(2)}`
 }
 

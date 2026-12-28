@@ -9,6 +9,7 @@ import { resolveRouteDocumentTitle } from '@/router/title'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
 import { useAppStore, useAuthStore, useSubscriptionStore, useAnnouncementStore, useAdminComplianceStore, useAdminSettingsStore } from '@/stores'
 import { getSetupStatus } from '@/api/setup'
+import { isStorefront } from '@/composables/useReseller'
 import { updateFavicon } from '@/utils/branding'
 import { BRAND_LOGO, resolveBrandName } from '@/utils/brandIdentity'
 
@@ -68,6 +69,7 @@ watch(
   () => authStore.isAuthenticated,
   (isAuthenticated, oldValue) => {
     if (isAuthenticated) {
+      if (isStorefront.value) return
       if (authStore.isAdmin) {
         adminComplianceStore.fetchStatus().catch((error) => {
           console.error('Failed to fetch admin compliance status:', error)
@@ -104,7 +106,7 @@ watch(
 
 // Route change trigger (throttled by store)
 router.afterEach(() => {
-  if (authStore.isAuthenticated) {
+  if (!isStorefront.value && authStore.isAuthenticated) {
     announcementStore.fetchAnnouncements()
   }
 })
@@ -141,6 +143,6 @@ onMounted(async () => {
   <RouterView />
   <FrontendUpdateNotice />
   <Toast />
-  <AnnouncementPopup />
+  <AnnouncementPopup v-if="!isStorefront" />
   <AdminComplianceDialog />
 </template>

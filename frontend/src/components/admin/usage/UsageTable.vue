@@ -221,9 +221,9 @@
 
         <template #cell-cost="{ row }">
           <div v-if="showRetailDetails" class="text-sm tabular-nums">
-            <p class="font-semibold">{{ '$' + row.actual_cost.toFixed(4) }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ '官方价 $' + row.total_cost.toFixed(4) + ' · ' + row.rate_multiplier + '×' }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">成功</p>
+            <p class="font-semibold">{{ '$' + row.actual_cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 }) }}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ '官方价 $' + row.total_cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 }) + ' · ' + row.rate_multiplier + '×' }}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ row.actual_cost > 0 ? '已结算' : '未扣费' }}</p>
           </div>
           <div v-else class="text-sm">
             <div class="flex items-center gap-1.5">

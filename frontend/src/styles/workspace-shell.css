@@ -395,3 +395,13 @@
   .workspace-shell .dropdown-enter-active,
   .workspace-shell .dropdown-leave-active { transition: none; animation: none; }
 }
+
+/* Customer pages share the original Sub components, with more space for exact amounts. */
+.tenant-site .dashboard-metrics-primary .dashboard-metric .text-xl { font-size: clamp(22px,2vw,32px); }
+.tenant-site .workspace-user-name { overflow-wrap: anywhere; }
+.tenant-site .workspace-content :is(.btn,button.btn-icon) { min-height: 44px; }
+@media (max-width: 640px) {
+  .tenant-site .user-dashboard .dashboard-metrics { grid-template-columns: minmax(0,1fr); }
+  .tenant-site .user-dashboard .dashboard-metric { border-left: 0; padding: 16px 0; }
+  .tenant-site .user-dashboard .dashboard-metric + .dashboard-metric { border-top: 1px solid var(--workspace-divider); }
+}

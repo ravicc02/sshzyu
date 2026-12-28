@@ -19,7 +19,7 @@
       <div v-show="!isDockCollapsed" class="sidebar-brand">
         <router-link
           :to="homePath"
-          class="sidebar-brand-title dock-brand-name"
+          class="sidebar-brand-title dock-brand-name" :class="{ 'storefront-brand': isStorefront }"
           @click="handleMenuItemClick(homePath)"
         >{{ siteName }}</router-link>
         <VersionBadge v-if="!isStorefront" :version="siteVersion" />
@@ -1242,7 +1242,7 @@ onMounted(() => {
   }
   // Restore sidebar scroll position after route change re-mounts the component
   if (route.meta.reseller) {
-    void nextTick(() => sidebarNavRef.value?.querySelector('[aria-current=page]')?.scrollIntoView?.({block: 'nearest'}))
+    void nextTick(() => sidebarNavRef.value?.querySelector('[aria-current=page]')?.scrollIntoView?.({block: 'center'}))
   } else if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
     void nextTick(() => {
       if (sidebarNavRef.value) {
@@ -1298,6 +1298,8 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.sidebar-brand-title.storefront-brand { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 
 .sidebar-link-collapsed {
   gap: 0;

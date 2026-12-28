@@ -11,7 +11,7 @@
           </div>
           <p class="text-sm font-medium text-gray-500 dark:text-dark-400">{{ t('redeem.currentBalance') }}</p>
           <p class="mt-3 text-5xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white">
-            ${{ user?.balance?.toFixed(2) || '0.00' }}
+            ${{ balanceText(user?.balance || 0) }}
           </p>
           <p class="mt-3 text-sm text-gray-500 dark:text-dark-400">
             {{ t('redeem.concurrency') }}: {{ user?.concurrency || 0 }} {{ t('redeem.requests') }}
@@ -123,7 +123,7 @@
                     </p>
                     <p v-if="redeemResult.new_balance !== undefined">
                       {{ t('redeem.newBalance') }}:
-                      <span class="font-semibold">${{ redeemResult.new_balance.toFixed(2) }}</span>
+                      <span class="font-semibold">${{ balanceText(redeemResult.new_balance) }}</span>
                     </p>
                     <p v-if="redeemResult.new_concurrency !== undefined">
                       {{ t('redeem.newConcurrency') }}:
@@ -169,8 +169,9 @@
         </div>
       </transition>
 
+      <p v-if="isStorefront" class="text-sm leading-6 text-gray-600 dark:text-gray-300">仅限兑换由本站发放的兑换码。兑换后余额可用于本站 API 调用。</p>
       <!-- Information Card -->
-      <div
+      <div v-else
         class="card border-primary-200 bg-primary-50 dark:border-primary-800/50 dark:bg-primary-900/20"
       >
         <div class="p-6">
@@ -206,7 +207,7 @@
       </div>
 
       <!-- Lottery beta notice belongs with user redemption history, not admin draw management. -->
-      <div class="card border-amber-200 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-900/20">
+      <div v-if="!isStorefront" class="card border-amber-200 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-900/20">
         <div class="flex items-start gap-3 p-4">
           <Icon name="infoCircle" size="md" class="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
           <p class="text-sm text-amber-800 dark:text-amber-300">{{ t('redeem.lotteryBetaNotice') }}</p>
@@ -322,7 +323,7 @@
                   v-if="!isAdminAdjustment(item.type) && !isLotteryHistoryType(item.type)"
                   class="font-mono text-xs text-gray-400 dark:text-dark-500"
                 >
-                  {{ item.code.slice(0, 8) }}...
+                  {{ isStorefront ? '尾号 ' + item.code.slice(-6) : item.code.slice(0, 8) + '…' }}
                 </p>
                 <p v-else class="text-xs text-gray-400 dark:text-dark-500">
                   {{ t('redeem.adminAdjustment') }}
@@ -380,7 +381,7 @@ import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
-import { storefrontRechargeUrl } from '@/composables/useReseller'
+import { isStorefront, storefrontRechargeUrl } from '@/composables/useReseller'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -389,6 +390,7 @@ const subscriptionStore = useSubscriptionStore()
 
 const user = computed(() => authStore.user)
 
+const balanceText = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:isStorefront.value ? 8 : 2 })
 const redeemCode = ref('')
 const submitting = ref(false)
 const redeemResult = ref<{
