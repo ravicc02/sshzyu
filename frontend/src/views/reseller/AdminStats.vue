@@ -14,7 +14,7 @@
     <div>
       <h2 id="settlement-heading" class="sr-only">消费结算</h2>
       <p class="rp-amount-label">主余额扣费</p>
-      <p class="rp-amount">{{ money(sum(rows, r => r.debit), 6) }}</p>
+      <p class="rp-amount rp-stat-amount">{{ money(sum(rows, r => r.debit), 6) }}</p>
     </div>
     <dl class="rp-facts">
       <div><dt>分销余额新增</dt><dd>{{ money(sum(rows, r => r.distributed), 6) }}<span class="rp-hint block">按消耗结算时间确认的差价</span></dd></div>
@@ -74,6 +74,7 @@ onMounted(load)
 .rp-stat-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .rp-stat-range .rp-field { width: min(100%, 190px); }
 .rp-stat-main { padding-block: 34px; }
+.rp-stat-amount { font-size: clamp(30px, 4.7vw, 64px); }
 @media (max-width: 720px) {
   .rp-stat-range { display: grid; }
   .rp-stat-range .rp-field { width: 100%; }

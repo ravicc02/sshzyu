@@ -45,15 +45,15 @@
     <div class="rp-split rp-overview-balances">
       <section class="rp-split-primary">
         <p class="rp-amount-label">主余额</p>
-        <p class="rp-amount">{{ money(tenant.balance) }}</p>
-        <p class="rp-hint mt-2">可扣 {{ money(tenant.spendable) }}<template v-if="tenant.minimum"> · 最低保留 {{ money(tenant.minimum) }}</template></p>
+        <p class="rp-amount">{{ money(tenant.balance, 6) }}</p>
+        <p class="rp-hint mt-2">可扣 {{ money(tenant.spendable, 6) }}<template v-if="tenant.minimum"> · 最低保留 {{ money(tenant.minimum) }}</template></p>
         <a :href="recharge" class="rp-button rp-primary mt-5">充值主余额</a>
       </section>
       <section class="rp-panel rp-settlement" aria-labelledby="distribution-title">
         <p id="distribution-title" class="rp-amount-label">分销余额</p>
         <p class="rp-distribution">{{ money(tenant.distribution, 6) }}</p>
         <p class="rp-hint">本月确认差价 {{ money(tenant.monthlyDistribution, 6) }}</p>
-        <dl class="rp-facts mt-4"><div><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid) }}</dd></div></dl>
+        <dl class="rp-facts mt-4"><div><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid, 6) }}</dd></div></dl>
         <RouterLink class="rp-link" to="/reseller/finance">查看兑换与消耗</RouterLink>
       </section>
     </div>

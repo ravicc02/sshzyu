@@ -18,7 +18,7 @@
     </template>
     <template #cell-domain="{row}"><span>{{ row.domain || '未绑定' }}</span><span class="rp-hint block">{{ row.customers }} 位客户</span></template>
     <template #cell-status="{row}"><span class="rp-status" :class="row.status==='active'?'rp-ok':row.status==='sealed'?'rp-danger':'rp-warn'">{{ statusLabel[row.status] }}</span><span v-if="row.status === 'paused' && row.manualStatus === 'active'" class="rp-hint block">已到余额门槛</span></template>
-    <template #cell-balance="{row}"><span :class="{ 'rp-danger': low(row) }">{{ money(row.balance) }}</span><span class="rp-hint block">今日扣费 {{ money(row.todayDebit, 6) }}</span></template>
+    <template #cell-balance="{row}"><span :class="{ 'rp-danger': low(row) }">{{ money(row.balance, 6) }}</span><span class="rp-hint block">今日扣费 {{ money(row.todayDebit, 6) }}</span></template>
     <template #cell-coverage="{row}"><span :class="{ 'rp-danger': atRisk(row) }">{{ coverage(row) }}</span></template>
     <template #empty><button v-if="!busy" class="rp-link" @click="rows.length ? clearFilters() : open()">{{ rows.length ? '清空筛选' : '开通代理' }}</button></template>
   </ResellerTable>

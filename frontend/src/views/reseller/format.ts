@@ -6,7 +6,7 @@ export const codeLabel: Record<Code['state'],string> = { stock: '库存', sold: 
 export const low = (t: Summary) => t.spendable <= 0 || t.spendable < t.daily * 3
 export const atRisk = (t: Summary) => t.coverage !== null && t.coverage < 100
 export const coverage = (t: Summary) => t.coverage === null ? '—' : t.coverage.toFixed(1) + '%'
-export const money = (v: number, precision = 2) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: precision })
+export const money = (v: number, precision = 2) => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: precision })
 export const time = (v: string) => v ? v.slice(0,16).replace('T',' ') : '—'
 export const rate = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 8, useGrouping: false }) + '×'
 export const date = (v: string) => v ? v.slice(0,10) : '—'

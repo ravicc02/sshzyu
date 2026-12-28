@@ -6,8 +6,8 @@
     </header>
     <dl class="rp-grid rp-band">
       <div class="rp-metric"><dt>分销余额</dt><dd>{{ money(tenant.distribution, 6) }}</dd><p class="rp-hint">累计已确认差价</p></div>
-      <div class="rp-metric"><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid) }}</dd></div>
-      <div class="rp-metric"><dt>主余额</dt><dd>{{ money(tenant.balance) }}</dd><p class="rp-hint">可扣 {{ money(tenant.spendable) }}</p></div>
+      <div class="rp-metric"><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid, 6) }}</dd></div>
+      <div class="rp-metric"><dt>主余额</dt><dd>{{ money(tenant.balance, 6) }}</dd><p class="rp-hint">可扣 {{ money(tenant.spendable, 6) }}</p></div>
     </dl>
     <div class="rp-section rp-row-form rp-filters" aria-label="筛选流水和兑换码">
       <label class="rp-field">开始日期<input v-model="from" type="date" /></label>

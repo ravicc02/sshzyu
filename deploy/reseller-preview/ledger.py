@@ -62,14 +62,14 @@ def tenant(owner, scope, fee, groups, method='自助解锁', days=0):
                 name=owner['username'] or '代理 ' + str(owner['id']), email=owner['email'],
                 base=owner['balance'], fee=fee, method=method, opened=stamp(days), minimum=None,
                 brand=dict(name='', logo='', announcement='', qq='', wechat='', email=''), domains=[],
-                retail_rates={str(g['id']): g['retail'] for g in groups},
+                retail_rates={str(g['id']): max(g['retail'], g['take']) for g in groups},
                 changes=[], status='active', credits=[], usage=[], redemptions=[], priced=False)
 
 
 def decorate_rates(t, account_groups):
     return [{**g, 'retail': retail, 'available': retail >= g['take'] > 0}
             for g in account_groups
-            for retail in [t['retail_rates'].get(str(g['id']), g['retail'])]]
+            for retail in [t['retail_rates'].get(str(g['id']), max(g['retail'], g['take']))]]
 
 
 def live_demo_groups(t, owners=None):
