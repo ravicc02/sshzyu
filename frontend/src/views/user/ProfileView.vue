@@ -34,7 +34,15 @@
 
       <ProfilePasswordForm />
 
-      <ProfileLotteryCard />
+      <section v-if="isStorefront" class="card p-6">
+        <h2 class="text-lg font-semibold">兑换记录</h2>
+        <div v-for="r in history" :key="r.id" class="mt-3 flex flex-wrap justify-between gap-3 border-t border-gray-100 pt-3 text-sm dark:border-dark-700">
+          <time>{{ formatDateTime(r.used_at) }}</time><span>+ {{ formatCurrency(r.value) }}</span>
+        </div>
+        <p v-if="!history.length" class="mt-3 text-sm text-gray-500 dark:text-gray-400">暂无兑换记录</p>
+        <RouterLink to="/redeem" class="mt-2 inline-flex min-h-[44px] items-center text-sm text-primary-600 dark:text-primary-400">兑换余额与全部记录</RouterLink>
+      </section>
+      <ProfileLotteryCard v-else />
 
       <ProfileBalanceNotifyCard
         v-if="user && balanceLowNotifyEnabled"
@@ -45,8 +53,8 @@
         :user-email="user.email"
       />
 
-      <ProfileTotpCard />
-      <ProfilePasskeyCard :enabled="passkeyEnabled" />
+      <ProfileTotpCard v-if="!isStorefront" />
+      <ProfilePasskeyCard v-if="!isStorefront" :enabled="passkeyEnabled" />
     </div>
   </AppLayout>
 </template>
@@ -65,6 +73,10 @@ import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard.vue
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { isStorefront } from '@/composables/useResellerMock'
+import { redeemAPI, type RedeemHistoryItem } from '@/api/redeem'
+import { formatDateTime, formatCurrency } from '@/utils/format'
+const history = ref<RedeemHistoryItem[]>([])
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -84,6 +96,7 @@ const oidcOAuthProviderName = ref('OIDC')
 const passkeyEnabled = ref(false)
 
 onMounted(async () => {
+  if (isStorefront.value) void redeemAPI.getHistory().then(page => { history.value = page.items }).catch(() => appStore.showError('读取兑换记录失败'))
   const profileRefresh = authStore.refreshUser().catch((error) => {
     console.error('Failed to refresh profile:', error)
   })

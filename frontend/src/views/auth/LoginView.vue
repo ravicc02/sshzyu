@@ -11,6 +11,12 @@
         </p>
       </div>
       <!-- Login Form -->
+      <div v-if="isPreview" class="space-y-2 text-sm text-gray-600 dark:text-gray-300">
+        <p>仅供本地演示，请勿输入真实凭据。</p>
+        <div v-if="presets.length" class="grid grid-cols-2 gap-2">
+          <button v-for="preset in presets" :key="preset[0]" class="btn btn-secondary" type="button" :disabled="isLoading || !publicSettingsLoaded" @click="previewLogin(preset[0])">{{ preset[1] }}</button>
+        </div>
+      </div>
       <form @submit.prevent="handleLogin" class="space-y-5">
         <!-- Email Input -->
         <div>
@@ -251,6 +257,7 @@ import type {
 } from '@/types'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { clearAllAffiliateReferralCodes } from '@/utils/oauthAffiliate'
+import { isPreview, site } from '@/composables/useResellerMock'
 
 const { t } = useI18n()
 const LOGIN_AGREEMENT_STORAGE_KEY = 'sub2api_login_agreement_consent'
@@ -329,6 +336,18 @@ const formData = reactive({
   email: '',
   password: ''
 })
+
+const presets = site.mode === 'demo'
+  ? [['partner', '已开通代理'], ['admin', '管理员'], ['new', '首次开通'], ['low', '余额不足']]
+  : ['D-1002', 'D-1005'].includes(site.tenant || '') ? [['customer', '演示客户']] : []
+
+async function previewLogin(name: string) {
+  if (!isPreview.value) return
+  formData.email = name + '@preview.test'
+  formData.password = 'Preview-2026'
+  await handleLogin()
+  formData.password = ''
+}
 
 const errors = reactive({
   email: '',

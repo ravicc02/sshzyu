@@ -16,7 +16,10 @@
             <p>{{ siteSubtitle }}</p>
           </template>
         </div>
-        <div class="auth-form-surface"><slot /></div>
+        <div class="auth-form-surface">
+          <p v-if="isStorefront && $route.path === '/register'" class="mb-4 text-sm text-gray-500 dark:text-gray-400">仅供演示。请使用以 .test 结尾的邮箱和测试密码，账号仅属于当前子站。</p>
+          <slot />
+        </div>
         <div class="auth-footer-links"><slot name="footer" /></div>
       </div>
     </main>
@@ -28,6 +31,7 @@
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
+import { isStorefront } from '@/composables/useResellerMock'
 import { sanitizeUrl } from '@/utils/url'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import { BRAND_LOGO, resolveBrandName, resolveBrandSubtitle } from '@/utils/brandIdentity'

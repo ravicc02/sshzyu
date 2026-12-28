@@ -13,11 +13,14 @@ import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
+import { hasPanel, isStorefront, site, useResellerMock } from '@/composables/useResellerMock'
+import { resellerRoutes } from './reseller'
 
 /**
  * Route definitions with lazy loading
  */
 const routes: RouteRecordRaw[] = [
+  ...resellerRoutes,
   // ==================== Setup Routes ====================
   {
     path: '/setup',
@@ -969,6 +972,14 @@ router.beforeEach(async (to, _from, next) => {
   const requiresAuth = to.meta.requiresAuth !== false // Default to true
   const requiresAdmin = to.meta.requiresAdmin === true
 
+  if (to.meta.reseller && !hasPanel.value) return next('/dashboard')
+  if (isStorefront.value && !['/login','/register','/dashboard','/keys','/usage','/profile','/redeem'].includes(to.path)) {
+    return next('/dashboard')
+  }
+  if (site.mode === 'demo' && !to.meta.reseller && to.path !== '/login') {
+    return next(authStore.isAdmin ? '/admin/resellers' : '/reseller')
+  }
+
   if (to.path === '/setup') {
     try {
       const status = await getSetupStatus()
@@ -1053,6 +1064,13 @@ router.beforeEach(async (to, _from, next) => {
     // User is authenticated but not admin, redirect to user dashboard
     next('/dashboard')
     return
+  }
+
+  if (to.meta.reseller && !requiresAdmin) {
+    const { load, tenant } = useResellerMock()
+    await load(true)
+    if (!tenant.value && to.path !== '/reseller') return next('/reseller')
+    if (tenant.value && to.path === '/reseller') return next('/reseller/overview')
   }
 
   if (requiresAdmin && authStore.isAdmin) {

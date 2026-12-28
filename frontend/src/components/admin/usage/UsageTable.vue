@@ -220,7 +220,12 @@
         </template>
 
         <template #cell-cost="{ row }">
-          <div class="text-sm">
+          <div v-if="showRetailDetails" class="text-sm tabular-nums">
+            <p class="font-semibold">{{ '$' + row.actual_cost.toFixed(4) }}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ '官方价 $' + row.total_cost.toFixed(4) + ' · ' + row.rate_multiplier + '×' }}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">成功</p>
+          </div>
+          <div v-else class="text-sm">
             <div class="flex items-center gap-1.5">
               <span class="font-medium text-green-600 dark:text-green-400">${{ row.actual_cost?.toFixed(6) || '0.000000' }}</span>
               <span
@@ -627,6 +632,7 @@ interface Props {
   defaultSortOrder?: 'asc' | 'desc'
   showAccountBilling?: boolean
   showUpstreamEndpoint?: boolean
+  showRetailDetails?: boolean
   /** 嵌入统一卡片内使用：去掉自身卡片外观 */
   flat?: boolean
 }

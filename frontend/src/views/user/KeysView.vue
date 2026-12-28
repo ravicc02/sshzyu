@@ -41,11 +41,11 @@
           >
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
           </button>
-          <button @click="goBatchKeys" class="btn btn-secondary">
+          <button v-if="!isStorefront" @click="goBatchKeys" class="btn btn-secondary">
             <Icon name="key" size="md" class="mr-1.5" />
             {{ t('keys.batchKeys') }}
           </button>
-          <div class="relative" ref="columnDropdownRef">
+          <div v-if="!isStorefront" class="relative" ref="columnDropdownRef">
             <button
               @click="showColumnDropdown = !showColumnDropdown"
               class="btn btn-secondary px-2 md:px-3"
@@ -104,6 +104,7 @@
                 {{ maskApiKey(value) }}
               </code>
               <button
+                v-if="!isStorefront"
                 @click="copyToClipboard(value, row.id)"
                 class="rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
                 :class="
@@ -432,7 +433,7 @@
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
               <router-link
-                v-if="imageStudioKeyRoute(row)"
+                v-if="!isStorefront && imageStudioKeyRoute(row)"
                 :to="imageStudioKeyRoute(row) || '/image-studio'"
                 data-testid="image-studio-key-link"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
@@ -442,6 +443,7 @@
               </router-link>
               <!-- Use Key Button -->
               <button
+                v-if="!isStorefront"
                 @click="openUseKeyModal(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
               >
@@ -493,7 +495,7 @@
           <template #empty>
             <EmptyState
               :title="t('keys.noKeysYet')"
-              :description="t('keys.createFirstKey')"
+              :description="isStorefront ? '创建密钥，复制本站接入地址，再填入客户端。' : t('keys.createFirstKey')"
               :action-text="t('keys.createKey')"
               @action="showCreateModal = true"
             />
@@ -533,7 +535,7 @@
           />
         </div>
 
-        <fieldset v-if="!showEditModal" data-tour="key-form-provider">
+        <fieldset v-if="!showEditModal && !isStorefront" data-tour="key-form-provider">
           <legend class="input-label">{{ t('keys.providerLabel') }}</legend>
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label
@@ -642,7 +644,7 @@
         </div>
 
         <!-- Custom Key Section (only for create) -->
-        <div v-if="!showEditModal" class="space-y-3">
+        <div v-if="!showEditModal && !isStorefront" class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
             <button
@@ -684,7 +686,7 @@
         </div>
 
         <!-- IP Restriction Section -->
-        <div class="space-y-3">
+        <div v-if="!isStorefront" class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
             <button
@@ -730,7 +732,7 @@
         </div>
 
         <!-- Quota Limit Section -->
-        <div class="space-y-3">
+        <div v-if="!isStorefront" class="space-y-3">
           <label class="input-label">{{ t('keys.quotaLimit') }}</label>
           <QuotaUnitSelector v-model="formData.quota_mode" name="key-quota-unit" />
 
@@ -795,7 +797,7 @@
         </div>
 
         <!-- Rate Limit Section -->
-        <div class="space-y-3">
+        <div v-if="!isStorefront" class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
             <button
@@ -990,7 +992,7 @@
         </div>
 
         <!-- Expiration Section -->
-        <div class="space-y-3">
+        <div v-if="!isStorefront" class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.expiration') }}</label>
             <button
@@ -1142,6 +1144,14 @@
       @cancel="showResetRateLimitDialog = false"
     />
 
+    <BaseDialog v-if="isStorefront" :show="!!createdKey" title="已创建演示密钥" @close="createdKey = ''">
+      <div class="space-y-4 break-all text-sm text-gray-800 dark:text-gray-100">
+        <p>完整密钥仅显示一次，请现在复制。仅限当前子站模拟调用。</p>
+        <code class="block rounded-lg bg-gray-100 p-3 dark:bg-dark-900">{{ createdKey }}</code>
+        <button class="btn btn-primary" type="button" @click="clipboardCopy(createdKey)">复制密钥</button>
+        <p>OpenAI　{{ endpoint }}/v1</p><p>Anthropic　{{ endpoint }}</p>
+      </div>
+    </BaseDialog>
     <!-- Use Key Modal -->
     <UseKeyModal
       :show="showUseKeyModal"
@@ -1266,6 +1276,9 @@
 <script setup lang="ts">
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useRouter } from 'vue-router'
+import { isStorefront } from '@/composables/useResellerMock'
+const endpoint = window.location.origin
+const createdKey = ref('')
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
@@ -1440,7 +1453,9 @@ const toggleColumn = (key: string) => {
 const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 
 const columns = computed<Column[]>(() =>
-  allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
+  allColumns.value.filter((col) => isStorefront.value
+    ? ['name','key','group','status','last_used_at','created_at','actions'].includes(col.key)
+    : ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
 )
 
 const apiKeys = ref<ApiKey[]>([])
@@ -1693,7 +1708,7 @@ const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => 
   count: groups.value.filter((group) => getKeyGroupProviderForGroup(group) === value).length
 })))
 
-const formGroupOptions = computed(() => showEditModal.value
+const formGroupOptions = computed(() => showEditModal.value || isStorefront.value
   ? groupOptions.value
   : groupOptions.value.filter((group) => getKeyGroupProviderForGroup(group) === createProvider.value)
 )
@@ -2067,7 +2082,7 @@ const handleSubmit = async () => {
       appStore.showSuccess(t('keys.keyUpdatedSuccess'))
     } else {
       const customKey = formData.value.use_custom_key ? formData.value.custom_key : undefined
-      await keysAPI.create(
+      const created = await keysAPI.create(
         formData.value.name,
         formData.value.group_id,
         customKey,
@@ -2078,7 +2093,8 @@ const handleSubmit = async () => {
         rateLimitData,
         quotaTokens
       )
-      appStore.showSuccess(t('keys.keyCreatedSuccess'))
+      if (isStorefront.value) createdKey.value = created.key
+      else appStore.showSuccess(t('keys.keyCreatedSuccess'))
       // Only advance tour if active, on submit step, and creation succeeded
       if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
         onboardingStore.nextStep(500)

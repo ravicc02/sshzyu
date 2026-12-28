@@ -22,7 +22,8 @@
           class="sidebar-brand-title dock-brand-name"
           @click="handleMenuItemClick(homePath)"
         >{{ siteName }}</router-link>
-        <VersionBadge :version="siteVersion" />
+        <VersionBadge v-if="!isPreview" :version="siteVersion" />
+        <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ isStorefront ? '客户工作台' : '本地演示' }}</p>
       </div>
       <button type="button" class="dock-mobile-close" :aria-label="t('common.close')" @click="closeMobile">
         <Icon name="x" size="sm" />
@@ -101,7 +102,7 @@
                   :aria-current="route.path === child.path ? 'page' : undefined"
                   @click="handleMenuItemClick(child.path)"
                 >
-                  <component :is="child.icon" class="dock-nav-icon" />
+                  <component v-if="child.icon" :is="child.icon" class="dock-nav-icon" />
                   <span class="sidebar-label">{{ child.label }}</span>
                 </router-link>
               </div>
@@ -199,6 +200,7 @@ import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
+import { hasPanel, isPreview, isStorefront, site, useResellerMock } from '@/composables/useResellerMock'
 import { BRAND_LOGO, resolveBrandName } from '@/utils/brandIdentity'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import type { CustomMenuItem } from '@/types'
@@ -209,7 +211,7 @@ interface NavItem {
   external?: boolean
   query?: Record<string, string>
   label: string
-  icon: unknown
+  icon?: unknown
   iconSvg?: string
   hideInSimpleMode?: boolean
   children?: NavItem[]
@@ -251,6 +253,7 @@ const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { refreshBatchImageAccess } = useBatchImageAccess()
+const { tenant, load: loadReseller } = useResellerMock()
 
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
@@ -260,7 +263,7 @@ const isDockCollapsed = computed(() => sidebarCollapsed.value && !isMobileViewpo
 const isMobileDrawerOpen = computed(() => mobileOpen.value && isMobileViewport.value)
 const isAdmin = computed(() => authStore.isAdmin)
 const { hasPending: hasPendingLotteryDraws } = useLotteryPendingIndicator(
-  isAdmin, computed(() => route.path)
+  computed(() => isAdmin.value && !isPreview.value), computed(() => route.path)
 )
 function collapsedItemLabel(item: NavItem): string {
   return item.path === '/admin/lottery' && hasPendingLotteryDraws.value
@@ -282,7 +285,7 @@ interface NavigationSection {
 }
 
 const navigationSpace = ref<NavigationSpace>('admin')
-const canSwitchSpaces = computed(() => isAdmin.value && !authStore.isSimpleMode)
+const canSwitchSpaces = computed(() => isAdmin.value && !authStore.isSimpleMode && !isPreview.value)
 const spaceScrollOffsets: Record<NavigationSpace, number> = { admin: 0, personal: 0 }
 // The existing tour crosses between admin and personal links. Keep every target
 // mounted and visible while its shared driver exists, without changing the tour.
@@ -1040,13 +1043,46 @@ const personalSections = computed(() => groupNavigation(isAdmin.value ? personal
   { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile'] }
 ], 'personal'))
 
+const resellerSection = computed((): NavigationSection => {
+  const items: NavItem[] = [{
+    path: '/reseller', label: '代理', icon: GlobeIcon, expandOnly: true,
+    children: tenant.value ? [
+      { path: '/reseller/overview', label: '总览' },
+      { path: '/reseller/finance', label: '财务' },
+      { path: '/reseller/domain', label: '域名' },
+      { path: '/reseller/pricing', label: '定价' },
+      { path: '/reseller/settings', label: '店铺设置' }
+    ] : undefined
+  }]
+  if (isAdmin.value) items.push({
+    path: '/admin/resellers', label: '管理', icon: UsersIcon, expandOnly: true,
+    children: [
+      { path: '/admin/resellers', label: '代理列表' },
+      { path: '/admin/resellers/detail', label: '代理详情' },
+      { path: '/admin/resellers/codes', label: '发码' },
+      { path: '/admin/resellers/stats', label: '全局统计' }
+    ]
+  })
+  return { id: 'resellers', label: '代理分售', items }
+})
+
 const visibleNavSections = computed((): NavigationSection[] => {
+  if (isStorefront.value) return [{ id: 'customer', label: dockText.value.work, items: [
+    { path: '/dashboard', label: '总览', icon: DashboardIcon },
+    { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
+    { path: '/usage', label: t('nav.usage'), icon: ChartIcon },
+    { path: '/profile', label: '个人主页', icon: UserIcon }
+  ] }]
+  if (site.mode === 'demo') return [resellerSection.value]
+  if (!isAdmin.value && appStore.backendModeEnabled) return []
+  let sections = personalSections.value
   if (isAdmin.value) {
-    if (authStore.isSimpleMode) return managementSections.value
-    if (tourNavigationExpanded.value) return [...managementSections.value, ...personalSections.value]
-    return navigationSpace.value === 'admin' ? managementSections.value : personalSections.value
+    if (tourNavigationExpanded.value) sections = [...managementSections.value, ...personalSections.value]
+    else if (authStore.isSimpleMode || navigationSpace.value === 'admin') sections = managementSections.value
   }
-  return appStore.backendModeEnabled ? [] : personalSections.value
+  if (!hasPanel.value) return sections
+  const index = sections[0]?.id.endsWith('-overview') ? 1 : 0
+  return [...sections.slice(0, index), resellerSection.value, ...sections.slice(index)]
 })
 
 function selectNavigationSpace(space: NavigationSpace) {
@@ -1060,6 +1096,7 @@ function selectNavigationSpace(space: NavigationSpace) {
 
 const routeNavigationSpace = computed<NavigationSpace>(() => {
   if (!canSwitchSpaces.value) return 'admin'
+  if (isActive('/reseller')) return 'personal'
   const isManagementRoute = adminNavItems.value.some((item) => isActive(item.path))
   const isPersonalRoute = personalNavItems.value.some((item) => isActive(item.path))
   return isManagementRoute || !isPersonalRoute ? 'admin' : 'personal'
@@ -1187,7 +1224,7 @@ if (
 watch(
   isAdmin,
   (v) => {
-    if (v) {
+    if (v && !isPreview.value) {
       adminSettingsStore.fetch()
     }
   },
@@ -1197,8 +1234,9 @@ watch(
 onMounted(() => {
   window.addEventListener('resize', syncDockViewport)
   window.addEventListener('keydown', handleDrawerKeydown)
-  void refreshBatchImageAccess()
-  if (isAdmin.value) {
+  if (hasPanel.value) void loadReseller()
+  if (!isPreview.value) void refreshBatchImageAccess()
+  if (isAdmin.value && !isPreview.value) {
     adminSettingsStore.fetch()
   }
   // Restore sidebar scroll position after route change re-mounts the component

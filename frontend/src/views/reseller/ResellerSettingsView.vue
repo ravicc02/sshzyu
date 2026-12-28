@@ -1,0 +1,88 @@
+<template>
+  <div v-if="tenant" class="rp-split rp-store-edit">
+    <form class="rp-form" @submit.prevent="save">
+      <div class="rp-section-head"><div><p class="rp-kicker">BRAND</p><h2>子站品牌</h2><p class="rp-hint">站名和 Logo 留空时使用默认样式。</p></div></div>
+      <label class="rp-field">站名<input v-model.trim="form.name" placeholder="代理店铺" maxlength="60" /></label>
+      <div class="rp-field"><label for="store-logo">店铺 Logo</label><input id="store-logo" ref="file" type="file" accept="image/png,image/jpeg,image/webp" @change="readLogo" />
+        <div class="rp-actions"><span class="rp-hint">PNG、JPEG、WebP，最大 450 KB。</span><button v-if="form.logo" class="rp-link" type="button" @click="clearLogo">移除 Logo</button></div>
+      </div>
+      <label class="rp-field">公告<textarea v-model.trim="form.announcement" rows="4" maxlength="600" placeholder="显示在客户总览" /></label>
+      <fieldset class="rp-form rp-contacts"><legend>客服联系方式</legend>
+        <label class="rp-field">QQ<input v-model.trim="form.qq" maxlength="60" placeholder="留空不展示" /></label>
+        <label class="rp-field">微信<input v-model.trim="form.wechat" maxlength="60" placeholder="留空不展示" /></label>
+        <label class="rp-field">邮箱<input v-model.trim="form.email" type="email" maxlength="120" placeholder="留空不展示" /></label>
+      </fieldset>
+      <div class="rp-actions"><button class="rp-button rp-primary" :disabled="busy || uploading" type="submit">保存店铺设置</button><span v-if="saved" class="rp-ok" role="status">已保存，子站刷新后可见。</span></div>
+      <p v-if="logoError || error" class="rp-error" role="alert">{{ logoError || error }}</p>
+    </form>
+    <section class="rp-panel rp-soft rp-store-preview">
+      <div class="rp-section-head"><div><p class="rp-kicker">STOREFRONT</p><h3>子站品牌预览</h3></div><a v-if="url(tenant.domain)" :href="url(tenant.domain)" target="_blank" class="rp-link" rel="noopener">打开实际预览</a></div>
+      <div class="rp-store-card">
+        <div class="rp-store-bar rp-wrap">{{ tenant.domain || '尚未绑定域名' }}</div>
+        <div class="rp-store-content">
+          <div class="rp-brand-line"><img v-if="form.logo" :src="form.logo" alt="店铺 Logo" /><span v-else class="rp-brand-mark" aria-hidden="true">{{ initial }}</span><div><h2 class="rp-wrap">{{ form.name || '代理店铺' }}</h2><p class="rp-hint">客户工作台</p></div></div>
+          <div v-if="form.announcement" class="rp-store-note"><h3>公告</h3><p>{{ form.announcement }}</p></div>
+          <dl v-if="form.qq || form.wechat || form.email" class="rp-facts rp-store-contact">
+            <div v-if="form.qq"><dt>QQ</dt><dd>{{ form.qq }}</dd></div>
+            <div v-if="form.wechat"><dt>微信</dt><dd>{{ form.wechat }}</dd></div>
+            <div v-if="form.email"><dt>邮箱</dt><dd>{{ form.email }}</dd></div>
+          </dl>
+        </div>
+        <footer class="rp-store-footer rp-wrap">运营主体　{{ tenant.name }}</footer>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { useResellerMock, type Brand } from '@/composables/useResellerMock'
+import { url } from './format'
+import { useAction } from './useAction'
+
+const { tenant, change } = useResellerMock()
+const { busy, error, run } = useAction()
+const form = reactive<Brand>({name:'',logo:'',announcement:'',qq:'',wechat:'',email:'',...tenant.value?.brand})
+const saved = ref(false)
+const file = ref<HTMLInputElement>()
+const logoError = ref('')
+const uploading = ref(false)
+const initial = computed(() => Array.from(form.name || '代')[0]?.toUpperCase())
+function clearLogo() { form.logo = ''; saved.value = false; logoError.value = ''; if (file.value) file.value.value = '' }
+function readLogo(e: Event) {
+  const input = e.target as HTMLInputElement
+  const blob = input.files?.[0]
+  if (!blob) return
+  saved.value = false
+  logoError.value = ''
+  if (!['image/png','image/jpeg','image/webp'].includes(blob.type) || blob.size > 450 * 1024) {
+    logoError.value = '请选择 450 KB 以内的 PNG、JPEG 或 WebP。'; input.value = ''; return
+  }
+  uploading.value = true
+  const reader = new FileReader()
+  reader.onload = () => { form.logo = String(reader.result || ''); uploading.value = false }
+  reader.onerror = () => { logoError.value = 'Logo 读取失败，请重新选择。'; uploading.value = false }
+  reader.readAsDataURL(blob)
+}
+const save = () => run(async () => { saved.value = false; await change('/brand','PUT',{...form}); saved.value = true })
+</script>
+
+<style scoped>
+.rp-store-edit { gap:clamp(20px,4vw,48px); }
+.rp-store-edit form > .rp-section-head { margin: 0; }
+.rp-contacts { margin: 0; padding: 8px 0 0; border-top: 1px solid var(--rp-line); grid-template-columns:repeat(2,minmax(0,1fr)); }
+.rp-contacts legend { padding-right:8px; font-weight: 620; }
+.rp-contacts > label:last-child { grid-column:1/-1; }
+.rp-store-card { background:var(--rp-bg); border:1px solid var(--rp-line); border-radius:12px; overflow:hidden; }
+.rp-store-bar,.rp-store-footer { padding:10px 15px; color:var(--rp-muted); font:12px/1.6 ui-monospace,monospace; }
+.rp-store-bar { border-bottom:1px solid var(--rp-line); }
+.rp-store-footer { border-top:1px solid var(--rp-line); }
+.rp-store-content { padding:18px 15px; }
+.rp-brand-line { display:flex; align-items:center; gap:12px; }
+.rp-brand-line > :is(img,span) { width:44px; height:44px; border-radius:12px; object-fit:contain; flex:none; }
+.rp-brand-mark { display:grid; place-items:center; color:var(--rp-accent); background:var(--rp-blue-soft); font-size:21px; font-weight:600; }
+.rp-store-note { margin-top:17px; padding:12px; background:var(--rp-soft); border-radius:9px; }
+.rp-store-note p { color:var(--rp-muted); white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; margin-top:5px; }
+.rp-store-contact { margin-top:16px; }
+@media (max-width:680px) { .rp-contacts { grid-template-columns:1fr; } }
+</style>

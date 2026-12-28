@@ -8,6 +8,7 @@ import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
 import { BRAND_LOGO, resolveBrandName } from '@/utils/brandIdentity'
 import { isIOSDevice } from '@/utils/device'
+import { initResellerSite, isPreview, site } from '@/composables/useResellerMock'
 import './style.css'
 
 ChartJS.defaults.font.family =
@@ -66,6 +67,18 @@ async function bootstrap() {
   // Initialize settings from injected config BEFORE mounting (prevents flash)
   // This must happen after pinia is installed but before router and i18n
   const appStore = useAppStore()
+  await initResellerSite()
+  if (site.mode === 'unbound') {
+    document.title = '域名未开通'
+    const root = document.getElementById('app')!
+    root.className = 'grid min-h-screen place-items-center bg-white text-gray-800 dark:bg-dark-900 dark:text-gray-100'
+    const notice = document.createElement('section')
+    notice.className = 'max-w-lg p-8 text-center leading-8'
+    notice.textContent = location.hostname + ' 尚未开通，请联系店铺运营方确认域名绑定状态。'
+    root.replaceChildren(notice)
+    return
+  }
+  if (isPreview.value) await appStore.fetchPublicSettings(true)
   appStore.initFromInjectedConfig()
 
   // Set document title immediately after config is loaded

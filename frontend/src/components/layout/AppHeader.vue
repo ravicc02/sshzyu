@@ -25,7 +25,8 @@
       <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
       <div class="workspace-utilities flex shrink-0 items-center gap-1 sm:gap-2">
         <!-- Announcement Bell -->
-        <AnnouncementBell v-if="user" />
+        <AnnouncementBell v-if="user && !isPreview" />
+        <span v-if="route.meta.reseller" class="hidden text-xs text-gray-500 dark:text-gray-400 sm:inline">本地模拟</span>
 
         <!-- Docs Link -->
         <a
@@ -55,7 +56,7 @@
         <LocaleSwitcher />
 
         <!-- Subscription Progress (for users with active subscriptions) -->
-        <SubscriptionProgressMini v-if="user" class="workspace-subscriptions" />
+        <SubscriptionProgressMini v-if="user && !isPreview" class="workspace-subscriptions" />
 
         <!-- Balance Display -->
         <div
@@ -157,7 +158,7 @@
                 </div>
               </div>
 
-              <div class="py-1">
+              <div v-if="site.mode !== 'demo'" class="py-1">
                 <router-link to="/profile" @click="closeDropdown" class="dropdown-item">
                   <Icon name="user" size="sm" />
                   {{ t('nav.profile') }}
@@ -260,6 +261,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
+import { isPreview, site, useResellerMock } from '@/composables/useResellerMock'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import SubscriptionProgressMini from '@/components/common/SubscriptionProgressMini.vue'
 import AnnouncementBell from '@/components/common/AnnouncementBell.vue'
@@ -282,7 +284,8 @@ const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
-const availableBalance = computed(() => Number(user.value?.balance || 0))
+const { tenant } = useResellerMock()
+const availableBalance = computed(() => route.meta.reseller && tenant.value ? tenant.value.balance : Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
 const totalBalance = computed(() => availableBalance.value + frozenBalance.value)
 const balanceAvailableText = computed(() => t('common.availableBalance') === 'common.availableBalance' ? '可用余额' : t('common.availableBalance'))
@@ -292,7 +295,7 @@ const balanceFrozenLabel = computed(() => `${balanceFrozenText.value} ${formatHe
 
 // 只在标准模式的管理员下显示新手引导按钮
 const showOnboardingButton = computed(() => {
-  return !authStore.isSimpleMode && user.value?.role === 'admin'
+  return !isPreview.value && !authStore.isSimpleMode && user.value?.role === 'admin'
 })
 
 const userInitials = computed(() => {
