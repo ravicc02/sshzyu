@@ -13,7 +13,7 @@ import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
-import { hasPanel, isStorefront, site, storefrontRechargeUrl, useResellerMock } from '@/composables/useResellerMock'
+import { hasPanel, isStorefront, storefrontRechargeUrl, useReseller } from '@/composables/useReseller'
 import { resellerRoutes } from './reseller'
 
 /**
@@ -985,13 +985,9 @@ router.beforeEach(async (to, _from, next) => {
 
   if (to.meta.reseller && !hasPanel.value) return next('/dashboard')
   if (to.name === 'ResellerRecharge' && !storefrontRechargeUrl.value) return next(isStorefront.value ? '/redeem' : '/dashboard')
-  if (isStorefront.value && !['/login','/register','/dashboard','/keys','/usage','/profile','/redeem','/recharge'].includes(to.path)) {
+  if (isStorefront.value && !['/login','/register','/email-verify','/dashboard','/keys','/usage','/profile','/redeem','/recharge'].includes(to.path)) {
     return next('/dashboard')
   }
-  if (site.mode === 'demo' && !to.meta.reseller && to.path !== '/login') {
-    return next(authStore.isAdmin ? '/admin/resellers' : '/reseller')
-  }
-
   if (to.path === '/setup') {
     try {
       const status = await getSetupStatus()
@@ -1079,8 +1075,7 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (to.meta.reseller && !requiresAdmin) {
-    if (authStore.isAdmin) return next(site.mode === 'demo' ? '/admin/resellers' : '/admin/dashboard')
-    const { load, tenant } = useResellerMock()
+    const { load, tenant } = useReseller()
     await load(true)
     if (!tenant.value && to.path !== '/reseller') return next('/reseller')
     if (tenant.value && to.path === '/reseller') return next('/reseller/overview')
@@ -1142,7 +1137,7 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   // 简易模式下限制访问某些页面
-  if (authStore.isSimpleMode) {
+  if (authStore.isSimpleMode && !isStorefront.value) {
     const restrictedPaths = [
       '/admin/groups',
       '/admin/subscriptions',

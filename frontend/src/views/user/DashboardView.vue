@@ -38,7 +38,7 @@ import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.v
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'; import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import { getMyPlatformQuotas } from '@/api/user'
-import { isStorefront, site, storefrontRechargeUrl } from '@/composables/useResellerMock'
+import { isStorefront, site, storefrontRechargeUrl } from '@/composables/useReseller'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { userGroupsAPI } from '@/api/groups'

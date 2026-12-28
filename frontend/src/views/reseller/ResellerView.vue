@@ -1,129 +1,82 @@
 <template>
   <template v-if="account && !tenant">
-    <header class="rp-page-head">
-      <div><h1>开通代理</h1><p class="rp-lead">用自有域名经营 API 子站，自定售价。客户使用平台兑换码充值。</p></div>
-    </header>
+    <header class="rp-page-head"><div><h1>开通代理</h1><p class="rp-lead">绑定自己的域名，按分组定价，销售仅限本站使用的兑换码。</p></div></header>
     <div class="rp-split rp-opening">
-      <section class="rp-panel rp-unlock-fee" aria-labelledby="fee-title">
-        <p id="fee-title" class="rp-amount-label">一次性解锁费</p>
-        <p class="rp-amount">{{ account.fee }} <span class="rp-unit">余额单位</span></p>
-        <dl class="rp-facts mt-5">
-          <div><dt>当前余额</dt><dd>{{ money(account.balance) }}</dd></div>
-          <div v-if="account.minimum"><dt>开户需保留</dt><dd>{{ money(account.minimum) }}</dd></div>
-        </dl>
-        <div class="rp-actions mt-3">
-          <button class="rp-button rp-primary" type="button" :disabled="busy || !canUnlock" @click="confirm = true">解锁代理</button>
-          <a v-if="!canUnlock" :href="recharge" class="rp-link">去充值</a>
-        </div>
+      <section>
+        <p class="rp-amount-label">当前主余额</p><p class="rp-amount">{{ money(account.balance) }}</p>
+        <p class="rp-hint mt-2">开通需要 {{ money(account.fee + account.minimum) }}，含一次性解锁费 {{ money(account.fee) }} 和预存 {{ money(account.minimum) }}。</p>
         <p v-if="!canUnlock" class="rp-warn mt-3" role="status">还差 {{ money(account.fee + account.minimum - account.balance) }}。</p>
-        <p v-if="error" class="rp-error mt-3" role="alert">{{ error }}</p>
       </section>
-      <section class="rp-opening-terms">
-        <h2>开通须知</h2>
-        <dl class="rp-facts mt-3">
-          <div><dt>解锁费</dt><dd>一次性扣收，不退还。</dd></div>
-          <div><dt>跑量扣费</dt><dd>从主余额扣除，逐组采用账号倍率。</dd></div>
-          <div><dt>分销余额</dt><dd>记录已消耗兑换资金产生的差价。</dd></div>
-          <div><dt>租户</dt><dd>一个账号一个租户，不可转让。</dd></div>
-        </dl>
-      </section>
+      <dl class="rp-facts">
+        <div><dt>解锁费</dt><dd>仅扣一次，不退还。一个账号一个店铺，不可转让。</dd></div>
+        <div><dt>首批库存</dt><dd>自动发放 500 张码，总面值 16,600，发码不扣费。</dd></div>
+        <div><dt>消费结算</dt><dd>主余额按零售价扣费，差价进入分销余额。主余额低于 50 暂停服务。</dd></div>
+      </dl>
     </div>
-    <ConfirmDialog :show="confirm" title="确认解锁代理" :message="'将从演示账本扣除 ' + account.fee + '，并创建一个不可转让的租户。Sub 账号真实余额不变。'"
-      confirm-text="确认解锁" @cancel="confirm = false" @confirm="openTenant" />
+    <section v-if="canUnlock" class="rp-section">
+      <div class="rp-section-head"><div><h2>设置零售倍率</h2><p class="rp-hint">可以先开通。未定价分组跟随拿货倍率，差价为零。</p></div></div>
+      <RatesEditor :groups="account.groups || []" @changed="update" />
+    </section>
+    <div class="rp-save-row">
+      <button class="rp-button rp-primary" type="button" :disabled="!canUnlock || busy || !valid" @click="confirm=true">支付 50 并开通</button>
+      <RouterLink v-if="!canUnlock" :to="recharge" class="rp-link">去充值</RouterLink>
+      <span v-if="error" class="rp-error" role="alert">{{ error }}</span>
+    </div>
+    <ConfirmDialog :show="confirm" title="确认开通代理" :message="'本次从主余额扣除 50，开通后预计剩余 ' + money(account.balance-account.fee) + '。此费用不退还。'" confirm-text="确认扣费并开通" @cancel="confirm=false" @confirm="openTenant" />
   </template>
   <template v-else-if="tenant">
     <header class="rp-page-head">
-      <div><h1>代理总览</h1><p class="rp-context rp-wrap">{{ tenant.brandName }} · {{ tenant.id }}</p></div>
-      <span class="rp-status" :class="tenant.status === 'active' ? 'rp-ok' : 'rp-warn'">{{ statusLabel[tenant.status] }}</span>
+      <div><h1>{{ tenant.brandName }}</h1><p class="rp-context rp-wrap">{{ tenant.domain || '尚未绑定域名' }}</p></div>
+      <div class="rp-actions"><span class="rp-status" :class="tenant.status === 'active' && tenant.domain ? 'rp-ok' : 'rp-warn'">{{ tenant.status === 'active' && !tenant.domain ? '待接入' : statusLabel[tenant.status] }}</span>
+        <a v-if="tenant.domain" class="rp-link" :href="url(tenant.domain)" target="_blank" rel="noopener noreferrer">打开子站</a></div>
     </header>
-    <p v-if="tenant.status !== 'active'" class="rp-notice" role="status">
-      {{ tenant.manualStatus === 'active' ? '主余额已到服务门槛，充值后自动恢复。' : '子站密钥暂停服务，客户余额保留。' }}
-    </p>
-    <p v-else-if="low(tenant) || atRisk(tenant)" class="rp-notice" role="status">
-      {{ low(tenant) ? '可扣余额不足近 7 天日均扣费的 3 倍。' : '可扣余额不足以覆盖客户预付的预计拿货成本。' }}
-    </p>
-    <div class="rp-split rp-overview-balances">
-      <section class="rp-split-primary">
-        <p class="rp-amount-label">主余额</p>
-        <p class="rp-amount">{{ money(tenant.balance, 6) }}</p>
-        <p class="rp-hint mt-2">可扣 {{ money(tenant.spendable, 6) }}<template v-if="tenant.minimum"> · 最低保留 {{ money(tenant.minimum) }}</template></p>
-        <a :href="recharge" class="rp-button rp-primary mt-5">充值主余额</a>
-      </section>
-      <section class="rp-panel rp-settlement" aria-labelledby="distribution-title">
-        <p id="distribution-title" class="rp-amount-label">分销余额</p>
-        <p class="rp-distribution">{{ money(tenant.distribution, 6) }}</p>
-        <p class="rp-hint">本月确认差价 {{ money(tenant.monthlyDistribution, 6) }}</p>
-        <dl class="rp-facts mt-4"><div><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid, 6) }}</dd></div></dl>
-        <RouterLink class="rp-link" to="/reseller/finance">查看兑换与消耗</RouterLink>
-      </section>
-    </div>
-    <div class="rp-section rp-split rp-split-even">
-      <section>
-        <div class="rp-section-head"><h2>余额与用量</h2></div>
-        <dl class="rp-facts">
-          <div><dt>近 7 天日均扣费</dt><dd>{{ money(tenant.daily) }}<span v-if="tenant.daily > 0" class="rp-hint block">可用约 {{ (tenant.spendable / tenant.daily).toFixed(1) }} 天</span></dd></div>
-          <div><dt>覆盖率估算</dt><dd :class="{ 'rp-danger': atRisk(tenant) }">{{ coverage(tenant) }}</dd></div>
-          <div><dt>今日官方价用量</dt><dd>{{ money(tenant.todayUsage) }}</dd></div>
-          <div><dt>今日主余额扣费</dt><dd>{{ money(tenant.todayDebit) }}</dd></div>
-          <div><dt>客户数</dt><dd>{{ tenant.customers }}<span class="rp-hint block">今日新增 {{ tenant.added }}</span></dd></div>
-        </dl>
-      </section>
-      <section>
-        <div class="rp-section-head"><h2>子站域名</h2><RouterLink class="rp-link" to="/reseller/domain">管理域名</RouterLink></div>
-        <dl v-if="currentDomain" class="rp-facts">
-          <div><dt>域名</dt><dd>{{ currentDomain.host }}</dd></div>
-          <div><dt>解析状态</dt><dd>{{ dnsLabel[currentDomain.status] }}</dd></div>
-          <div><dt>证书到期</dt><dd>{{ date(currentDomain.expires) }}</dd></div>
-        </dl>
-        <p v-else class="rp-empty">未绑定域名。请到域名页添加一个域名。</p>
-        <ol v-if="!tenant.customers && !tenant.codes.length" class="rp-steps">
-          <li><RouterLink class="rp-link" to="/reseller/domain">绑定自定义域名</RouterLink></li>
-          <li><RouterLink class="rp-link" to="/reseller/pricing">设置分组零售倍率</RouterLink></li>
-          <li><RouterLink class="rp-link" to="/reseller/finance">查看库存与领码说明</RouterLink></li>
-        </ol>
-      </section>
-    </div>
+    <dl class="rp-grid rp-band rp-wallet">
+      <div class="rp-metric"><dt>主余额</dt><dd :class="{ 'rp-danger': low(tenant) }">{{ money(tenant.balance) }}</dd><RouterLink class="rp-link" :to="recharge">充值主余额</RouterLink></div>
+      <div class="rp-metric"><dt>分销余额</dt><dd>{{ money(tenant.distribution) }}</dd><RouterLink class="rp-link" to="/reseller/finance">查看财务</RouterLink></div>
+      <div class="rp-metric"><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid) }}</dd><a class="rp-link" href="#customers">查看 {{ tenant.customers }} 位客户</a></div>
+    </dl>
     <section class="rp-section">
-      <div class="rp-section-head"><h2>兑换码库存</h2>
-        <button v-if="tenant.codes.some(c => c.state === 'stock')" class="rp-link" type="button" @click="exportCodes(tenant.codes, true)">导出未售兑换码</button>
+      <div class="rp-section-head"><h2>待办</h2></div>
+      <div class="rp-tasks">
+        <RouterLink v-if="tenant.lowStock" to="/reseller/finance#inventory" class="rp-task"><span>{{ tenant.lowStock }} 种面额库存不足</span><span>查看库存 →</span></RouterLink>
+        <RouterLink v-if="unpriced || unavailable" to="/reseller/pricing" class="rp-task"><span>{{ unavailable ? unavailable+' 个分组售价低于拿货价' : unpriced+' 个分组未定价，差价为零' }}</span><span>设置定价 →</span></RouterLink>
+        <RouterLink v-if="low(tenant)" :to="recharge" class="rp-task"><span class="rp-danger">主余额低于 50，补足后自动恢复</span><span>去充值 →</span></RouterLink>
+        <RouterLink v-if="!tenant.domain" to="/reseller/domain" class="rp-task"><span>域名尚未生效</span><span>管理域名 →</span></RouterLink>
+        <p v-if="tenant.manualStatus !== 'active'" class="rp-warn">平台已{{ statusLabel[tenant.manualStatus] }}该店铺，请联系管理员。</p>
+        <p v-else-if="!tenant.lowStock && !unpriced && !unavailable && !low(tenant) && tenant.domain" class="rp-muted">暂无待办。</p>
       </div>
-      <ResellerTable :rows="stockByFace(tenant.codes)" :columns="stockColumns" label="各面值兑换码库存" empty="暂无兑换码。请联系平台管理员发码。" />
     </section>
+    <section class="rp-section">
+      <div class="rp-section-head"><h2>近期消耗与差价</h2><RouterLink class="rp-link" to="/reseller/finance">全部记录</RouterLink></div>
+      <SettlementTable :rows="tenant.usage.slice(0,5)" />
+    </section>
+    <div id="customers" class="rp-anchor"><CustomerDirectory :customers="tenant.clients" /></div>
   </template>
 </template>
-
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
-import { useResellerMock } from '@/composables/useResellerMock'
-import ResellerTable from './ResellerTable.vue'
-import { atRisk, coverage, date, dnsLabel, exportCodes, low, money, statusLabel, stockByFace } from './format'
+import { useReseller } from '@/composables/useReseller'
+import RatesEditor from './RatesEditor.vue'
+import SettlementTable from './SettlementTable.vue'
+import CustomerDirectory from './CustomerDirectory.vue'
+import { low, money, statusLabel, url } from './format'
 import { useAction } from './useAction'
-
 const router = useRouter()
-const { account, tenant, recharge, change } = useResellerMock()
+const { account, tenant, recharge, change } = useReseller()
 const { busy, error, run } = useAction()
-const confirm = ref(false)
+const confirm = ref(false), valid = ref(true), rates = ref<Record<number,number>>({})
 const canUnlock = computed(() => !!account.value && account.value.balance >= account.value.fee + account.value.minimum)
-const currentDomain = computed(() => tenant.value?.domains.find(d => d.status === 'active') || tenant.value?.domains[0])
-const stockColumns = [
-  { key: 'face', label: '面值', format: (row: { face: number }) => money(row.face) },
-  { key: 'stock', label: '未售', numeric: true }, { key: 'sold', label: '已售未兑', numeric: true }, { key: 'redeemed', label: '已兑', numeric: true }
-]
+const unpriced = computed(() => tenant.value?.groups.filter(g => !g.priced).length || 0)
+const unavailable = computed(() => tenant.value?.groups.filter(g => !g.available).length || 0)
+function update(values: Record<number,number>, ok: boolean) { rates.value=values; valid.value=ok }
 async function openTenant() {
   confirm.value = false
+  if (!valid.value || !canUnlock.value) return
   await run(async () => {
-    await change('/unlock', 'POST')
+    await change('/unlock', 'POST', { rates: rates.value })
     await router.replace('/reseller/overview')
   })
 }
 </script>
-
-<style scoped>
-.rp-opening { max-width: 930px; }
-.rp-unlock-fee { padding: clamp(20px, 3.2vw, 40px); }
-.rp-opening-terms, .rp-split-primary { padding-top: 6px; }
-.rp-settlement { background: var(--rp-soft); }
-.rp-distribution { font-weight: 650; font-size: clamp(28px, 3.5vw, 46px); line-height: 1.2; letter-spacing: -.045em; overflow-wrap: anywhere; }
-</style>

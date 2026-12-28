@@ -193,6 +193,7 @@ export default {
 
   // Custom Page (iframe embed)
   storefrontRecharge: {
+    disclaimer: 'This store handles its own payments and disputes. The platform is not responsible for recharge disputes.',
     buyHint: 'Buy a code from the store, then redeem it to add to your balance.',
     contactHint: 'Contact the store to buy a redemption code.',
     redeemAction: 'Redeem balance',

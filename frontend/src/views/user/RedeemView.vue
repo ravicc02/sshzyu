@@ -380,7 +380,7 @@ import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
-import { storefrontRechargeUrl } from '@/composables/useResellerMock'
+import { storefrontRechargeUrl } from '@/composables/useReseller'
 
 const { t } = useI18n()
 const authStore = useAuthStore()

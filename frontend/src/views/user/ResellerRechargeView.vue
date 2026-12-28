@@ -2,7 +2,8 @@
   <AppLayout>
     <section v-if="storefrontRechargeUrl" class="tenant-recharge">
       <div class="tenant-recharge-actions">
-        <p class="tenant-recharge-note">{{ t('storefrontRecharge.buyHint') }}</p>
+        <div><p class="tenant-recharge-note">{{ t('storefrontRecharge.buyHint') }}</p>
+          <p class="tenant-recharge-disclaimer">{{ t('storefrontRecharge.disclaimer') }}</p></div>
         <RouterLink to="/redeem" class="btn btn-secondary min-h-[44px]">{{ t('storefrontRecharge.redeemAction') }}</RouterLink>
       </div>
       <iframe
@@ -26,12 +27,13 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { storefrontRechargeUrl } from '@/composables/useResellerMock'
+import { storefrontRechargeUrl } from '@/composables/useReseller'
 
 const { t } = useI18n()
 </script>
 
 <style scoped>
+.tenant-recharge-disclaimer { margin-top: 4px; font-size: 13px; color: var(--workspace-ink); }
 .tenant-recharge { max-width: 1120px; margin-inline: auto; }
 .tenant-recharge-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; margin-bottom: 16px; }
 .tenant-recharge-note { color: var(--workspace-muted); font-size: 14px; line-height: 1.6; }

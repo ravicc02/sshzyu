@@ -191,6 +191,7 @@ export default {
 
   // Custom Page (iframe embed)
   storefrontRecharge: {
+    disclaimer: '充值由店铺独立经营，充值纠纷由店铺处理，与平台无关。',
     buyHint: '可在店铺购买兑换码，使用兑换码后余额到账。',
     contactHint: '请联系店铺购买兑换码。',
     redeemAction: '兑换余额',

@@ -13,12 +13,12 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { useResellerMock } from '@/composables/useResellerMock'
+import { useReseller } from '@/composables/useReseller'
 import './reseller.css'
 
 const route = useRoute()
 const router = useRouter()
-const { account, tenant, load, loadError } = useResellerMock()
+const { account, tenant, load, loadError } = useReseller()
 async function retry() {
   await load(true)
   if (tenant.value && route.path === '/reseller') await router.replace('/reseller/overview')

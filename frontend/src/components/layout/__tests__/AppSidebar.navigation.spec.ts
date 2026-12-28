@@ -71,6 +71,17 @@ vi.mock('@/composables/useBatchImageAccess', () => ({
   useBatchImageAccess: () => ({ canUseBatchImage: batchAccess, refreshBatchImageAccess })
 }))
 
+const resellerEnabled = ref(false)
+const opened = ref(false)
+vi.mock('@/composables/useReseller', async () => {
+  const vue = await import('vue')
+  return {
+    hasPanel: vue.computed(() => resellerEnabled.value),
+    isStorefront: vue.ref(false), storefrontRechargeUrl: vue.ref(''),
+    useReseller: () => ({ tenant: vue.computed(() => opened.value ? { id: 1 } : null), load: vi.fn() })
+  }
+})
+
 const wrappers: VueWrapper[] = []
 const attachedHosts: HTMLElement[] = []
 let router: Router
@@ -111,6 +122,8 @@ function customMenu(id: string, visibility: 'admin' | 'user', sort_order = 0): C
 beforeEach(() => {
   lotteryAPI.getPendingDrawCount.mockReset().mockResolvedValue(0)
   vi.clearAllMocks()
+  resellerEnabled.value = false
+  opened.value = false
   appStore = createAppState()
   authStore = reactive({ isAdmin: true, isSimpleMode: false })
   adminStore = reactive({ opsMonitoringEnabled: true, paymentEnabled: true, customMenuItems: [], fetch: vi.fn() })
@@ -131,6 +144,32 @@ afterEach(() => {
 })
 
 describe('AppSidebar Dock navigation', () => {
+  it('keeps an administrator’s reseller store in personal space and management in operations', async () => {
+    resellerEnabled.value = true
+    opened.value = true
+    const wrapper = await renderSidebar('/reseller/overview')
+    expect(wrapper.get('button[aria-label="个人空间"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('section[aria-label="我的账户"]').find('a[href="/reseller/finance"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('代理管理')
+    await router.push('/admin/resellers')
+    await nextTick()
+    expect(wrapper.get('button[aria-label="管理空间"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('section[aria-label="运营与财务"]').find('a[href="/admin/resellers/codes"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/reseller/finance"]').exists()).toBe(false)
+  })
+  it('only exposes the unlock link to a locked user and hides management from ordinary agents', async () => {
+    resellerEnabled.value = true
+    authStore.isAdmin = false
+    const wrapper = await renderSidebar('/reseller')
+    expect(wrapper.get('section[aria-label="我的账户"]').get('a[href="/reseller"]').text()).toContain('代理')
+    expect(wrapper.find('a[href="/reseller/finance"]').exists()).toBe(false)
+    opened.value = true
+    await router.push('/reseller/overview')
+    await nextTick()
+    expect(wrapper.find('a[href="/reseller/finance"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('代理管理')
+    expect(wrapper.find('button[aria-label="管理空间"]').exists()).toBe(false)
+  })
   it('offers the official status shortcut in admin and personal spaces and for regular users', async () => {
     const wrapper = await renderSidebar()
     const expectStatus = (view: VueWrapper, label = 'OpenAI 官方状态') => {

@@ -17,7 +17,7 @@
           </template>
         </div>
         <div class="auth-form-surface">
-          <p v-if="isStorefront && $route.path === '/register'" class="mb-4 text-sm text-gray-500 dark:text-gray-400">仅供演示。请使用以 .test 结尾的邮箱和测试密码，账号仅属于当前子站。</p>
+          <p v-if="isStorefront && $route.path === '/register'" class="mb-4 text-sm text-gray-500 dark:text-gray-400">账号仅属于当前子站，同一邮箱在其他站点的账号互相独立。</p>
           <slot />
         </div>
         <div class="auth-footer-links"><slot name="footer" /></div>
@@ -31,7 +31,7 @@
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
-import { isStorefront } from '@/composables/useResellerMock'
+import { isStorefront } from '@/composables/useReseller'
 import { sanitizeUrl } from '@/utils/url'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import { BRAND_LOGO, resolveBrandName, resolveBrandSubtitle } from '@/utils/brandIdentity'
@@ -41,7 +41,7 @@ const { t } = useI18n()
 
 const siteName = computed(() => resolveBrandName(appStore.siteName))
 const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const siteSubtitle = computed(() => resolveBrandSubtitle(appStore.cachedPublicSettings?.site_subtitle))
+const siteSubtitle = computed(() => isStorefront.value ? '' : resolveBrandSubtitle(appStore.cachedPublicSettings?.site_subtitle))
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 const currentYear = computed(() => new Date().getFullYear())

@@ -1,118 +1,95 @@
 <template>
   <template v-if="tenant">
-    <header class="rp-page-head">
-      <div><h1>财务</h1><p class="rp-lead">客户兑换先计入预付，消耗后产生的差价才计入分销余额。</p></div>
-      <a class="rp-button rp-primary" :href="recharge">充值主余额</a>
-    </header>
-    <dl class="rp-grid rp-band">
-      <div class="rp-metric"><dt>分销余额</dt><dd>{{ money(tenant.distribution, 6) }}</dd><p class="rp-hint">累计已确认差价</p></div>
-      <div class="rp-metric"><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid, 6) }}</dd></div>
-      <div class="rp-metric"><dt>主余额</dt><dd>{{ money(tenant.balance, 6) }}</dd><p class="rp-hint">可扣 {{ money(tenant.spendable, 6) }}</p></div>
-    </dl>
-    <div class="rp-section rp-row-form rp-filters" aria-label="筛选流水和兑换码">
-      <label class="rp-field">开始日期<input v-model="from" type="date" /></label>
-      <label class="rp-field">结束日期<input v-model="to" type="date" :min="from || undefined" /></label>
-      <label class="rp-field">客户邮箱<input v-model.trim="customer" type="search" /></label>
-      <button v-if="from || to || customer" type="button" class="rp-link" @click="reset">清空筛选</button>
-    </div>
-    <section class="rp-ledger-block">
-      <div class="rp-section-head">
-        <div><h2>消耗与差价</h2><p class="rp-hint">筛选期间确认 {{ money(sum(usage, r => r.margin), 6) }}</p></div>
-        <button v-if="usage.length" class="rp-link" type="button" @click="exportUsage">导出消耗</button>
+    <header class="rp-page-head"><h1>财务</h1></header>
+    <section class="rp-split rp-split-even rp-finance-lead">
+      <div>
+        <p class="rp-amount-label">分销余额</p><p class="rp-amount">{{ money(tenant.distribution) }}</p>
+        <div class="rp-actions mt-4">
+          <button class="rp-button rp-primary" type="button" :disabled="!eligible" @click="start('transfer')">划转至主余额</button>
+          <button class="rp-button" type="button" :disabled="!eligible" @click="start('withdraw')">申请提现</button>
+        </div>
+        <p class="rp-hint mt-2">分销余额须大于 100 才可划转或提现。<template v-if="tenant.pending">处理中 {{ money(tenant.pending) }} 已暂扣。</template></p>
       </div>
-      <ResellerTable :rows="usage" :columns="usageColumns" label="已结算消耗" :row-key="r => r.id"
-        :empty="hasFilter ? '没有符合条件的消耗记录。' : '暂无已结算消耗。客户使用已兑余额后，差价会显示在这里。'">
-        <template #cell-customer="{ row }"><span>{{ row.customer }}</span><span class="rp-hint block">{{ row.model }}</span></template>
-        <template #cell-debit="{ row }"><span>{{ money(row.debit, 6) }}</span><span class="rp-hint block">{{ rate(row.take) }}</span></template>
-      </ResellerTable>
+      <div><p class="rp-amount-label">客户未消耗预付</p><p class="rp-secondary-amount">{{ money(tenant.prepaid) }}</p>
+        <p class="rp-hint">仅在客户消耗时确认分销差价。</p>
+        <RouterLink class="rp-link mt-3" :to="recharge">充值主余额</RouterLink>
+      </div>
     </section>
     <section class="rp-section">
-      <div class="rp-section-head">
-        <div><h2>客户兑换</h2><p class="rp-hint">筛选期间入账 {{ money(sum(redemptions, r => r.value)) }}</p></div>
-        <button v-if="redemptions.length" class="rp-link" type="button" @click="exportRedemptions">导出兑换</button>
+      <div class="rp-section-head"><h2>消耗与差价记录</h2><button v-if="usage.length" type="button" class="rp-link" @click="downloadUsage">导出消耗</button></div>
+      <div class="rp-row-form rp-filters" aria-label="筛选消耗与兑换记录">
+        <label class="rp-field">开始日期<input v-model="from" type="date" /></label>
+        <label class="rp-field">结束日期<input v-model="to" type="date" :min="from || undefined" /></label>
+        <label class="rp-field">客户邮箱<input v-model.trim="email" type="search" /></label>
+        <button v-if="filtered" type="button" class="rp-link" @click="reset">清空筛选</button>
       </div>
-      <ResellerTable :rows="redemptions" :columns="redemptionColumns" label="客户兑换记录" :row-key="r => r.code"
-        :empty="hasFilter ? '没有符合条件的兑换记录。' : '暂无客户兑换。发售兑换码后，可在此查看客户的入账记录。'" />
+      <SettlementTable :rows="usage" :empty="filtered ? '未找到匹配的消耗记录，请清空筛选。' : undefined" />
     </section>
-    <section id="inventory" class="rp-section rp-anchor">
-      <div class="rp-section-head">
-        <h2>兑换码库存</h2>
-        <div class="rp-actions">
-          <button v-if="codes.length" class="rp-link" type="button" @click="exportCodes(codes)">导出记录</button>
-          <button v-if="tenant.codes.some(c => c.state === 'stock')" class="rp-link" type="button" @click="exportCodes(tenant.codes, true)">导出未售兑换码</button>
-        </div>
-      </div>
-      <label class="rp-field rp-inventory-filter">兑换码状态<select v-model="state"><option value="">全部状态</option><option v-for="(text, key) in codeLabel" :key="key" :value="key">{{ text }}</option></select></label>
-      <ResellerTable :rows="codes" :columns="codeColumns" :row-key="c => c.code" label="兑换码库存"
-        :empty="hasFilter || state ? '没有符合条件的兑换码。' : '暂无兑换码。请联系管理员发码。'">
-        <template #cell-code="{row}"><code class="rp-mono">{{ row.code }}</code><span class="rp-hint block">{{ row.batch }}</span></template>
-        <template #actions="{row}"><button v-if="row.state === 'stock'" class="rp-link" type="button" :disabled="busy" @click="sold(row.code)">标记已售</button></template>
+    <section class="rp-section">
+      <div class="rp-section-head"><h2>客户兑换记录</h2><button v-if="redemptions.length" type="button" class="rp-link" @click="downloadRedemptions">导出兑换</button></div>
+      <ResellerTable :rows="redemptions" :columns="redemptionColumns" label="客户兑换记录" :row-key="r=>r.id" :empty="filtered ? '未找到匹配的兑换记录，请清空筛选。' : '还没有客户兑换，请从库存导出本站兑换码。'" />
+    </section>
+    <section class="rp-section">
+      <div class="rp-section-head"><h2>开通、划转与提现</h2></div>
+      <ResellerTable :rows="tenant.funds" :columns="fundColumns" :row-key="r=>r.id" label="资金流水" empty="尚无资金流水。">
+        <template #cell-status="{ row }">{{ states[row.status] }}<span v-if="row.remark" class="rp-hint block">{{ row.remark }}</span></template>
       </ResellerTable>
-      <p v-if="error" class="rp-error mt-2" role="alert">{{ error }}</p>
     </section>
-    <div class="rp-section rp-split rp-split-even">
-      <section>
-        <div class="rp-section-head"><h2>主余额充值</h2><button v-if="credits.length" class="rp-link" type="button" @click="exportCredits">导出充值</button></div>
-        <ResellerTable :rows="credits" :columns="creditColumns" label="主余额充值记录"><template #empty><a :href="recharge" class="rp-link">去充值</a></template></ResellerTable>
-      </section>
-      <section>
-        <div class="rp-section-head"><h2>一次性解锁费</h2><button v-if="opening.length" class="rp-link" type="button" @click="exportOpening">导出开通流水</button></div>
-        <ResellerTable :rows="opening" :columns="creditColumns" label="解锁费流水" />
-      </section>
-    </div>
+    <div id="inventory" class="rp-anchor"><InventoryTable :tenant="tenant" /></div>
+    <BaseDialog :show="!!action" :title="action==='transfer'?'划转至主余额':'申请提现'" @close="close">
+      <form id="rp-funds" class="rp-dialog rp-form" @submit.prevent="submit">
+        <div>可用分销余额 {{ money(tenant.distribution) }}</div>
+        <label class="rp-field">金额<input v-model="amount" type="number" min="0.00000001" step="0.00000001" :max="tenant.distribution" inputmode="decimal" required /></label>
+        <label v-if="action==='withdraw'" class="rp-field">收款方式及账号<textarea v-model.trim="method" maxlength="300" rows="3" required></textarea></label>
+        <p class="rp-hint">{{ action === 'withdraw' ? '提交后暂扣申请金额。管理员确认付款后结单，驳回会原额退回分销余额。' : '确认后立即转入主余额，无法撤销。' }}</p>
+        <p v-if="error" class="rp-error" role="alert">{{ error }}</p>
+      </form>
+      <template #footer><div class="rp-actions justify-end"><button class="rp-button" :disabled="busy" @click="close">取消</button><button class="rp-button rp-primary" type="submit" form="rp-funds" :disabled="!eligible || busy">{{ action==='transfer'?'确认划转':'提交工单' }}</button></div></template>
+    </BaseDialog>
   </template>
 </template>
-
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useResellerMock, type Code, type Debit, type Redemption } from '@/composables/useResellerMock'
-import ResellerTable from './ResellerTable.vue'
-import { codeLabel, csv, exportCodes, matchesDate, money, rate, sum, time } from './format'
+import BaseDialog from '@/components/common/BaseDialog.vue'
+import { useAppStore } from '@/stores/app'
+import { useReseller, type Redemption, type Fund } from '@/composables/useReseller'
+import { csv, matchesDate, money, time } from './format'
 import { useAction } from './useAction'
-
-const { tenant, recharge, change } = useResellerMock()
+import SettlementTable from './SettlementTable.vue'
+import InventoryTable from './InventoryTable.vue'
+import ResellerTable from './ResellerTable.vue'
+const { tenant, recharge, change } = useReseller()
+const app = useAppStore()
 const { busy, error, run } = useAction()
-const from = ref(''), to = ref(''), customer = ref(''), state = ref('')
-const hasFilter = computed(() => Boolean(from.value || to.value || customer.value))
-const inRange = (v: string) => matchesDate(v, from.value, to.value)
-const matches = (v: string) => v.toLowerCase().includes(customer.value.toLowerCase())
-const usage = computed(() => (tenant.value?.usage || []).filter(r => inRange(r.time) && matches(r.customer)))
-const credits = computed(() => (tenant.value?.credits || []).filter(r => inRange(r.time)))
-const opening = computed(() => tenant.value && inRange(tenant.value.opened) ? [{ time: tenant.value.opened, value: -tenant.value.fee, note: tenant.value.method }] : [])
-const redemptions = computed(() => (tenant.value?.redemptions || []).filter(r => inRange(r.time) && matches(r.customer)))
-const codes = computed(() => (tenant.value?.codes || []).filter(c => inRange(c.used || c.issued) && matches(c.customer) && (!state.value || c.state === state.value)))
-const usageColumns = [
-  { key: 'time', label: '结算时间', format: (r: Debit) => time(r.time) }, { key: 'customer', label: '客户 / 模型' },
-  { key: 'official', label: '官方价', numeric: true, format: (r: Debit) => money(r.official, 6) },
-  { key: 'retailCost', label: '客户扣费', numeric: true, format: (r: Debit) => money(r.retailCost, 6) },
-  { key: 'prepaidConsumed', label: '已耗预付', numeric: true, format: (r: Debit) => money(r.prepaidConsumed, 6) },
-  { key: 'debit', label: '主余额扣费', numeric: true },
-  { key: 'margin', label: '确认差价', numeric: true, format: (r: Debit) => money(r.margin, 6) }
-]
-const redemptionColumns = [
-  { key: 'time', label: '兑换时间', format: (r: Redemption) => time(r.time) }, { key: 'customer', label: '客户' },
-  { key: 'value', label: '预付入账', numeric: true, format: (r: Redemption) => money(r.value) }
-]
-const codeColumns = [
-  { key: 'code', label: '兑换码 / 批次' }, { key: 'face', label: '面值', numeric: true, format: (c: Code) => money(c.face) },
-  { key: 'state', label: '状态', format: (c: Code) => codeLabel[c.state] },
-  { key: 'customer', label: '兑换客户', format: (c: Code) => c.customer || '—' },
-  { key: 'used', label: '兑换时间', format: (c: Code) => time(c.used) }
-]
-const creditColumns = [{ key: 'time', label: '时间', format: (r: { time: string }) => time(r.time) }, { key: 'note', label: '类型' }, { key: 'value', label: '金额', numeric: true, format: (r: { value: number }) => money(r.value) }]
-function reset() { from.value = ''; to.value = ''; customer.value = '' }
-const sold = (code: string) => run(() => change('/codes/sold', 'POST', { code }))
-function exportUsage() {
-  csv('消耗与差价', ['结算时间', '客户', '模型', '官方价', '客户扣费', '已耗预付', '账号倍率', '主余额扣费', '确认差价'],
-    usage.value.map(r => [time(r.time), r.customer, r.model, r.official, r.retailCost, r.prepaidConsumed, r.take, r.debit, r.margin]))
+const eligible = computed(() => !!tenant.value && tenant.value.distribution > 100 && tenant.value.manualStatus !== 'sealed')
+const action = ref<'transfer'|'withdraw'|''>(''), method = ref(''), amount = ref<number|''>(''), operation = ref('')
+const from = ref(''), to = ref(''), email = ref('')
+const filtered = computed(() => !!(from.value||to.value||email.value))
+const matches = (r: {time:string;customer:string}) => matchesDate(r.time,from.value,to.value) && r.customer.toLowerCase().includes(email.value.toLowerCase())
+const usage = computed(() => tenant.value?.usage.filter(matches) || [])
+const redemptions = computed(() => tenant.value?.redemptions.filter(matches) || [])
+const redemptionColumns = [{key:'time',label:'兑换时间',format:(r:Redemption)=>time(r.time)},{key:'customer',label:'客户'},{key:'code',label:'兑换码尾号'},{key:'value',label:'预付入账',numeric:true,format:(r:Redemption)=>money(r.value)}]
+const actions = { open:'一次性解锁费',transfer:'划转至主余额',withdraw:'提现工单' }
+const states = { completed:'已完成',pending:'待处理',paid:'已付款',rejected:'已驳回并退回' }
+const fundColumns = [{ key:'time',label:'发起时间',format:(r:Fund)=>time(r.time) },{key:'action',label:'类型',format:(r:Fund)=>actions[r.action]},{key:'amount',label:'金额',numeric:true,format:(r:Fund)=>money(r.amount)},{key:'status',label:'处理状态'}]
+function reset() { from.value='';to.value='';email.value='' }
+function start(kind:'withdraw'|'transfer') {
+  if (!eligible.value) return
+  operation.value=crypto.randomUUID();action.value=kind;amount.value='';method.value='';error.value=''
 }
-function exportRedemptions() { csv('客户兑换', ['兑换时间', '客户', '兑换码', '预付入账'], redemptions.value.map(r => [time(r.time), r.customer, r.code, r.value])) }
-function exportCredits() { csv('主余额充值记录', creditColumns.map(c => c.label), credits.value.map(r => [time(r.time), r.note, r.value])) }
-function exportOpening() { csv('一次性解锁费', creditColumns.map(c => c.label), opening.value.map(r => [time(r.time), r.note, r.value])) }
+function close() { if (!busy.value) action.value='' }
+function submit() {
+  if (!eligible.value || !action.value || amount.value==='' || (action.value==='withdraw' && !method.value)) return
+  void run(async()=>{
+    await change('/funds','POST',{action:action.value,amount:String(amount.value),method:method.value,operation:operation.value})
+    app.showSuccess(action.value==='transfer' ? '已转入主余额。' : '提现工单已提交。')
+    action.value='';method.value=''
+  })
+}
+function downloadUsage() {
+  csv('消耗与差价',['结算时间','客户','模型','官方价','拿货倍率','零售倍率','零售扣费','拿货成本','确认差价','请求编号'],usage.value.map(r=>[time(r.time),r.customer,r.model,r.official,r.take,r.retail,r.debit,r.cost,r.margin,r.request]))
+}
+function downloadRedemptions() {
+  csv('客户兑换记录',redemptionColumns.map(c=>c.label),redemptions.value.map(r=>[time(r.time),r.customer,r.code,r.value]))
+}
 </script>
-
-<style scoped>
-.rp-ledger-block { margin-top: 21px; }
-.rp-inventory-filter { max-width: 220px; margin-bottom: 14px; }
-@media (max-width: 720px) { .rp-inventory-filter { max-width: none; } }
-</style>

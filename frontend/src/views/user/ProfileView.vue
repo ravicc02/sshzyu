@@ -73,7 +73,7 @@ import ProfilePasskeyCard from '@/components/user/profile/ProfilePasskeyCard.vue
 import { isWeChatWebOAuthEnabled } from '@/api/auth'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import { isStorefront } from '@/composables/useResellerMock'
+import { isStorefront } from '@/composables/useReseller'
 import { redeemAPI, type RedeemHistoryItem } from '@/api/redeem'
 import { formatDateTime, formatCurrency } from '@/utils/format'
 const history = ref<RedeemHistoryItem[]>([])

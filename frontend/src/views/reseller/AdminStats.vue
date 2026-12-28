@@ -13,12 +13,12 @@
   <section class="rp-stat-main rp-split" aria-labelledby="settlement-heading">
     <div>
       <h2 id="settlement-heading" class="sr-only">消费结算</h2>
-      <p class="rp-amount-label">主余额扣费</p>
-      <p class="rp-amount rp-stat-amount">{{ money(sum(rows, r => r.debit), 6) }}</p>
+      <p class="rp-amount-label">主余额零售扣费</p>
+      <p class="rp-amount rp-stat-amount">{{ money(sum(rows, r => r.debit), 8) }}</p>
     </div>
     <dl class="rp-facts">
-      <div><dt>分销余额新增</dt><dd>{{ money(sum(rows, r => r.distributed), 6) }}<span class="rp-hint block">按消耗结算时间确认的差价</span></dd></div>
-      <div><dt>兑换码核销率</dt><dd>{{ issued ? (redeemed / issued * 100).toFixed(1) + '%' : '—' }}<span class="rp-hint block">已兑 {{ money(redeemed) }} / 发放 {{ money(issued) }}</span></dd></div>
+      <div><dt>分销差价</dt><dd>{{ money(sum(rows, r => r.distributed), 8) }}<span class="rp-hint block">按结算时间统计</span></dd></div>
+      <div><dt>期内发码核销率</dt><dd>{{ issued ? (redeemed / issued * 100).toFixed(1) + '%' : '—' }}<span class="rp-hint block">已兑 {{ money(redeemed) }} / 发放 {{ money(issued) }}</span></dd></div>
     </dl>
   </section>
   <dl class="rp-grid rp-band">
@@ -40,7 +40,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { panel, type Stats } from '@/composables/useResellerMock'
+import { panel, type Stats } from '@/composables/useReseller'
 import ResellerTable from './ResellerTable.vue'
 import { csv, money, sum } from './format'
 import { useAction } from './useAction'
@@ -53,8 +53,8 @@ const ranking = computed(() => rows.value.map((r, i) => ({ ...r, rank: i + 1 }))
 const columns = [
   { key: 'rank', label: '排名' }, { key: 'name', label: '代理 / 域名' },
   { key: 'requests', label: '请求数', numeric: true },
-  { key: 'debit', label: '主余额扣费', numeric: true, format: (r: Stats) => money(r.debit, 6) },
-  { key: 'distributed', label: '确认差价', numeric: true, format: (r: Stats) => money(r.distributed, 6) }
+  { key: 'debit', label: '主余额零售扣费', numeric: true, format: (r: Stats) => money(r.debit, 8) },
+  { key: 'distributed', label: '确认差价', numeric: true, format: (r: Stats) => money(r.distributed, 8) }
 ]
 function load() {
   const query = new URLSearchParams()
@@ -64,7 +64,7 @@ function load() {
 }
 function reset() { from.value = ''; to.value = ''; load() }
 function download() {
-  csv('分售业务统计', ['排名', '代理', '域名', '请求数', '主余额扣费', '确认差价', '发放面值', '已核销面值', '客户数'],
+  csv('分售业务统计', ['排名', '代理', '域名', '请求数', '主余额零售扣费', '确认差价', '发放面值', '已核销面值', '客户数'],
     ranking.value.map(r => [r.rank, r.name, r.domain, r.requests, r.debit, r.distributed, r.issued, r.redeemed, r.customers]))
 }
 onMounted(load)

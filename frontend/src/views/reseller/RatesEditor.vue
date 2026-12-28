@@ -1,0 +1,63 @@
+<template>
+  <div>
+    <ResellerTable :rows="groups" :columns="columns" label="拿货与零售倍率" :row-key="r => r.id" empty="暂无可售分组，请联系平台管理员。">
+      <template #cell-name="{row}">
+        <span>{{ row.name }}</span>
+        <span v-if="!row.available" class="rp-hint rp-danger block">低于拿货倍率，暂停调用</span>
+        <span v-else-if="!row.priced" class="rp-hint block">未定价，默认无差价</span>
+      </template>
+      <template #cell-take="{row}">
+        <input v-if="wholesale" v-model="draft[row.id]" class="rp-rate" type="number" step="0.0001" min="0.0001" inputmode="decimal" :aria-label="row.name + '拿货倍率'" />
+        <span v-else>{{ rate(row.take) }}</span>
+        <p v-if="wholesale && !valid(row)" class="rp-hint rp-danger" role="alert">须大于 0，最多四位小数</p>
+        <p v-else-if="wholesale && row.priced && Number(draft[row.id]) > row.retail" class="rp-hint rp-warn">保存后该组将暂停调用</p>
+      </template>
+      <template #cell-retail="{row}">
+        <span v-if="wholesale">{{ rate(row.retail) }}</span>
+        <template v-else>
+          <input v-model="draft[row.id]" class="rp-rate" type="number" step="0.0001" :min="row.take" inputmode="decimal" :aria-label="row.name + '零售倍率'" :aria-invalid="!valid(row)" />
+          <p v-if="!valid(row)" class="rp-hint rp-danger" role="alert">最低 {{ rate(row.take) }}，最多四位小数</p>
+        </template>
+      </template>
+      <template #cell-margin="{row}"><span :class="{'rp-danger': spread(row) < 0}">{{ valid(row) ? spread(row).toFixed(2) + '%' : '—' }}</span></template>
+    </ResellerTable>
+    <div v-if="!wholesale && groups.length > 1" class="rp-bulk">
+      <label class="rp-field">统一加价（%）<input v-model="markup" type="number" min="0" step="any" inputmode="decimal" /></label>
+      <button type="button" class="rp-button" :disabled="markup === '' || Number(markup) < 0" @click="generate">应用到草稿</button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import type { Price } from '@/composables/useReseller'
+import ResellerTable from './ResellerTable.vue'
+import { rate } from './format'
+const props = defineProps<{ groups: Price[]; wholesale?: boolean }>()
+const emit = defineEmits<{ changed: [rates: Record<number, number>, valid: boolean] }>()
+const draft = reactive<Record<number, string | number>>({})
+const markup = ref<number | string>('')
+const columns = [
+  { key: 'name', label: '分组' }, { key: 'take', label: '拿货倍率', numeric: true },
+  { key: 'retail', label: '零售倍率', numeric: true }, { key: 'margin', label: '差价率', numeric: true }
+]
+const baseline = (g: Price) => props.wholesale ? g.take : g.retail
+watch(() => props.groups, groups => { for (const g of groups) draft[g.id] = baseline(g) }, { immediate: true })
+function valid(g: Price) {
+  const v = Number(draft[g.id])
+  return Number.isFinite(v) && v > 0 && v < 1000000 && Number(v.toFixed(4)) === v && (props.wholesale || v >= g.take)
+}
+function spread(g: Price) {
+  const value = Number(draft[g.id])
+  return props.wholesale ? (g.priced ? (g.retail / value - 1) * 100 : 0) : (value / g.take - 1) * 100
+}
+const changes = computed(() => Object.fromEntries(props.groups.filter(g => Number(draft[g.id]) !== baseline(g)).map(g => [g.id, Number(draft[g.id])])))
+watch(changes, rates => emit('changed', rates, props.groups.every(valid)), { immediate: true })
+function generate() {
+  for (const g of props.groups) draft[g.id] = Number((g.take * (1 + Number(markup.value) / 100)).toFixed(4))
+}
+</script>
+<style scoped>
+.rp-bulk { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 20px; }
+.rp-bulk .rp-field { width: 180px; }
+</style>

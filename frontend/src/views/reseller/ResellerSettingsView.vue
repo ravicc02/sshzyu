@@ -3,28 +3,28 @@
   <header class="rp-page-head"><div><h1>店铺设置</h1></div></header>
   <div class="rp-split rp-store-edit">
     <form class="rp-form" @submit.prevent="save" @input="saved = false">
-      <h2>品牌与联系信息</h2>
+      <h2>品牌信息</h2>
       <label class="rp-field">站名<input v-model.trim="form.name" placeholder="代理店铺" maxlength="60" /></label>
       <div class="rp-field"><label for="store-logo">店铺 Logo</label><input id="store-logo" ref="file" type="file" accept="image/png,image/jpeg,image/webp" @change="readLogo" />
         <div class="rp-actions"><span class="rp-hint">PNG、JPEG、WebP，最大 450 KB。</span><button v-if="form.logo" class="rp-link" type="button" @click="clearLogo">移除 Logo</button></div>
       </div>
       <label class="rp-field">公告<textarea v-model.trim="form.announcement" rows="4" maxlength="600" placeholder="显示在客户总览" /></label>
+      <div class="rp-recharge-settings">
+        <label class="rp-field">
+          充值网页地址
+          <input v-model.trim="form.rechargeUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+            :maxlength="RECHARGE_URL_MAX_LENGTH" placeholder="https://shop.example.com/recharge"
+            aria-describedby="rp-recharge-hint rp-recharge-error" :aria-invalid="!!rechargeError" @input="rechargeError = ''" />
+        </label>
+        <p id="rp-recharge-hint" class="rp-hint mt-2">填写可通过 iframe 嵌入的 HTTPS 网址。留空隐藏充值页，兑换入口保留。充值纠纷由店铺处理，与平台无关。</p>
+        <p id="rp-recharge-error" class="rp-error mt-2" :role="rechargeError ? 'alert' : undefined">{{ rechargeError }}</p>
+      </div>
       <fieldset class="rp-form rp-contacts"><legend>客服联系方式</legend>
         <label class="rp-field">QQ<input v-model.trim="form.qq" maxlength="60" /></label>
         <label class="rp-field">微信<input v-model.trim="form.wechat" maxlength="60" /></label>
         <label class="rp-field">邮箱<input v-model.trim="form.email" type="email" maxlength="120" /></label>
       </fieldset>
-      <div class="rp-recharge-settings">
-        <label class="rp-field">
-          充值嵌入地址
-          <input v-model.trim="form.rechargeUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false"
-            :maxlength="RECHARGE_URL_MAX_LENGTH" placeholder="https://shop.example.com/recharge"
-            aria-describedby="rp-recharge-hint rp-recharge-error" :aria-invalid="!!rechargeError" @input="rechargeError = ''" />
-        </label>
-        <p id="rp-recharge-hint" class="rp-hint mt-2">填写支持 iframe 嵌入的 HTTPS 网页地址。留空保存后，子站隐藏「充值」，「兑换」仍可用。</p>
-        <p id="rp-recharge-error" class="rp-error mt-2" :role="rechargeError ? 'alert' : undefined">{{ rechargeError }}</p>
-      </div>
-      <div class="rp-actions"><button class="rp-button rp-primary" :disabled="busy || uploading" type="submit">保存店铺设置</button><span v-if="saved" class="rp-ok" role="status">已保存，子站刷新后可见。</span></div>
+      <div class="rp-actions"><button class="rp-button rp-primary" :disabled="busy || uploading" type="submit">保存店铺设置</button><span v-if="saved" class="rp-ok" role="status">已保存，客户刷新子站后可见。</span></div>
       <p v-if="logoError || error" class="rp-error" role="alert">{{ logoError || error }}</p>
     </form>
     <section class="rp-store-preview">
@@ -50,12 +50,12 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { useResellerMock, type Brand } from '@/composables/useResellerMock'
+import { useReseller, type Brand } from '@/composables/useReseller'
 import { url } from './format'
 import { useAction } from './useAction'
 import { RECHARGE_URL_MAX_LENGTH, resellerRechargeUrl } from '@/utils/resellerRecharge'
 
-const { tenant, change } = useResellerMock()
+const { tenant, change } = useReseller()
 const { busy, error, run } = useAction()
 const form = reactive<Brand & { rechargeUrl: string }>({name:'',logo:'',announcement:'',qq:'',wechat:'',email:'',...tenant.value?.brand,rechargeUrl:tenant.value?.brand.rechargeUrl ?? ''})
 const rechargeStatus = computed(() => !form.rechargeUrl ? '隐藏' : resellerRechargeUrl(form.rechargeUrl) ? '显示' : '地址无效')
@@ -86,7 +86,7 @@ function save() {
   const raw = form.rechargeUrl.trim()
   const rechargeUrl = resellerRechargeUrl(raw)
   if (raw && !rechargeUrl) {
-    rechargeError.value = '请输入完整 HTTPS 网址。本机预览地址可用 HTTP。'
+    rechargeError.value = '请输入完整的 HTTPS 网页地址。'
     return
   }
   rechargeError.value = ''
