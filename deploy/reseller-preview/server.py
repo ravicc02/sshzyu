@@ -3,6 +3,7 @@ import base64
 import datetime as dt
 import json
 import re
+from pathlib import Path
 import threading
 import urllib.error
 import urllib.request
@@ -15,6 +16,9 @@ from ledger import DB, Error, require, save, stamp, status
 
 MAIN = {'127.0.0.1', 'localhost'}
 DEMO = 'reseller.localhost'
+DEMO_CHECKOUT_HOST = 'checkout.localhost'
+DEMO_CHECKOUT_PATH = '/__reseller/recharge-demo'
+DEMO_CHECKOUT_HTML = Path(__file__).with_name('recharge-demo.html').read_bytes()
 TARGET = 'edge.sshzyu.test'
 UPSTREAM = 'http://sub2api-dev:8080'
 
@@ -127,6 +131,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def dispatch(self, path, method, q, b):
         t = site_tenant(self.host) if self.host not in MAIN | {DEMO} else None
+        if self.host == DEMO_CHECKOUT_HOST and path == DEMO_CHECKOUT_PATH and method == 'GET':
+            return self.send(DEMO_CHECKOUT_HTML, content_type='text/html; charset=utf-8')
         if path == '/__reseller/site':
             return self.site(t)
         if path == '/__reseller/demo-session' and method == 'POST':

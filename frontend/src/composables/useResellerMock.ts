@@ -2,8 +2,9 @@ import { computed, reactive, ref } from 'vue'
 import { apiClient } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import { resellerRechargeUrl } from '@/utils/resellerRecharge'
 
-export interface Brand { name: string; logo: string; announcement: string; qq: string; wechat: string; email: string }
+export interface Brand { name: string; logo: string; announcement: string; qq: string; wechat: string; email: string; rechargeUrl?: string }
 export type Status = 'active' | 'paused' | 'sealed'
 export interface Site { mode: 'off' | 'main' | 'demo' | 'tenant' | 'unbound'; target?: string; brand?: Brand; owner?: string; tenant?: string; status?: Status }
 export interface Domain { host: string; status: 'pending' | 'issuing' | 'active'; bound: string; expires: string; token: string }
@@ -27,6 +28,7 @@ export interface Stats extends Summary { requests: number; debit: number; distri
 interface Account { balance: number; fee: number; minimum: number; tenant: Tenant | null }
 export const site = reactive<Site>({ mode: 'off' })
 export const isStorefront = computed(() => site.mode === 'tenant')
+export const storefrontRechargeUrl = computed(() => isStorefront.value ? resellerRechargeUrl(site.brand?.rechargeUrl ?? '') : '')
 export const isPreview = computed(() => isStorefront.value || site.mode === 'demo')
 export const hasPanel = computed(() => site.mode === 'main' || site.mode === 'demo')
 

@@ -19,6 +19,13 @@
         </div>
       </div>
 
+      <div v-if="storefrontRechargeUrl" class="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+        <span class="text-gray-500 dark:text-gray-400">{{ t('storefrontRecharge.needCode') }}</span>
+        <RouterLink to="/recharge" class="inline-flex min-h-[44px] items-center font-semibold text-primary-600 dark:text-primary-400">
+          {{ t('storefrontRecharge.goRecharge') }}
+        </RouterLink>
+      </div>
+
       <!-- Redeem Form -->
       <div class="card">
         <div class="p-6">
@@ -373,6 +380,7 @@ import { redeemAPI, authAPI, type RedeemHistoryItem } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTime } from '@/utils/format'
+import { storefrontRechargeUrl } from '@/composables/useResellerMock'
 
 const { t } = useI18n()
 const authStore = useAuthStore()

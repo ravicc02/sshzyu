@@ -1,6 +1,7 @@
 """Reseller panel operations for the local fixture."""
 import re
 from urllib.parse import urlencode
+from recharge import recharge_url
 from ledger import (
     DB, FEE, DEFAULT_MINIMUM, Error, amount, balance, check_opening, code, decorate_rates, demo_groups,
     detail, distribution, domain, new_id, number, public_code, require, reserve, save, stamp, summary, tenant,
@@ -98,8 +99,9 @@ def panel(handler, path, method, q, b):
         logo = str(b.get('logo', ''))
         require(not logo or (len(logo) <= 620000 and re.fullmatch(r'data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+', logo)),
                 'Logo 支持 PNG、JPEG 或 WebP，最大 450 KB。')
+        url = recharge_url(b.get('rechargeUrl', t['brand'].get('rechargeUrl', '')))
         t['brand'] = {k: str(b.get(k, '')).strip()[:(600 if k == 'announcement' else 120)] for k in ('name','announcement','qq','wechat','email')}
-        t['brand']['logo'] = logo
+        t['brand'].update(logo=logo, rechargeUrl=url)
     elif path == '/pricing' and method == 'PUT':
         rates = requested_rates(groups, b)
         for g in groups:
@@ -111,7 +113,7 @@ def panel(handler, path, method, q, b):
         t['priced'] = True
     elif path == '/domains' and method == 'POST':
         host = str(b.get('host', '')).strip().lower().rstrip('.')
-        require(DOMAIN.fullmatch(host) and host != 'reseller.localhost' and host != 'sshzyu.com' and not host.endswith('.sshzyu.com'),
+        require(DOMAIN.fullmatch(host) and host not in ('reseller.localhost', 'checkout.localhost', 'sshzyu.com') and not host.endswith('.sshzyu.com'),
                 '请输入有效的自定义域名，例如 shop.example.com。')
         require(not any(d['host'] == host for item in DB['tenants'].values() for d in item['domains']), '该域名已提交绑定。', 409)
         require(len(t['domains']) < 2, '请先处理当前的域名变更。', 409)

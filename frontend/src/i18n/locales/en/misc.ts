@@ -192,6 +192,16 @@ export default {
   },
 
   // Custom Page (iframe embed)
+  storefrontRecharge: {
+    buyHint: 'Buy a code from the store, then redeem it to add to your balance.',
+    contactHint: 'Contact the store to buy a redemption code.',
+    redeemAction: 'Redeem balance',
+    frameTitle: 'Reseller recharge page',
+    openHint: 'If the embedded page is blank, open the store directly.',
+    openAction: 'Open store in a new tab',
+    needCode: 'Need a redemption code?',
+    goRecharge: 'Go to recharge'
+  },
   customPage: {
     title: 'Custom Page',
     openInNewTab: 'Open in new tab',

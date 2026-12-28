@@ -61,7 +61,7 @@ def tenant(owner, scope, fee, groups, method='自助解锁', days=0):
     return dict(id=('D-' if scope == 'demo' else 'T-') + str(owner['id']), owner=owner['id'], scope=scope,
                 name=owner['username'] or '代理 ' + str(owner['id']), email=owner['email'],
                 base=owner['balance'], fee=fee, method=method, opened=stamp(days), minimum=None,
-                brand=dict(name='', logo='', announcement='', qq='', wechat='', email=''), domains=[],
+                brand=dict(name='', logo='', announcement='', qq='', wechat='', email='', rechargeUrl=''), domains=[],
                 retail_rates={str(g['id']): max(g['retail'], g['take']) for g in groups},
                 changes=[], status='active', credits=[], usage=[], redemptions=[], priced=False)
 
@@ -184,7 +184,7 @@ def seed():
                       email='support@aurora.example', wechat='AuroraStudio')
     b = tenant(owners[4], 'demo', 0, GROUPS, '管理员免收', 17)
     b.update(domains=[domain('bamboo.localhost', True)], minimum=20)
-    b['brand']['name'] = '竹间 API'
+    b['brand'].update(name='竹间 API', rechargeUrl='http://checkout.localhost:8081/__reseller/recharge-demo')
     c = tenant(owners[5], 'demo', 0, GROUPS, '管理员免收', 8)
     c.update(status='paused', domains=[domain('island.localhost', True)])
     c['brand']['name'] = '知屿智能'
@@ -250,6 +250,10 @@ def upgrade_v1(db):
 
 
 DB = upgrade_v1(json.loads(FILE.read_text(encoding='utf-8'))) if FILE.exists() else seed()
+# Older fixtures need one configured checkout for the configured/blank preview pair.
+# setdefault keeps a user's explicit empty value after saving and restarting.
+if 'D-1005' in DB['tenants']:
+    DB['tenants']['D-1005']['brand'].setdefault('rechargeUrl', 'http://checkout.localhost:8081/__reseller/recharge-demo')
 if not any(u['id'] == DEMO_NEW_OWNER for u in DB['owners']):
     DB['owners'].append(account(DEMO_NEW_OWNER, '待开通代理', 'start@preview.test', 168))
 

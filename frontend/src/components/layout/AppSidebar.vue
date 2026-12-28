@@ -201,7 +201,7 @@ import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-import { hasPanel, isPreview, isStorefront, site, useResellerMock } from '@/composables/useResellerMock'
+import { hasPanel, isPreview, isStorefront, site, storefrontRechargeUrl, useResellerMock } from '@/composables/useResellerMock'
 import { BRAND_LOGO, resolveBrandName } from '@/utils/brandIdentity'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import type { CustomMenuItem } from '@/types'
@@ -1076,6 +1076,8 @@ const visibleNavSections = computed((): NavigationSection[] => {
     { path: '/dashboard', label: '总览', icon: DashboardIcon },
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon },
+    ...(storefrontRechargeUrl.value ? [{ path: '/recharge', label: t('nav.recharge'), icon: RechargeSubscriptionIcon }] : []),
+    { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon },
     { path: '/profile', label: '个人主页', icon: UserIcon }
   ] }]
   if (site.mode === 'demo') return (isAdmin.value ? managementSections.value : personalSections.value)

@@ -13,7 +13,7 @@ import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { getSetupStatus } from '@/api/setup'
 import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
-import { hasPanel, isStorefront, site, useResellerMock } from '@/composables/useResellerMock'
+import { hasPanel, isStorefront, site, storefrontRechargeUrl, useResellerMock } from '@/composables/useResellerMock'
 import { resellerRoutes } from './reseller'
 
 /**
@@ -307,6 +307,17 @@ const routes: RouteRecordRaw[] = [
       title: 'Redeem Code',
       titleKey: 'redeem.title',
       descriptionKey: 'redeem.description'
+    }
+  },
+  {
+    path: '/recharge',
+    name: 'ResellerRecharge',
+    component: () => import('@/views/user/ResellerRechargeView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Recharge',
+      titleKey: 'nav.recharge'
     }
   },
   {
@@ -973,7 +984,8 @@ router.beforeEach(async (to, _from, next) => {
   const requiresAdmin = to.meta.requiresAdmin === true
 
   if (to.meta.reseller && !hasPanel.value) return next('/dashboard')
-  if (isStorefront.value && !['/login','/register','/dashboard','/keys','/usage','/profile','/redeem'].includes(to.path)) {
+  if (to.name === 'ResellerRecharge' && !storefrontRechargeUrl.value) return next(isStorefront.value ? '/redeem' : '/dashboard')
+  if (isStorefront.value && !['/login','/register','/dashboard','/keys','/usage','/profile','/redeem','/recharge'].includes(to.path)) {
     return next('/dashboard')
   }
   if (site.mode === 'demo' && !to.meta.reseller && to.path !== '/login') {
