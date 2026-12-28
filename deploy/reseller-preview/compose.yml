@@ -18,8 +18,6 @@ services:
     image: python:3.12-alpine
     restart: unless-stopped
     command: ["python", "-B", "/opt/reseller/server.py"]
-    environment:
-      SUB_PREVIEW_UPSTREAM: http://sub2api-dev:8080
     volumes:
       - ./deploy/reseller-preview:/opt/reseller:ro
       - reseller-preview-state:/state

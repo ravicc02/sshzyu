@@ -1,77 +1,91 @@
 <template>
-  <div v-if="account && !tenant" class="rp-unlock">
-    <div class="rp-unlock-intro">
-      <p class="rp-kicker">SSHZYU / RESELLER</p>
-      <h2>用自己的域名<br />经营 API 子站</h2>
-      <p class="rp-lead">绑定自有域名，独立设置品牌、分组售价和客服。平台提供兑换码与底层服务，由你销售兑换码并服务客户。</p>
-      <dl class="rp-facts rp-principles">
-        <div><dt>主余额</dt><dd>客户调用按你的账号分组倍率扣费。</dd></div>
-        <div><dt>分销余额</dt><dd>累计客户兑换面值，只记账，不扣费。</dd></div>
-        <div><dt>租户</dt><dd>一个账号一个租户，开通后不可转让。</dd></div>
-      </dl>
+  <template v-if="account && !tenant">
+    <header class="rp-page-head">
+      <div><h1>开通代理</h1><p class="rp-lead">用自有域名经营 API 子站，自定售价。客户使用平台兑换码充值。</p></div>
+    </header>
+    <div class="rp-split rp-opening">
+      <section class="rp-panel rp-unlock-fee" aria-labelledby="fee-title">
+        <p id="fee-title" class="rp-amount-label">一次性解锁费</p>
+        <p class="rp-amount">{{ account.fee }} <span class="rp-unit">余额单位</span></p>
+        <dl class="rp-facts mt-5">
+          <div><dt>当前余额</dt><dd>{{ money(account.balance) }}</dd></div>
+          <div v-if="account.minimum"><dt>开户需保留</dt><dd>{{ money(account.minimum) }}</dd></div>
+        </dl>
+        <div class="rp-actions mt-3">
+          <button class="rp-button rp-primary" type="button" :disabled="busy || !canUnlock" @click="confirm = true">解锁代理</button>
+          <a v-if="!canUnlock" :href="recharge" class="rp-link">去充值</a>
+        </div>
+        <p v-if="!canUnlock" class="rp-warn mt-3" role="status">还差 {{ money(account.fee + account.minimum - account.balance) }}。</p>
+        <p v-if="error" class="rp-error mt-3" role="alert">{{ error }}</p>
+      </section>
+      <section class="rp-opening-terms">
+        <h2>开通须知</h2>
+        <dl class="rp-facts mt-3">
+          <div><dt>解锁费</dt><dd>一次性扣收，不退还。</dd></div>
+          <div><dt>跑量扣费</dt><dd>从主余额扣除，逐组采用账号倍率。</dd></div>
+          <div><dt>分销余额</dt><dd>记录已消耗兑换资金产生的差价。</dd></div>
+          <div><dt>租户</dt><dd>一个账号一个租户，不可转让。</dd></div>
+        </dl>
+      </section>
     </div>
-    <section class="rp-panel rp-soft rp-unlock-fee" aria-labelledby="fee-title">
-      <h3 id="fee-title">一次性解锁费</h3>
-      <p class="rp-big">{{ account.fee }}<span> 余额单位</span></p>
-      <p class="rp-hint">从主余额划扣。开通后不重复收费，解锁费不退。</p>
-      <dl class="rp-facts"><div><dt>当前可用余额</dt><dd>{{ money(account.balance) }}</dd></div></dl>
-      <button class="rp-button rp-primary rp-full" type="button" :disabled="busy || account.balance < account.fee" @click="confirm = true">解锁代理</button>
-      <div v-if="account.balance < account.fee" class="rp-actions mt-2">
-        <span class="rp-hint rp-warn">余额不足 {{ account.fee }}</span>
-        <a :href="recharge" class="rp-link">去充值</a>
-      </div>
-      <p v-if="error" class="rp-error mt-3" role="alert">{{ error }}</p>
-      <p class="rp-hint mt-3">本地模拟开通，Sub 账号余额不会实际扣减。</p>
-    </section>
-    <ConfirmDialog :show="confirm" title="确认解锁代理" :message="'演示主余额将扣除 ' + account.fee + '，并创建一个不可转让的租户。'"
+    <ConfirmDialog :show="confirm" title="确认解锁代理" :message="'将从演示账本扣除 ' + account.fee + '，并创建一个不可转让的租户。Sub 账号真实余额不变。'"
       confirm-text="确认解锁" @cancel="confirm = false" @confirm="openTenant" />
-  </div>
+  </template>
   <template v-else-if="tenant">
-    <div class="rp-section-head rp-overview-head">
-      <div><p class="rp-kicker">RESELLER / {{ tenant.id }}</p><h2 class="rp-wrap">{{ tenant.brandName }}</h2></div>
-      <div class="rp-actions"><a :href="recharge" class="rp-button rp-primary">充值主余额</a><RouterLink class="rp-button" to="/reseller/finance">查看财务</RouterLink></div>
-    </div>
-    <p v-if="tenant.status !== 'active'" class="rp-notice" role="status">当前租户{{ statusLabel[tenant.status] }}。子站密钥暂停服务，客户余额保留。</p>
-    <p v-else-if="low(tenant) || atRisk(tenant)" class="rp-notice" role="status">
-      <template v-if="low(tenant)">主余额不足近 7 天日均扣费的 3 倍，请及时 <a :href="recharge" class="underline">充值</a>。</template>
-      <template v-else>覆盖率低于 100%，请关注客户余额对应的拿货成本。</template>
+    <header class="rp-page-head">
+      <div><h1>代理总览</h1><p class="rp-context rp-wrap">{{ tenant.brandName }} · {{ tenant.id }}</p></div>
+      <span class="rp-status" :class="tenant.status === 'active' ? 'rp-ok' : 'rp-warn'">{{ statusLabel[tenant.status] }}</span>
+    </header>
+    <p v-if="tenant.status !== 'active'" class="rp-notice" role="status">
+      {{ tenant.manualStatus === 'active' ? '主余额已到服务门槛，充值后自动恢复。' : '子站密钥暂停服务，客户余额保留。' }}
     </p>
-    <dl class="rp-grid rp-band" style="--rp-columns: 4">
-      <div class="rp-metric"><dt>主余额</dt><dd>{{ money(tenant.balance) }}</dd><p class="rp-hint">跑量扣费使用此余额</p></div>
-      <div class="rp-metric"><dt>近 7 天日均扣费</dt><dd>{{ money(tenant.daily) }}</dd><p class="rp-hint">预计可用 {{ tenant.daily > 0 ? (tenant.balance / tenant.daily).toFixed(1) + ' 天' : '—' }}</p></div>
-      <div class="rp-metric"><dt>覆盖率</dt><dd :class="{ 'rp-danger': atRisk(tenant) }">{{ coverage(tenant) }}</dd><p class="rp-hint">主余额 ÷ 客户余额折算成本</p></div>
-      <div class="rp-metric"><dt>分销余额累计</dt><dd>{{ money(tenant.distribution) }}</dd><p class="rp-hint">本月新增 {{ money(monthly) }} · 只计入台账</p></div>
-    </dl>
-    <div class="rp-section rp-split">
-      <section class="rp-panel">
-        <div class="rp-section-head"><div><p class="rp-kicker">ACTIVITY</p><h3>客户与用量</h3></div></div>
-        <dl class="rp-grid">
-          <div class="rp-metric"><dt>客户数</dt><dd class="rp-number-sm">{{ tenant.customers }}</dd><p class="rp-hint">今日新增 {{ tenant.added }}</p></div>
-          <div class="rp-metric"><dt>今日官方价用量</dt><dd class="rp-number-sm">{{ money(tenant.todayUsage) }}</dd></div>
-          <div class="rp-metric"><dt>今日主余额扣费</dt><dd class="rp-number-sm">{{ money(tenant.todayDebit) }}</dd></div>
-        </dl>
+    <p v-else-if="low(tenant) || atRisk(tenant)" class="rp-notice" role="status">
+      {{ low(tenant) ? '可扣余额不足近 7 天日均扣费的 3 倍。' : '可扣余额不足以覆盖客户预付的预计拿货成本。' }}
+    </p>
+    <div class="rp-split rp-overview-balances">
+      <section class="rp-split-primary">
+        <p class="rp-amount-label">主余额</p>
+        <p class="rp-amount">{{ money(tenant.balance) }}</p>
+        <p class="rp-hint mt-2">可扣 {{ money(tenant.spendable) }}<template v-if="tenant.minimum"> · 最低保留 {{ money(tenant.minimum) }}</template></p>
+        <a :href="recharge" class="rp-button rp-primary mt-5">充值主余额</a>
       </section>
-      <section class="rp-panel">
-        <div class="rp-section-head"><div><p class="rp-kicker">DOMAIN</p><h3>子站域名</h3></div><RouterLink class="rp-link" to="/reseller/domain">管理域名</RouterLink></div>
-        <dl v-if="tenant.domains.length" class="rp-facts">
-          <div><dt>绑定域名</dt><dd>{{ activeDomain?.host || tenant.domains[0].host }}</dd></div>
-          <div><dt>解析状态</dt><dd>{{ dnsLabel[(activeDomain || tenant.domains[0]).status] }}</dd></div>
-          <div><dt>证书到期</dt><dd>{{ date(activeDomain?.expires || '') }}</dd></div>
-        </dl>
-        <p v-else class="rp-hint">未绑定。添加域名后即可配置子站入口。</p>
+      <section class="rp-panel rp-settlement" aria-labelledby="distribution-title">
+        <p id="distribution-title" class="rp-amount-label">分销余额</p>
+        <p class="rp-distribution">{{ money(tenant.distribution, 6) }}</p>
+        <p class="rp-hint">本月确认差价 {{ money(tenant.monthlyDistribution, 6) }}</p>
+        <dl class="rp-facts mt-4"><div><dt>客户未消耗预付</dt><dd>{{ money(tenant.prepaid) }}</dd></div></dl>
+        <RouterLink class="rp-link" to="/reseller/finance">查看兑换与消耗</RouterLink>
       </section>
     </div>
-    <section v-if="!tenant.customers && !tenant.codes.length" class="rp-section rp-panel rp-soft">
-      <h3>开店准备</h3>
-      <ol class="rp-steps">
-        <li><RouterLink class="rp-link" to="/reseller/domain">绑定自定义域名</RouterLink></li>
-        <li><RouterLink class="rp-link" to="/reseller/pricing">设置分组零售倍率</RouterLink></li>
-        <li><RouterLink class="rp-link" to="/reseller/finance">联系平台管理员领取兑换码</RouterLink></li>
-      </ol>
-    </section>
+    <div class="rp-section rp-split rp-split-even">
+      <section>
+        <div class="rp-section-head"><h2>余额与用量</h2></div>
+        <dl class="rp-facts">
+          <div><dt>近 7 天日均扣费</dt><dd>{{ money(tenant.daily) }}<span v-if="tenant.daily > 0" class="rp-hint block">可用约 {{ (tenant.spendable / tenant.daily).toFixed(1) }} 天</span></dd></div>
+          <div><dt>覆盖率估算</dt><dd :class="{ 'rp-danger': atRisk(tenant) }">{{ coverage(tenant) }}</dd></div>
+          <div><dt>今日官方价用量</dt><dd>{{ money(tenant.todayUsage) }}</dd></div>
+          <div><dt>今日主余额扣费</dt><dd>{{ money(tenant.todayDebit) }}</dd></div>
+          <div><dt>客户数</dt><dd>{{ tenant.customers }}<span class="rp-hint block">今日新增 {{ tenant.added }}</span></dd></div>
+        </dl>
+      </section>
+      <section>
+        <div class="rp-section-head"><h2>子站域名</h2><RouterLink class="rp-link" to="/reseller/domain">管理域名</RouterLink></div>
+        <dl v-if="currentDomain" class="rp-facts">
+          <div><dt>域名</dt><dd>{{ currentDomain.host }}</dd></div>
+          <div><dt>解析状态</dt><dd>{{ dnsLabel[currentDomain.status] }}</dd></div>
+          <div><dt>证书到期</dt><dd>{{ date(currentDomain.expires) }}</dd></div>
+        </dl>
+        <p v-else class="rp-empty">未绑定域名。请到域名页添加一个域名。</p>
+        <ol v-if="!tenant.customers && !tenant.codes.length" class="rp-steps">
+          <li><RouterLink class="rp-link" to="/reseller/domain">绑定自定义域名</RouterLink></li>
+          <li><RouterLink class="rp-link" to="/reseller/pricing">设置分组零售倍率</RouterLink></li>
+          <li><RouterLink class="rp-link" to="/reseller/finance">查看库存与领码说明</RouterLink></li>
+        </ol>
+      </section>
+    </div>
     <section class="rp-section">
-      <div class="rp-section-head"><div><p class="rp-kicker">INVENTORY</p><h3>兑换码库存</h3></div>
-        <button class="rp-button" type="button" :disabled="!tenant.codes.some(c => c.state === 'stock')" @click="exportCodes(tenant.codes, true)">导出未售兑换码</button>
+      <div class="rp-section-head"><h2>兑换码库存</h2>
+        <button v-if="tenant.codes.some(c => c.state === 'stock')" class="rp-link" type="button" @click="exportCodes(tenant.codes, true)">导出未售兑换码</button>
       </div>
       <ResellerTable :rows="stockByFace(tenant.codes)" :columns="stockColumns" label="各面值兑换码库存" empty="暂无兑换码。请联系平台管理员发码。" />
     </section>
@@ -84,19 +98,18 @@ import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useResellerMock } from '@/composables/useResellerMock'
 import ResellerTable from './ResellerTable.vue'
-import { atRisk, coverage, date, dnsLabel, exportCodes, low, money, statusLabel, stockByFace, sum } from './format'
+import { atRisk, coverage, date, dnsLabel, exportCodes, low, money, statusLabel, stockByFace } from './format'
 import { useAction } from './useAction'
 
 const router = useRouter()
 const { account, tenant, recharge, change } = useResellerMock()
 const { busy, error, run } = useAction()
 const confirm = ref(false)
-const activeDomain = computed(() => tenant.value?.domains.find(d => d.status === 'active'))
-const month = new Date().toLocaleDateString('sv-SE').slice(0,7)
-const monthly = computed(() => sum(tenant.value?.sales.filter(s => s.time.startsWith(month)) || [], r => r.value))
+const canUnlock = computed(() => !!account.value && account.value.balance >= account.value.fee + account.value.minimum)
+const currentDomain = computed(() => tenant.value?.domains.find(d => d.status === 'active') || tenant.value?.domains[0])
 const stockColumns = [
-  { key: 'face', label: '面值', format: (row: {face: number}) => money(row.face) },
-  { key: 'stock', label: '未售' }, { key: 'sold', label: '已售未兑' }, { key: 'redeemed', label: '已兑' }
+  { key: 'face', label: '面值', format: (row: { face: number }) => money(row.face) },
+  { key: 'stock', label: '未售', numeric: true }, { key: 'sold', label: '已售未兑', numeric: true }, { key: 'redeemed', label: '已兑', numeric: true }
 ]
 async function openTenant() {
   confirm.value = false
@@ -108,13 +121,9 @@ async function openTenant() {
 </script>
 
 <style scoped>
-.rp-unlock { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(295px,.85fr); gap: clamp(26px,6vw,78px); align-items: start; max-width: 1060px; padding-block: clamp(18px,7vh,65px); }
-.rp-unlock-intro h2 { margin: 11px 0 15px; font-size: clamp(34px,4.4vw,62px); line-height: 1.14; letter-spacing: -.055em; }
-.rp-principles { margin-top: 30px; }
-.rp-unlock-fee { padding: clamp(20px,3vw,34px); }
-.rp-big { margin: 7px 0; font-size: clamp(44px,6vw,72px); font-weight: 650; letter-spacing: -.06em; line-height: 1; }
-.rp-big span { font-size: 13px; letter-spacing: 0; color: var(--rp-muted); }
-.rp-unlock-fee dl { margin: 21px 0 10px; }
-.rp-overview-head { margin-bottom: 20px; }
-@media (max-width: 820px) { .rp-unlock { grid-template-columns: 1fr; } }
+.rp-opening { max-width: 930px; }
+.rp-unlock-fee { padding: clamp(20px, 3.2vw, 40px); }
+.rp-opening-terms, .rp-split-primary { padding-top: 6px; }
+.rp-settlement { background: var(--rp-soft); }
+.rp-distribution { font-weight: 650; font-size: clamp(28px, 3.5vw, 46px); line-height: 1.2; letter-spacing: -.045em; overflow-wrap: anywhere; }
 </style>

@@ -1,84 +1,103 @@
 <template>
   <template v-if="tenant">
-    <div class="rp-section-head"><p class="rp-lead">拿货倍率随代理账号分组配置。零售倍率仅影响保存后的用量。</p></div>
+    <header class="rp-page-head">
+      <div><h1>分组定价</h1><p class="rp-lead">零售倍率不得低于账号当前的拿货倍率。新价格仅用于后续调用。</p></div>
+    </header>
     <template v-if="tenant.groups.length">
-      <dl class="rp-grid rp-band" style="--rp-columns: 2">
-        <div class="rp-metric"><dt>预计每日差额</dt><dd>{{ hasUsage ? money(projection) : '—' }}</dd><p class="rp-hint">{{ hasUsage ? '按最近 7 天官方价用量 × 倍率差额估算' : '暂无用量，下方显示每 $1 官方价用量的差额' }}</p></div>
-        <div class="rp-metric"><dt>可售分组</dt><dd>{{ tenant.groups.length }}</dd><p class="rp-hint">分组由平台管理员配置</p></div>
-      </dl>
-      <form class="rp-section rp-panel rp-soft rp-markup" @submit.prevent="generate">
-        <label class="rp-field">统一加价比例（%）<input v-model="markup" type="number" step="any" min="0" placeholder="例如 20" required /></label>
-        <button type="submit" class="rp-button">生成零售倍率</button>
-        <p class="rp-hint">生成后可逐组修改，再统一保存。</p>
+      <form class="rp-pricing" novalidate @submit.prevent="save">
+        <section>
+          <div class="rp-section-head"><h2>分组价格</h2><button class="rp-button rp-primary" type="submit" :disabled="busy || !dirty">保存零售倍率</button></div>
+          <ResellerTable :rows="tenant.groups" :columns="columns" label="分组价格" :row-key="g => g.id">
+            <template #cell-name="{ row }"><span>{{ row.name }}</span><span v-if="!row.available" class="rp-hint rp-warn block">暂停销售</span></template>
+            <template #cell-retail="{ row }">
+              <input v-model="draft[row.id]" type="number" step="any" :min="row.take" inputmode="decimal" class="rp-rate" :aria-label="row.name + '零售倍率'"
+                :aria-invalid="!!notes[row.id]" :aria-describedby="notes[row.id] ? 'rp-rate-error-' + row.id : undefined" @input="delete notes[row.id]; saved = false" />
+              <span v-if="notes[row.id]" :id="'rp-rate-error-' + row.id" class="rp-error rp-hint block" role="alert">{{ notes[row.id] }}</span>
+            </template>
+          </ResellerTable>
+          <p v-if="error" class="rp-error mt-3" role="alert">{{ error }} <button type="button" class="rp-link" @click="load(true)">刷新拿货倍率</button></p>
+          <p v-if="saved" class="rp-ok mt-3" role="status">零售倍率已保存。</p>
+          <p v-if="tenant.groups.some(g => !g.available)" class="rp-notice mt-4" role="status">拿货倍率已上涨。低于当前拿货倍率的分组暂停销售，改价后自动恢复。</p>
+        </section>
+        <aside class="rp-panel rp-soft rp-price-preview">
+          <h2>差价估算</h2>
+          <p v-if="hasUsage" class="rp-price-estimate">{{ money(projection) }} <span class="rp-hint">/ 日</span></p>
+          <p class="rp-hint">{{ hasUsage ? '按近 7 天用量和当前草稿估算。' : '暂无用量。可比较各组每 $1 官方价的差额。' }}</p>
+          <div class="rp-markup">
+            <label class="rp-field">统一加价比例（%）<input v-model="markup" type="number" step="any" min="0" inputmode="decimal" placeholder="例如 20" /></label>
+            <button type="button" class="rp-button" :disabled="!validMarkup" @click="generate">应用到草稿</button>
+          </div>
+        </aside>
       </form>
-      <form class="rp-section" @submit.prevent="save">
-        <div class="rp-section-head"><div><p class="rp-kicker">GROUP RATES</p><h3>分组价格</h3></div><button class="rp-button rp-primary" type="submit" :disabled="busy">保存零售倍率</button></div>
-        <ResellerTable :rows="tenant.groups" :columns="columns" label="分组价格" :row-key="g => g.id">
-          <template #cell-retail="{row}">
-            <input v-model="draft[row.id]" type="number" step="any" inputmode="decimal" class="rp-rate" :aria-label="row.name + '零售倍率'"
-              :aria-invalid="!!notes[row.id]" @input="delete notes[row.id]; saved = false" />
-            <span v-if="notes[row.id]" class="rp-error rp-hint block" role="alert">{{ notes[row.id] }}</span>
-          </template>
-        </ResellerTable>
-        <p v-if="error" class="rp-error mt-3" role="alert">{{ error }}</p>
-        <p v-if="saved" class="rp-ok mt-3" role="status">模拟零售倍率已保存，子站刷新后显示新倍率。</p>
-        <p class="rp-hint mt-4">零售倍率下限待定。本轮仅校验正数；价格差额是用量估算，实际利润还取决于兑换码售价。</p>
-        <div v-if="tenant.changes.length" class="rp-section">
-          <h3>拿货倍率变更</h3>
-          <p v-for="(row, i) in tenant.changes" :key="i" class="border-b border-[var(--rp-line)] py-2">{{ time(row.time) }}　{{ row.group }}　{{ row.before }}× → {{ row.after }}×</p>
-        </div>
-      </form>
+      <section v-if="tenant.changes.length" class="rp-section">
+        <div class="rp-section-head"><h2>拿货倍率变更</h2></div>
+        <ResellerTable :rows="tenant.changes" :columns="changes" label="拿货倍率变更" />
+      </section>
     </template>
-    <div v-else class="rp-empty">暂无可售分组，请联系管理员配置。</div>
+    <p v-else class="rp-empty">暂无可售分组。请联系管理员配置账号分组。</p>
   </template>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useResellerMock, type Price } from '@/composables/useResellerMock'
 import ResellerTable from './ResellerTable.vue'
-import { money, sum, time } from './format'
+import { money, rate, sum, time } from './format'
 import { useAction } from './useAction'
 
-const { tenant, change } = useResellerMock()
+const { tenant, change, load } = useResellerMock()
 const { busy, error, run } = useAction()
-const markup = ref<number|string>('')
-const draft = reactive<Record<number,number|string>>({})
-const notes = reactive<Record<number,string>>({})
+const markup = ref<number | string>('')
+const draft = reactive<Record<number, number | string>>({})
+const notes = reactive<Record<number, string>>({})
 const saved = ref(false)
-for (const g of tenant.value?.groups || []) draft[g.id] = g.retail
+watch(() => tenant.value?.groups, groups => {
+  const ids = new Set((groups ?? []).map(g => g.id))
+  for (const id of Object.keys(draft).map(Number)) if (!ids.has(id)) { delete draft[id]; delete notes[id] }
+  for (const g of groups ?? []) if (!(g.id in draft)) draft[g.id] = g.retail
+}, { immediate: true })
+const validMarkup = computed(() => markup.value !== '' && Number.isFinite(Number(markup.value)) && Number(markup.value) >= 0)
+const dirty = computed(() => tenant.value?.groups.some(g => draft[g.id] === '' || Number(draft[g.id]) !== g.retail))
 const hasUsage = computed(() => tenant.value?.groups.some(g => g.weekly > 0))
-const rate = (g: Price) => { const n = Number(draft[g.id]); return n > 0 && Number.isFinite(n) ? n : g.retail }
-const projection = computed(() => sum(tenant.value?.groups || [], g => (rate(g) - g.take) * g.weekly / 7))
+const current = (g: Price) => { const n = Number(draft[g.id]); return n > 0 && Number.isFinite(n) ? n : g.retail }
+const projection = computed(() => sum(tenant.value?.groups || [], g => (current(g) - g.take) * g.weekly / 7))
 const columns = [
   { key: 'name', label: '分组' },
-  { key: 'take', label: '拿货倍率', format: (g: Price) => g.take + '×' },
-  { key: 'retail', label: '零售倍率' },
-  { key: 'diff', label: '差价率', format: (g: Price) => g.take > 0 ? ((rate(g) / g.take - 1) * 100).toFixed(1) + '%' : '—' },
-  { key: 'unit', label: '每 $1 用量差额', format: (g: Price) => money(rate(g) - g.take) }
+  { key: 'take', label: '拿货倍率', numeric: true, format: (g: Price) => rate(g.take) },
+  { key: 'retail', label: '零售倍率', numeric: true },
+  { key: 'unit', label: '每 $1 的差额', numeric: true, format: (g: Price) => money(current(g) - g.take, 6) }
+]
+const changes = [
+  { key: 'time', label: '时间', format: (r: { time: string }) => time(r.time) }, { key: 'group', label: '分组' },
+  { key: 'before', label: '原倍率', numeric: true, format: (r: { before: number }) => rate(r.before) },
+  { key: 'after', label: '新倍率', numeric: true, format: (r: { after: number }) => rate(r.after) }
 ]
 function generate() {
-  if (markup.value === '' || !Number.isFinite(Number(markup.value)) || Number(markup.value) < 0) return
-  for (const g of tenant.value?.groups || []) { draft[g.id] = Number((g.take * (1 + Number(markup.value) / 100)).toFixed(4)); delete notes[g.id] }
+  if (!validMarkup.value) return
+  for (const g of tenant.value?.groups || []) {
+    draft[g.id] = Math.max(g.take, Number((g.take * (1 + Number(markup.value) / 100)).toFixed(6)))
+    delete notes[g.id]
+  }
   saved.value = false
 }
 async function save() {
   saved.value = false
+  const rates: Record<number, number> = {}
   for (const g of tenant.value?.groups || []) {
     const n = Number(draft[g.id])
-    if (!Number.isFinite(n) || n <= 0) notes[g.id] = '请输入大于 0 的倍率'
-    else if (g.floor !== undefined && n < g.floor) notes[g.id] = '最低为 ' + g.floor + '×'
-    else delete notes[g.id]
+    if (!Number.isFinite(n) || n <= 0) notes[g.id] = '请输入大于 0 的倍率。'
+    else if (n < g.take) notes[g.id] = '最低为 ' + rate(g.take) + '。'
+    else { if (n !== g.retail) rates[g.id] = n; delete notes[g.id] }
   }
-  if (Object.keys(notes).length) return
-  await run(async () => { await change('/pricing','PUT',{rates:draft}); saved.value = true })
+  if (Object.keys(notes).length || !Object.keys(rates).length) return
+  await run(async () => { await change('/pricing', 'PUT', { rates }); saved.value = true })
 }
 </script>
 
 <style scoped>
-.rp-markup { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
-.rp-markup .rp-field { max-width: 200px; }
-.rp-markup .rp-hint { align-self:center; padding-top: 16px; }
-.rp-rate { width: min(100%,100px); font-variant-numeric:tabular-nums; }
-@media (max-width: 680px) { .rp-markup { display:grid; } .rp-markup .rp-field { max-width: none; } .rp-markup .rp-hint { padding-top: 0; } }
+.rp-pricing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .34fr); gap: clamp(24px, 4vw, 48px); align-items: start; }
+.rp-price-preview h2 { font-size: 19px; margin-bottom: 6px; }
+.rp-price-estimate { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+.rp-markup { border-top: 1px solid var(--rp-line); padding-top: 16px; margin-top: 18px; display: grid; gap: 10px; }
+@media (max-width: 1080px) { .rp-pricing { grid-template-columns: minmax(0, 1fr); } }
 </style>

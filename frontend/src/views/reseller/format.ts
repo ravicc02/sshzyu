@@ -3,11 +3,12 @@ import type { Code, Domain, Status, Summary } from '@/composables/useResellerMoc
 export const statusLabel: Record<Status,string> = { active: '正常', paused: '停服', sealed: '封停' }
 export const dnsLabel: Record<Domain['status'],string> = { active: '已生效', pending: '待解析', issuing: '签发中' }
 export const codeLabel: Record<Code['state'],string> = { stock: '库存', sold: '已售未兑', redeemed: '已兑', void: '作废' }
-export const low = (t: Summary) => t.balance <= 0 || t.balance < t.daily * 3
+export const low = (t: Summary) => t.spendable <= 0 || t.spendable < t.daily * 3
 export const atRisk = (t: Summary) => t.coverage !== null && t.coverage < 100
 export const coverage = (t: Summary) => t.coverage === null ? '—' : t.coverage.toFixed(1) + '%'
 export const money = (v: number, precision = 2) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: precision })
 export const time = (v: string) => v ? v.slice(0,16).replace('T',' ') : '—'
+export const rate = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 8, useGrouping: false }) + '×'
 export const date = (v: string) => v ? v.slice(0,10) : '—'
 export const url = (host: string) => host.endsWith('.localhost') ? 'http://' + host + ':' + location.port + '/dashboard' : ''
 export const matchesDate = (v: string, from: string, to: string) => (!from || date(v) >= from) && (!to || date(v) <= to)

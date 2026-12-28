@@ -7,24 +7,24 @@ export interface Brand { name: string; logo: string; announcement: string; qq: s
 export type Status = 'active' | 'paused' | 'sealed'
 export interface Site { mode: 'off' | 'main' | 'demo' | 'tenant' | 'unbound'; target?: string; brand?: Brand; owner?: string; tenant?: string; status?: Status }
 export interface Domain { host: string; status: 'pending' | 'issuing' | 'active'; bound: string; expires: string; token: string }
-export interface Price { id: number; name: string; platform: string; take: number; retail: number; weekly: number; floor?: number }
+export interface Price { id: number; name: string; platform: string; take: number; retail: number; weekly: number; available: boolean }
 export interface Code { code: string; face: number; batch: string; issued: string; allocated: string; state: 'stock' | 'sold' | 'redeemed' | 'void'; customer: string; used: string; redeemedTenant: string }
-export interface Debit { id: number; time: string; user: number; customer: string; official: number; model: string; take: number; debit: number }
-export interface Sale { time: string; user: number; customer: string; value: number; code: string }
+export interface Debit { id: number; time: string; user: number; customer: string; official: number; model: string; take: number; debit: number; retailCost: number; prepaidConsumed: number; margin: number }
+export interface Redemption { time: string; user: number; customer: string; value: number; code: string }
 export interface Summary {
-  id: string; name: string; email: string; brandName: string; domain: string; status: Status; opened: string
-  balance: number; distribution: number; coverage: number | null; daily: number; customers: number; added: number
+  id: string; name: string; email: string; brandName: string; domain: string; status: Status; manualStatus: Status; opened: string
+  balance: number; minimum: number; spendable: number; prepaid: number; distribution: number; monthlyDistribution: number; coverage: number | null; daily: number; customers: number; added: number
   todayUsage: number; todayDebit: number
 }
 export interface Tenant extends Summary {
-  fee: number; method: string; minimum: number | null; domains: Domain[]; brand: Brand; priced: boolean
-  groups: Price[]; sales: Sale[]; usage: Debit[]; codes: Code[]
+  fee: number; method: string; domains: Domain[]; brand: Brand; priced: boolean
+  groups: Price[]; redemptions: Redemption[]; usage: Debit[]; codes: Code[]
   credits: {time: string; value: number; note: string}[]
   clients: {id: number; email: string; joined: string; balance: number}[]
   changes: {group: string; before: number; after: number; time: string}[]
 }
 export interface Stats extends Summary { requests: number; debit: number; distributed: number; issued: number; redeemed: number }
-interface Account { balance: number; fee: number; tenant: Tenant | null }
+interface Account { balance: number; fee: number; minimum: number; tenant: Tenant | null }
 export const site = reactive<Site>({ mode: 'off' })
 export const isStorefront = computed(() => site.mode === 'tenant')
 export const isPreview = computed(() => isStorefront.value || site.mode === 'demo')
@@ -69,7 +69,7 @@ export function useResellerMock() {
 
   function load(force = false) {
     const id = auth.user?.id
-    if (!hasPanel.value || !id) return Promise.resolve()
+    if (!hasPanel.value || !id || auth.isAdmin) return Promise.resolve()
     if (userId.value !== id) {
       userId.value = id
       current.value = null

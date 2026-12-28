@@ -2,7 +2,7 @@
   <AuthLayout>
     <div class="space-y-6">
       <!-- Title -->
-      <div class="text-center">
+      <div v-if="site.mode !== 'demo'" class="text-center">
         <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
           {{ t('auth.welcomeBack') }}
         </h2>
@@ -12,12 +12,14 @@
       </div>
       <!-- Login Form -->
       <div v-if="isPreview" class="space-y-2 text-sm text-gray-600 dark:text-gray-300">
+        <h2 v-if="site.mode === 'demo'" class="text-xl font-semibold text-gray-900 dark:text-white">选择演示身份</h2>
         <p>仅供本地演示，请勿输入真实凭据。</p>
         <div v-if="presets.length" class="grid grid-cols-2 gap-2">
-          <button v-for="preset in presets" :key="preset[0]" class="btn btn-secondary" type="button" :disabled="isLoading || !publicSettingsLoaded" @click="previewLogin(preset[0])">{{ preset[1] }}</button>
+          <button v-for="preset in presets" :key="preset[0]" class="btn btn-secondary min-h-[44px]" type="button" :disabled="isLoading || !publicSettingsLoaded" @click="previewLogin(preset[0])">{{ preset[1] }}</button>
         </div>
       </div>
-      <form @submit.prevent="handleLogin" class="space-y-5">
+      <p v-if="isPreview && errorMessage" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ errorMessage }}</p>
+      <form v-if="site.mode !== 'demo'" @submit.prevent="handleLogin" class="space-y-5">
         <!-- Email Input -->
         <div>
           <label for="email" class="input-label">
@@ -258,6 +260,7 @@ import type {
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import { clearAllAffiliateReferralCodes } from '@/utils/oauthAffiliate'
 import { isPreview, site } from '@/composables/useResellerMock'
+import { apiClient } from '@/api/client'
 
 const { t } = useI18n()
 const LOGIN_AGREEMENT_STORAGE_KEY = 'sub2api_login_agreement_consent'
@@ -341,12 +344,21 @@ const presets = site.mode === 'demo'
   ? [['partner', '已开通代理'], ['admin', '管理员'], ['new', '首次开通'], ['low', '余额不足']]
   : ['D-1002', 'D-1005'].includes(site.tenant || '') ? [['customer', '演示客户']] : []
 
-async function previewLogin(name: string) {
-  if (!isPreview.value) return
-  formData.email = name + '@preview.test'
-  formData.password = 'Preview-2026'
-  await handleLogin()
-  formData.password = ''
+async function previewLogin(preset: string) {
+  if (!isPreview.value || isLoading.value || !publicSettingsLoaded.value) return
+  errorMessage.value = ''
+  isLoading.value = true
+  try {
+    const { data } = await apiClient.post<{ access_token: string }>('/__reseller/demo-session', { preset }, { baseURL: '/' })
+    const user = await authStore.setToken(data.access_token)
+    const requested = router.currentRoute.value.query.redirect
+    const fallback = site.mode === 'demo' ? (user.role === 'admin' ? '/admin/resellers' : '/reseller') : '/dashboard'
+    await router.push(typeof requested === 'string' && requested.startsWith('/') && !requested.startsWith('//') ? requested : fallback)
+  } catch (error: unknown) {
+    errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', '当前演示账号无法登录。')
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const errors = reactive({

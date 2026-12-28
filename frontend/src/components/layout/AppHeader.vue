@@ -11,7 +11,10 @@
           <Icon name="menu" size="md" />
         </button>
 
-        <div class="min-w-0">
+        <p v-if="route.meta.reseller" class="text-xs font-medium text-gray-600 dark:text-gray-300">
+          {{ route.meta.requiresAdmin ? '运营与财务 / 代理管理' : '我的账户 / 代理' }}
+        </p>
+        <div v-else class="min-w-0">
           <h1 class="workspace-page-title truncate font-semibold text-gray-900 dark:text-white" :title="pageTitle">
             {{ pageTitle }}
             <span v-if="route.name === 'Agent'" class="ml-2 inline-flex align-middle rounded px-1.5 py-0.5 text-[10px] font-medium leading-none tracking-wide text-blue-700 bg-blue-50 dark:text-blue-300 dark:bg-blue-400/10" title="测试中" aria-label="Beta，测试中">Beta</span>
@@ -25,12 +28,12 @@
       <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
       <div class="workspace-utilities flex shrink-0 items-center gap-1 sm:gap-2">
         <!-- Announcement Bell -->
-        <AnnouncementBell v-if="user && !isPreview" />
+        <AnnouncementBell v-if="user && !isPreview && !route.meta.reseller" />
         <span v-if="route.meta.reseller" class="hidden text-xs text-gray-500 dark:text-gray-400 sm:inline">本地模拟</span>
 
         <!-- Docs Link -->
         <a
-          v-if="docUrl"
+          v-if="docUrl && !route.meta.reseller"
           :href="docUrl"
           target="_blank"
           rel="noopener noreferrer"
@@ -43,7 +46,7 @@
 
         <!-- Model Plaza Entry -->
         <router-link
-          v-if="user && modelPlazaEnabled"
+          v-if="user && modelPlazaEnabled && !route.meta.reseller"
           :to="{ path: '/model-plaza', query: { embedded: '1' } }"
           :title="t('nav.modelPlaza')"
           class="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white sm:flex"
@@ -53,14 +56,14 @@
         </router-link>
 
         <!-- Language Switcher -->
-        <LocaleSwitcher />
+        <LocaleSwitcher v-if="!route.meta.reseller" />
 
         <!-- Subscription Progress (for users with active subscriptions) -->
-        <SubscriptionProgressMini v-if="user && !isPreview" class="workspace-subscriptions" />
+        <SubscriptionProgressMini v-if="user && !isPreview && !route.meta.reseller" class="workspace-subscriptions" />
 
         <!-- Balance Display -->
         <div
-          v-if="user"
+          v-if="user && !route.meta.reseller"
           class="workspace-balance group relative hidden items-center gap-2 rounded-xl px-3 py-1.5 sm:flex"
         >
           <svg

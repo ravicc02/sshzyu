@@ -1,5 +1,5 @@
 <template>
-  <div class="workspace-shell min-h-screen" :class="{ 'tenant-site': isStorefront }">
+  <div class="workspace-shell min-h-screen" :class="{ 'tenant-site': isStorefront, 'reseller-workspace': route.meta.reseller }">
     <!-- Sidebar -->
     <AppSidebar />
 
@@ -39,9 +39,11 @@ const authStore = useAuthStore()
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const isAdmin = computed(() => authStore.user?.role === 'admin')
 
+const route = useRoute()
+
 const { replayTour } = useOnboardingTour({
   storageKey: isAdmin.value ? 'admin_guide' : 'user_guide',
-  autoStart: !isPreview.value && !useRoute().meta.reseller
+  autoStart: !isPreview.value && !route.meta.reseller
 })
 
 const onboardingStore = useOnboardingStore()

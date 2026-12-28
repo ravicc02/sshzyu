@@ -1,8 +1,8 @@
-"""Loopback-only preview runner. Authenticated Sub requests are read-only."""
+"""Loopback-only preview runner with a narrow Sub account-rate adapter."""
 import base64
 import datetime as dt
 import json
-import os
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -10,13 +10,21 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from admin import panel
-from customer import LOGO, gateway, identity, sub_api
+from customer import LOGO, gateway, identity, preview_signin, sub_api
 from ledger import DB, Error, require, save, stamp, status
 
 MAIN = {'127.0.0.1', 'localhost'}
 DEMO = 'reseller.localhost'
 TARGET = 'edge.sshzyu.test'
-UPSTREAM = os.getenv('SUB_PREVIEW_UPSTREAM', 'http://sub2api-dev:8080')
+UPSTREAM = 'http://sub2api-dev:8080'
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+SUB_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 LOCK = threading.RLock()
 
 
@@ -54,23 +62,29 @@ class Handler(BaseHTTPRequestHandler):
     def token(self):
         return self.headers.get('Authorization', '').removeprefix('Bearer ')
 
-    def sub(self, path):
-        # Only called with a fixed set of GET endpoints and, for admin routes, an
-        # authenticated admin principal. The destination never comes from Host.
+    def sub(self, path, method='GET', data=None):
+        # The only authorized write forwards the current administrator's session
+        # to the local Sub user rate endpoint. No balance or permission writes.
+        if method != 'GET':
+            require(method == 'PUT' and self.host in MAIN and re.fullmatch(r'/admin/users/[1-9][0-9]*', path)
+                    and isinstance(data, dict) and data.keys() == {'group_rates'}, '不支持该本地 Sub 写入。', 403)
         forwarded = ('User-Agent', 'Authorization', 'Accept-Language', 'X-Real-IP',
                      'X-Forwarded-For', 'X-Forwarded-Proto', 'X-Sshzy-Client-Contract')
         headers = {k: self.headers[k] for k in forwarded if k in self.headers}
         headers['Host'] = self.host
         if path.startswith('/admin/'):
             headers['X-Admin-UI-Request'] = '1'
-        request = urllib.request.Request(UPSTREAM + '/api/v1' + path, headers=headers)
+        if data is not None:
+            headers['Content-Type'] = 'application/json'
+        request = urllib.request.Request(UPSTREAM + '/api/v1' + path, headers=headers, method=method,
+                                         data=json.dumps(data).encode() if data is not None else None)
         try:
-            with urllib.request.urlopen(request, timeout=5) as response:
+            with SUB_OPENER.open(request, timeout=5) as response:
                 payload = json.load(response)
                 require(payload.get('code') == 0, '本地 Sub API 返回错误。', 502)
                 return payload['data']
         except urllib.error.HTTPError as error:
-            raise Error('无法读取本地 Sub 数据，请检查登录和权限。', error.code) from error
+            raise Error('本地 Sub 拒绝此操作，请检查登录和权限。', error.code if error.code >= 400 else 502) from error
         except (OSError, ValueError) as error:
             raise Error('本地 Sub API 暂不可用。', 502) from error
 
@@ -115,6 +129,11 @@ class Handler(BaseHTTPRequestHandler):
         t = site_tenant(self.host) if self.host not in MAIN | {DEMO} else None
         if path == '/__reseller/site':
             return self.site(t)
+        if path == '/__reseller/demo-session' and method == 'POST':
+            require(self.host == DEMO or (t and t['scope'] == 'demo'), '该域名没有演示登录。', 404)
+            require(self.headers.get('Origin') == f'http://{self.netloc}' and self.headers.get('Sec-Fetch-Site') == 'same-origin',
+                    '演示登录需要从本站页面发起。', 403)
+            return preview_signin(self.host, t, str(b.get('preset', '')))
         if path == LOGO:
             require(t is not None, '域名尚未开通。', 404)
             logo = t['brand']['logo']

@@ -1,13 +1,13 @@
-"""Local-only sample data. The Sub database is never written by this adapter."""
+"""Balances, customers and usage for the loopback-only simulation."""
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import copy
 import json
 import math
 import secrets
 
 FILE = Path('/state/preview.json')
 FEE = 50
+DEFAULT_MINIMUM = 0  # No global reserve is configured for this preview.
 ZONE = timezone(timedelta(hours=8))
 GROUPS = [
     dict(id=11, name='OpenAI 标准', platform='openai', take=0.8, retail=1.2),
@@ -28,6 +28,7 @@ def require(condition, message, status=400):
 
 
 def number(value, zero=False):
+    require(not isinstance(value, bool), '请输入有效数值。')
     n = float(value)
     require(math.isfinite(n) and (n > 0 or zero and n == 0) and n <= 1e9, '请输入有效数值。')
     return n
@@ -50,12 +51,29 @@ def domain(host, active=False):
                 verified=stamp(15) if active else '')
 
 
+def demo_groups(owner):
+    rates = owner.get('group_rates', {})
+    return [{**g, 'take': rates.get(str(g['id']), g['take'])} for g in GROUPS]
+
+
 def tenant(owner, scope, fee, groups, method='自助解锁', days=0):
     return dict(id=('D-' if scope == 'demo' else 'T-') + str(owner['id']), owner=owner['id'], scope=scope,
                 name=owner['username'] or '代理 ' + str(owner['id']), email=owner['email'],
                 base=owner['balance'], fee=fee, method=method, opened=stamp(days), minimum=None,
                 brand=dict(name='', logo='', announcement='', qq='', wechat='', email=''), domains=[],
-                groups=copy.deepcopy(groups), changes=[], status='active', credits=[], usage=[], sales=[], priced=False)
+                retail_rates={str(g['id']): g['retail'] for g in groups},
+                changes=[], status='active', credits=[], usage=[], redemptions=[], priced=False)
+
+
+def decorate_rates(t, account_groups):
+    return [{**g, 'retail': retail, 'available': retail >= g['take'] > 0}
+            for g in account_groups
+            for retail in [t['retail_rates'].get(str(g['id']), g['retail'])]]
+
+
+def live_demo_groups(t, owners=None):
+    owner = next(u for u in (DB['owners'] if owners is None else owners) if u['id'] == t['owner'])
+    return decorate_rates(t, demo_groups(owner))
 
 
 def code(t, face, batch, state='stock', days=0):
@@ -71,16 +89,57 @@ def api_key(kid, u, group, name, days=0):
                 rate_limit_5h=0, rate_limit_1d=0, rate_limit_7d=0, usage_5h=0, usage_1d=0, usage_7d=0)
 
 
-def charge(t, u, key, official, model, date, tokens):
-    g = next(x for x in t['groups'] if x['id'] == key['group_id'])
-    cost = round(official * g['retail'], 6)
-    debit = round(official * g['take'], 6)
-    require(u['balance'] >= cost and balance(t) >= debit, '余额不足。', 402)
-    u['balance'] = round(u['balance'] - cost, 6)
+def amount(value):
+    return round(value, 6)
+
+
+def reserve(t):
+    return t['minimum'] if t['minimum'] is not None else DEFAULT_MINIMUM
+
+
+def wallet(t):
+    total = balance(t)
+    return dict(balance=total, minimum=reserve(t), spendable=amount(max(0, total - reserve(t))))
+
+
+def check_opening(owner, fee, minimum):
+    threshold = DEFAULT_MINIMUM if minimum is None else minimum
+    require(amount(owner['balance'] - fee) >= threshold,
+            '扣除解锁费后的主余额低于开通门槛，请先充值。', 409)
+
+
+def prepaid_by_customer(t):
+    balances = {}
+    for r in t['redemptions']:
+        uid = r['user']
+        balances[uid] = amount(balances.get(uid, 0) + r['value'])
+    for r in t['usage']:
+        uid = r['user_id']
+        balances[uid] = amount(balances.get(uid, 0) - r['prepaid_consumed'])
+    return balances
+
+
+def realized_margin(retail_cost, debit, prepaid_consumed):
+    if retail_cost <= debit or prepaid_consumed <= 0:
+        return 0
+    return amount((retail_cost - debit) * prepaid_consumed / retail_cost)
+
+
+def charge(t, u, key, g, official, model, date, tokens):
+    require(u['tenant_id'] == key['tenant_id'] == t['id'], '账号和密钥须属于本站。', 403)
+    require(status(t) == 'active', '站点已停服或主余额低于服务门槛。', 402)
+    require(g['available'], '该分组零售倍率低于当前拿货倍率，暂不可用。', 409)
+    cost = amount(official * g['retail'])
+    debit = amount(official * g['take'])
+    require(u['balance'] >= cost, '客户余额不足。', 402)
+    require(amount(balance(t) - debit) >= reserve(t), '主余额不足以支付本次调用并保留最低主余额。', 402)
+    prepaid_consumed = amount(min(cost, max(0, prepaid_by_customer(t).get(u['id'], 0))))
+    u['balance'] = amount(u['balance'] - cost)
     key['last_used_at'] = date
     t['usage'].insert(0, dict(id=len(t['usage'])+1, user_id=u['id'], tenant_id=t['id'], api_key_id=key['id'],
         created_at=date, model=model, group_id=g['id'], take=g['take'], debit=debit,
         rate_multiplier=g['retail'], total_cost=official, actual_cost=cost,
+        prepaid_consumed=prepaid_consumed, margin=realized_margin(cost, debit, prepaid_consumed),
         input_tokens=tokens, output_tokens=tokens//6, cache_creation_tokens=0, cache_read_tokens=0,
         input_cost=round(official * .7, 6), output_cost=round(official * .3, 6), cache_creation_cost=0,
         cache_read_cost=0, image_count=0, stream=False, request_type='sync', billing_type=0,
@@ -91,18 +150,22 @@ def redeem(t, u, item, date):
     # Allocation records inventory only. The authenticated buyer determines attribution.
     require(u['tenant_id'] == t['id'] and item and item['state'] in ('stock', 'sold'), '兑换码无效或已使用。')
     item.update(state='redeemed', used=date, customer=u['email'], redeemedTenant=u['tenant_id'])
-    u['balance'] = round(u['balance'] + item['face'], 6)
-    t['sales'].insert(0, dict(time=date, user=u['id'], customer=u['email'], value=item['face'], code=item['code']))
+    u['balance'] = amount(u['balance'] + item['face'])
+    t['redemptions'].insert(0, dict(time=date, user=u['id'], customer=u['email'], value=item['face'], code=item['code']))
 
 
 def balance(t):
-    return round(max(0, t['base'] + sum(r['value'] for r in t['credits']) - t['fee'] - sum(r['debit'] for r in t['usage'])), 6)
+    return amount(max(0, t['base'] + sum(r['value'] for r in t['credits']) - t['fee'] - sum(r['debit'] for r in t['usage'])))
 
 
 def status(t):
     if t['status'] != 'active':
         return t['status']
-    return 'active' if balance(t) > 0 else 'paused'
+    return 'active' if balance(t) > reserve(t) else 'paused'
+
+
+def distribution(logs):
+    return amount(sum(r['margin'] for r in logs))
 
 
 def seed():
@@ -113,13 +176,13 @@ def seed():
               account(1005, '竹间科技', 'bamboo@preview.test', 58.2),
               account(1006, '知屿网络', 'island@preview.test', 120),
               account(1007, '远山工作室', 'hills@preview.test', 256)]
-    a = tenant(owners[1], 'demo', FEE, GROUPS, days=21)
-    a.update(domains=[domain('aurora.localhost', True)], priced=True,
+    a = tenant(owners[1], 'demo', FEE, demo_groups(owners[1]), days=21)
+    a.update(domains=[domain('aurora.localhost', True)], priced=True, minimum=100,
              credits=[dict(time=stamp(12), value=550, note='主站充值')])
     a['brand'].update(name='Aurora API', announcement='支持 OpenAI 与 Anthropic 接入。购买兑换码请联系店铺客服。',
                       email='support@aurora.example', wechat='AuroraStudio')
     b = tenant(owners[4], 'demo', 0, GROUPS, '管理员免收', 17)
-    b['domains'] = [domain('bamboo.localhost', True)]
+    b.update(domains=[domain('bamboo.localhost', True)], minimum=20)
     b['brand']['name'] = '竹间 API'
     c = tenant(owners[5], 'demo', 0, GROUPS, '管理员免收', 8)
     c.update(status='paused', domains=[domain('island.localhost', True)])
@@ -146,20 +209,51 @@ def seed():
                                           (1, 2.8, 0), (0, 3.2, 0)]):
         key = keys[k]
         buyer = next(u for u in people if u['id'] == key['user_id'])
-        charge(b if k == 4 else a, buyer, key, price, ['gpt-5.2', 'claude-sonnet-4-5', 'deepseek-chat'][key['group_id']-11],
+        shop = b if k == 4 else a
+        group = next(g for g in live_demo_groups(shop, owners) if g['id'] == key['group_id'])
+        charge(shop, buyer, key, group, price, ['gpt-5.2', 'claude-sonnet-4-5', 'deepseek-chat'][key['group_id']-11],
                stamp(days, (12-i)*4), [7200, 14600, 9500, 4400, 13300, 10800, 8000, 11100, 19200, 10020, 4680, 8260][i])
     for t, face, state in [(a, 50, 'stock'), (a, 50, 'stock'), (a, 100, 'sold'), (a, 200, 'stock'),
                             (b, 50, 'stock'), (c, 100, 'sold'), (d, 50, 'void')]:
         codes.insert(0, code(t, face, 'P-' + str(t['owner']) + '-' + str(face), state))
-    return dict(tenants={t['id']: t for t in (a, b, c, d)}, owners=owners, customers=people, keys=keys, codes=codes, seq=4000)
+    return dict(tenants={t['id']: t for t in (a, b, c, d)}, owners=owners, customers=people, keys=keys, codes=codes, seq=4000, schema=2)
 
 
-DB = json.loads(FILE.read_text()) if FILE.exists() else seed()
+def upgrade_v1(db):
+    if db.get('schema') == 2:
+        return db
+    for t in db['tenants'].values():
+        old_groups = t.pop('groups', [])
+        t['retail_rates'] = {str(g['id']): g['retail'] for g in old_groups}
+        if t['scope'] == 'demo':
+            owner = next(u for u in db['owners'] if u['id'] == t['owner'])
+            owner['group_rates'] = {str(g['id']): g['take'] for g in old_groups if g['take'] > 0}
+            if t['minimum'] is None:
+                t['minimum'] = {'D-1002': 100, 'D-1005': 20}.get(t['id'])
+        t['redemptions'] = t.pop('sales', [])
+        # Replay the demo history using the amounts recorded at settlement.
+        funds = {}
+        events = [(r['time'], 0, i, r) for i, r in enumerate(t['redemptions'])]
+        events += [(r['created_at'], 1, r['id'], r) for r in t['usage']]
+        for _, kind, _, r in sorted(events, key=lambda e: e[:3]):
+            uid = r['user_id'] if kind else r['user']
+            held = funds.get(uid, 0)
+            if kind:
+                consumed = amount(min(r['actual_cost'], held))
+                r.update(prepaid_consumed=consumed, margin=realized_margin(r['actual_cost'], r['debit'], consumed))
+                funds[uid] = amount(held - consumed)
+            else:
+                funds[uid] = amount(held + r['value'])
+    db['schema'] = 2
+    return db
+
+
+DB = upgrade_v1(json.loads(FILE.read_text(encoding='utf-8'))) if FILE.exists() else seed()
 
 
 def save():
     tmp = FILE.with_suffix('.tmp')
-    tmp.write_text(json.dumps(DB, ensure_ascii=False))
+    tmp.write_text(json.dumps(DB, ensure_ascii=False), encoding='utf-8')
     tmp.replace(FILE)
 
 
@@ -179,28 +273,34 @@ def public_code(c, tid=None):
     return c
 
 
-def summary(t):
+def summary(t, groups=()):
     users, logs = clients(t), t['usage']
     today = stamp()[:10]
     current = [r for r in logs if r['created_at'][:10] == today]
     daily = sum(r['debit'] for r in logs if r['created_at'][:10] >= stamp(6)[:10]) / 7
     # Preview estimate, based on the observed mix of group rates.
     retail = sum(r['actual_cost'] for r in logs)
-    ratio = sum(r['debit'] for r in logs) / retail if retail else max((g['take']/g['retail'] for g in t['groups']), default=1)
-    liability = sum(u['balance'] for u in users) * ratio
+    ratio = sum(r['debit'] for r in logs) / retail if retail else max((g['take']/g['retail'] for g in groups if g['available']), default=1)
+    prepaid = amount(sum(max(0, v) for v in prepaid_by_customer(t).values()))
+    liability = prepaid * ratio
+    funds = wallet(t)
     return dict(id=t['id'], name=t['name'], email=t['email'], brandName=t['brand']['name'] or '代理店铺',
                 domain=next((d['host'] for d in t['domains'] if d['status'] == 'active'), ''),
-                status=status(t), opened=t['opened'], balance=balance(t), distribution=sum(r['value'] for r in t['sales']),
-                coverage=round(100*balance(t)/liability, 1) if liability > 0 else None,
+                status=status(t), manualStatus=t['status'], opened=t['opened'], **funds, distribution=distribution(logs),
+                prepaid=prepaid, monthlyDistribution=distribution(r for r in logs if r['created_at'][:7] == today[:7]),
+                coverage=round(100*funds['spendable']/liability, 1) if liability > 0 else None,
                 daily=daily, customers=len(users), added=sum(u['created_at'][:10] == today for u in users),
                 todayUsage=sum(r['total_cost'] for r in current), todayDebit=sum(r['debit'] for r in current))
 
 
-def detail(t):
+def detail(t, groups):
     users = {u['id']: u for u in clients(t)}
-    return {**t, **summary(t), 'groups': [{**g, 'weekly': sum(r['total_cost'] for r in t['usage']
-            if r['group_id'] == g['id'] and r['created_at'][:10] >= stamp(6)[:10])} for g in t['groups']],
+    return {**summary(t, groups), 'fee': t['fee'], 'method': t['method'], 'domains': t['domains'],
+            'brand': t['brand'], 'priced': t['priced'], 'credits': t['credits'], 'redemptions': t['redemptions'],
+            'changes': t['changes'], 'groups': [{**g, 'weekly': sum(r['total_cost'] for r in t['usage']
+            if r['group_id'] == g['id'] and r['created_at'][:10] >= stamp(6)[:10])} for g in groups],
             'usage': [dict(id=r['id'], time=r['created_at'], model=r['model'], official=r['total_cost'], take=r['take'],
-                           debit=r['debit'], customer=users[r['user_id']]['email'], user=r['user_id']) for r in t['usage']],
+                           debit=r['debit'], retailCost=r['actual_cost'], prepaidConsumed=r['prepaid_consumed'], margin=r['margin'],
+                           customer=users[r['user_id']]['email'], user=r['user_id']) for r in t['usage']],
             'clients': [dict(id=u['id'], email=u['email'], balance=u['balance'], joined=u['created_at']) for u in users.values()],
             'codes': [public_code(c, t['id']) for c in DB['codes'] if c['allocated'] == t['id']]}

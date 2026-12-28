@@ -1067,6 +1067,7 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (to.meta.reseller && !requiresAdmin) {
+    if (authStore.isAdmin) return next(site.mode === 'demo' ? '/admin/resellers' : '/admin/dashboard')
     const { load, tenant } = useResellerMock()
     await load(true)
     if (!tenant.value && to.path !== '/reseller') return next('/reseller')

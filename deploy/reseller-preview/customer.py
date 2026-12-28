@@ -6,9 +6,10 @@ import hmac
 import math
 import re
 import secrets
-from ledger import DB, Error, account, api_key, balance, charge, clients, new_id, redeem, require, save, stamp, status
+from time import monotonic
+from ledger import DB, Error, account, api_key, charge, clients, live_demo_groups, new_id, redeem, require, save, stamp, status
 
-EXAMPLE_PASSWORD = 'Preview-2026'
+SESSION_SECONDS = 8 * 60 * 60
 EMAIL = re.compile(r'[^\s@]+@[^\s@]+\.test')
 MODELS = {'openai': 'gpt-5.2', 'anthropic': 'claude-sonnet-4-5', 'deepseek': 'deepseek-chat'}
 TOKENS = {}
@@ -26,7 +27,7 @@ def password_ok(u, value):
     if not isinstance(value, str) or len(value) > 100:
         return False
     if not u.get('password'):
-        return value == EXAMPLE_PASSWORD
+        return False
     salt, reference = u['password'].split(':')
     candidate = hashlib.scrypt(value.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1)
     return hmac.compare_digest(candidate.hex(), reference)
@@ -39,10 +40,30 @@ def public_user(u):
 def identity(host, token, t=None):
     session = TOKENS.get(token)
     tid = t['id'] if t else None
-    if not session or session[0:2] != (host, tid):
+    if not session or session[0:2] != (host, tid) or session[3] <= monotonic():
         return None
     users = clients(t) if t else DB['owners']
     return next((u for u in users if u['id'] == session[2]), None)
+
+
+def session_for(host, t, user):
+    now = monotonic()
+    for key in [key for key, session in TOKENS.items() if session[3] <= now]:
+        del TOKENS[key]
+    token = 'preview-' + secrets.token_urlsafe(27)
+    TOKENS[token] = (host, t['id'] if t else None, user['id'], now + SESSION_SECONDS)
+    return dict(access_token=token, token_type='Bearer', user=public_user(user))
+
+
+def preview_signin(host, t, preset):
+    if host == 'reseller.localhost':
+        uid = {'partner': 1002, 'admin': 1001, 'new': 1003, 'low': 1004}.get(preset)
+        user = next((u for u in DB['owners'] if u['id'] == uid), None)
+    else:
+        uid = {'D-1002': 2001, 'D-1005': 2004}.get(t['id']) if t and preset == 'customer' else None
+        user = next((u for u in clients(t) if u['id'] == uid), None) if t else None
+    require(user is not None, '此站没有该演示账号。', 404)
+    return session_for(host, t, user)
 
 
 def settings(host, t):
@@ -62,7 +83,7 @@ def group_view(t):
     return [dict(id=g['id'], tenant_id=t['id'], name=g['name'], platform=g['platform'], description='',
                  rate_multiplier=g['retail'], status='active', subscription_type='standard', is_exclusive=False,
                  allow_image_generation=False, allow_batch_image_generation=False, allow_messages_dispatch=False,
-                 model_mapping={}, image_rate_multiplier=1, long_context_pricing_enabled=False) for g in t['groups']] if t else []
+                 model_mapping={}, image_rate_multiplier=1, long_context_pricing_enabled=False) for g in live_demo_groups(t) if g['available']] if t and t['scope'] == 'demo' else []
 
 
 def paginate(items, q):
@@ -93,7 +114,7 @@ def usage_api(path, q, rows, gs, ks):
     if path == '/usage':
         if q.get('sort_by') in ('created_at','model'):
             selected.sort(key=lambda r:r[q['sort_by']], reverse=q.get('sort_order') != 'asc')
-        return paginate([{**{k:v for k,v in r.items() if k not in ('debit','take')},'group':by_group.get(r['group_id']),
+        return paginate([{**{k:v for k,v in r.items() if k not in ('debit','take','prepaid_consumed','margin')},'group':by_group.get(r['group_id']),
                            'api_key':by_key.get(r['api_key_id'])} for r in selected],q)
     if path in ('/usage/stats','/usage/dashboard/stats'):
         out = aggregates(selected)
@@ -167,9 +188,7 @@ def sub_api(handler,path,method,q,b,t):
             save()
         else:
             require(u and password_ok(u,pwd),'演示邮箱或密码不正确。',401)
-        token = 'preview-' + secrets.token_urlsafe(27)
-        TOKENS[token] = (handler.host,tid,u['id'])
-        return dict(access_token=token,token_type='Bearer',user=public_user(u))
+        return session_for(handler.host, t, u)
     u = identity(handler.host,handler.token,t)
     require(u is not None,'请登录当前站点。',401)
     if path == '/auth/logout' and method == 'POST':
@@ -225,7 +244,7 @@ def sub_api(handler,path,method,q,b,t):
         return usage_api(path,q,[r for r in t['usage'] if r['user_id']==u['id']] if t else [],gs,keys)
     if path == '/redeem/history' and t and method == 'GET':
         return paginate([dict(id=i,code=r['code'],type='balance',value=r['value'],status='used',used_at=r['time'],created_at=r['time'])
-                         for i,r in enumerate(t['sales'],1) if r['user']==u['id']],q)
+                         for i,r in enumerate(t['redemptions'],1) if r['user']==u['id']],q)
     if path == '/redeem' and t and method == 'POST':
         require(t['status']!='sealed','子站已经封停。',403)
         candidate = str(b.get('code','')).strip().upper()
@@ -237,19 +256,20 @@ def sub_api(handler,path,method,q,b,t):
 
 
 def gateway(path,method,token,b,t):
+    require(t['scope'] == 'demo', '当前预览仅支持演示租户的网关调用。', 503)
     key=next((k for k in DB['keys'] if k['tenant_id']==t['id'] and k['key']==token and k['status']=='active'),None)
     require(key is not None,'演示密钥无效或不属于本站。',401)
     require(status(t)=='active','子站主余额不足或处于停服状态。',402)
     u=next(x for x in clients(t) if x['id']==key['user_id'])
-    g=next((g for g in t['groups'] if g['id']==key['group_id']),None)
-    require(g is not None,'分组不可用。',403)
+    g=next((g for g in live_demo_groups(t) if g['id']==key['group_id']),None)
+    require(g is not None and g['available'], '分组当前不可用。', 403)
     model=MODELS.get(g['platform'],'gpt-5.2')
     if path == '/v1/models' and method=='GET':
         return dict(object='list',data=[dict(id=model,object='model',owned_by='local-preview')])
     require(method=='POST' and path in ('/v1/chat/completions','/v1/messages') and not b.get('stream'),
             '预览仅支持非流式模拟调用。',400)
     require(b.get('model')==model,'此模型不在密钥分组内。',404)
-    charge(t,u,key,.01,model,stamp(),100)
+    charge(t,u,key,g,.01,model,stamp(),100)
     save()
     content='本地模拟响应。此次调用只更新演示用量及两笔演示扣费。'
     if path=='/v1/messages':

@@ -62,6 +62,7 @@
       </button>
     </div>
 
+    <div v-if="site.mode === 'demo' && isAdmin && !isDockCollapsed" class="dock-preview-space">{{ dockText.management }}</div>
     <nav ref="sidebarNavRef" class="sidebar-nav dock-nav">
       <section
         v-for="section in visibleNavSections"
@@ -275,7 +276,9 @@ const sidebarNavRef = ref<HTMLElement | null>(null)
 let mobileReturnFocus: HTMLElement | null = null
 const isDark = ref(document.documentElement.classList.contains('dark'))
 
-const homePath = computed(() => (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
+const homePath = computed(() => site.mode === 'demo'
+  ? (isAdmin.value ? '/admin/resellers' : '/reseller')
+  : (isAdmin.value ? '/admin/dashboard' : '/dashboard'))
 
 type NavigationSpace = 'admin' | 'personal'
 interface NavigationSection {
@@ -853,6 +856,29 @@ function channelNavItems(): NavItem[] {
 //
 // 条目顺序：密钥 → 用量 → 可用渠道 → 渠道状态 → 订阅/支付 → 兑换/资料。
 // 可用渠道紧挨渠道状态之上，让用户"先看自己能用什么、再看对应状态"。
+function resellerNav(): NavItem {
+  return {
+    path: '/reseller', label: '代理', icon: GlobeIcon, expandOnly: true,
+    children: tenant.value ? [
+      { path: '/reseller/overview', label: '总览' },
+      { path: '/reseller/finance', label: '财务' },
+      { path: '/reseller/domain', label: '域名' },
+      { path: '/reseller/pricing', label: '定价' },
+      { path: '/reseller/settings', label: '店铺设置' }
+    ] : undefined
+  }
+}
+
+const resellerAdminNav: NavItem = {
+  path: '/admin/resellers', label: '代理管理', icon: UsersIcon, expandOnly: true,
+  children: [
+    { path: '/admin/resellers', label: '代理列表' },
+    { path: '/admin/resellers/detail', label: '代理详情' },
+    { path: '/admin/resellers/codes', label: '发码' },
+    { path: '/admin/resellers/stats', label: '全局统计' }
+  ]
+}
+
 function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   const items: NavItem[] = []
   if (withDashboard) {
@@ -879,6 +905,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/lottery', label: t('nav.lottery'), icon: TrophyIcon },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/profile', label: t('nav.profile'), icon: UserIcon },
+    ...(hasPanel.value && !isAdmin.value ? [resellerNav()] : []),
     { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP },
     ...customMenuItemsForUser.value.map(customMenuNavigation),
   )
@@ -981,6 +1008,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: ShieldIcon, hideInSimpleMode: true }
   ]
 
+  if (hasPanel.value && isAdmin.value) baseItems.push(resellerAdminNav)
   const visible = applyFeatureFlags(baseItems)
 
   // 简易模式保留监控配置，不展开渠道定价、订阅等完整管理菜单。
@@ -1032,7 +1060,7 @@ function groupNavigation(
 const managementSections = computed(() => groupNavigation(adminNavItems.value, [
   { id: 'overview', label: dockText.value.overview, paths: ['/admin/dashboard', '/admin/ops', '/admin/usage'] },
   { id: 'resources', label: dockText.value.resources, paths: ['/admin/users', '/admin/groups', '/admin/model-prices', '/admin/accounts', '/admin/hosted-accounts', '/admin/account-scheduler', '/admin/upstream-monitor', '/admin/channels', '/keys'] },
-  { id: 'operations', label: dockText.value.operations, paths: ['/admin/subscriptions', '/admin/orders', '/admin/redeem', '/admin/promo-codes', '/admin/lottery', '/admin/affiliates'] },
+  { id: 'operations', label: dockText.value.operations, paths: ['/admin/subscriptions', '/admin/orders', '/admin/redeem', '/admin/promo-codes', '/admin/lottery', '/admin/affiliates', '/admin/resellers'] },
   { id: 'system', label: dockText.value.system, paths: ['/admin/announcements', '/admin/proxies', '/admin/plugins', '/admin/risk-control', '/admin/audit-logs', '/admin/settings'] }
 ], 'admin'))
 
@@ -1040,31 +1068,8 @@ const personalSections = computed(() => groupNavigation(isAdmin.value ? personal
   { id: 'overview', label: dockText.value.overview, paths: ['/dashboard'] },
   { id: 'work', label: dockText.value.work, paths: ['/model-plaza', '/agent', '/keys', '/usage', '/available-channels', '/monitor'] },
   { id: 'image', label: dockText.value.image, paths: ['/image-playground', '/image-studio', '/batch-image'] },
-  { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile'] }
+  { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile', '/reseller'] }
 ], 'personal'))
-
-const resellerSection = computed((): NavigationSection => {
-  const items: NavItem[] = [{
-    path: '/reseller', label: '代理', icon: GlobeIcon, expandOnly: true,
-    children: tenant.value ? [
-      { path: '/reseller/overview', label: '总览' },
-      { path: '/reseller/finance', label: '财务' },
-      { path: '/reseller/domain', label: '域名' },
-      { path: '/reseller/pricing', label: '定价' },
-      { path: '/reseller/settings', label: '店铺设置' }
-    ] : undefined
-  }]
-  if (isAdmin.value) items.push({
-    path: '/admin/resellers', label: '管理', icon: UsersIcon, expandOnly: true,
-    children: [
-      { path: '/admin/resellers', label: '代理列表' },
-      { path: '/admin/resellers/detail', label: '代理详情' },
-      { path: '/admin/resellers/codes', label: '发码' },
-      { path: '/admin/resellers/stats', label: '全局统计' }
-    ]
-  })
-  return { id: 'resellers', label: '代理分售', items }
-})
 
 const visibleNavSections = computed((): NavigationSection[] => {
   if (isStorefront.value) return [{ id: 'customer', label: dockText.value.work, items: [
@@ -1073,16 +1078,16 @@ const visibleNavSections = computed((): NavigationSection[] => {
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon },
     { path: '/profile', label: '个人主页', icon: UserIcon }
   ] }]
-  if (site.mode === 'demo') return [resellerSection.value]
+  if (site.mode === 'demo') return (isAdmin.value ? managementSections.value : personalSections.value)
+    .filter(section => section.id === (isAdmin.value ? 'admin-operations' : 'personal-account'))
+    .map(section => ({ ...section, items: section.items.filter(item => item.path === (isAdmin.value ? '/admin/resellers' : '/reseller')) }))
   if (!isAdmin.value && appStore.backendModeEnabled) return []
   let sections = personalSections.value
   if (isAdmin.value) {
     if (tourNavigationExpanded.value) sections = [...managementSections.value, ...personalSections.value]
     else if (authStore.isSimpleMode || navigationSpace.value === 'admin') sections = managementSections.value
   }
-  if (!hasPanel.value) return sections
-  const index = sections[0]?.id.endsWith('-overview') ? 1 : 0
-  return [...sections.slice(0, index), resellerSection.value, ...sections.slice(index)]
+  return sections
 })
 
 function selectNavigationSpace(space: NavigationSpace) {
@@ -1096,7 +1101,6 @@ function selectNavigationSpace(space: NavigationSpace) {
 
 const routeNavigationSpace = computed<NavigationSpace>(() => {
   if (!canSwitchSpaces.value) return 'admin'
-  if (isActive('/reseller')) return 'personal'
   const isManagementRoute = adminNavItems.value.some((item) => isActive(item.path))
   const isPersonalRoute = personalNavItems.value.some((item) => isActive(item.path))
   return isManagementRoute || !isPersonalRoute ? 'admin' : 'personal'
@@ -1385,4 +1389,5 @@ onBeforeUnmount(() => {
   width: 1.25rem;
   height: 1.25rem;
 }
+.dock-preview-space { margin: 0 16px 3px; padding: 9px 10px; font-size: 13px; font-weight: 650; color: var(--workspace-ink); border-bottom: 1px solid var(--workspace-divider); }
 </style>
