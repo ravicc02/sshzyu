@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"math"
 	"strings"
 
@@ -17,6 +18,8 @@ var ErrUsageBillingRequestConflict = errors.New("usage billing request fingerpri
 
 // UsageBillingCommand describes one billable request that must be applied at most once.
 type UsageBillingCommand struct {
+	ResellerQuote      *reseller.Quote
+	OfficialCost       float64
 	RequestID          string
 	APIKeyID           int64
 	RequestFingerprint string
@@ -145,6 +148,9 @@ func buildUsageBillingFingerprint(c *UsageBillingCommand) string {
 		c.APIKeyRateLimitCost,
 		c.AccountQuotaCost,
 	)
+	if q := c.ResellerQuote; q != nil {
+		raw += fmt.Sprintf("|tenant:%d:%d:%d:%s:%s:%.10f", q.TenantID, q.OwnerID, q.GroupID, q.Take.String(), q.Retail.String(), c.OfficialCost)
+	}
 	if payloadHash := strings.TrimSpace(c.RequestPayloadHash); payloadHash != "" {
 		raw += "|" + payloadHash
 	}

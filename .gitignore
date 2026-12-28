@@ -150,3 +150,6 @@ sshzyu-media-skills/evaluations/runs/2026-11-18-*/
 # 2026-12-05 codex 号池 key 批量测试与本地代理：含明文 APIKEY、余额与熔断状态，
 # 属敏感凭据，仅本地保留，禁止入库
 codex hao/
+
+# Local DNS records for the acceptance environment.
+/deploy/reseller/local-zone/

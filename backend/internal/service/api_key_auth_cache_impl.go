@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 30 // v30: merged v29s — per-key model restrictions, token quotas, privacy scheduling, group force_openai_ultrafast, and group image_price_8k
+const apiKeyAuthSnapshotVersion = 31 // v30: merged v29s — per-key model restrictions, token quotas, privacy scheduling, group force_openai_ultrafast, and group image_price_8k
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -357,6 +357,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		RateLimit1dTokens: apiKey.RateLimit1dTokens,
 		RateLimit7dTokens: apiKey.RateLimit7dTokens,
 		User: APIKeyAuthUserSnapshot{
+			TenantID:                   apiKey.User.TenantID,
 			ID:                         apiKey.User.ID,
 			Status:                     apiKey.User.Status,
 			Role:                       apiKey.User.Role,
@@ -483,6 +484,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 		RateLimit1dTokens: snapshot.RateLimit1dTokens,
 		RateLimit7dTokens: snapshot.RateLimit7dTokens,
 		User: &User{
+			TenantID:                    snapshot.User.TenantID,
 			ID:                          snapshot.User.ID,
 			Status:                      snapshot.User.Status,
 			Role:                        snapshot.User.Role,

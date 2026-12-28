@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"html"
 	"log/slog"
 	"math"
@@ -566,6 +567,13 @@ func (s *APIKeyService) incrementAPIKeyErrorCount(ctx context.Context, userID in
 // 对于订阅类型分组：检查用户是否有有效订阅
 // 对于标准类型分组：使用原有的 AllowedGroups 和 IsExclusive 逻辑
 func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group *Group) bool {
+	if user.TenantID != reseller.ID(ctx) {
+		return false
+	}
+	if user.TenantID > 0 {
+		scope := reseller.From(ctx)
+		return scope.Store != nil && scope.Store.CheckGroup(ctx, user.TenantID, group.ID)
+	}
 	// 订阅类型分组：需要有效订阅
 	if group.IsSubscriptionType() {
 		_, err := s.userSubRepo.GetActiveByUserIDAndGroupID(ctx, user.ID, group.ID)
@@ -577,6 +585,9 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 
 // Create 创建API Key
 func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIKeyRequest) (*APIKey, error) {
+	if reseller.ID(ctx) > 0 && req.GroupID == nil {
+		return nil, ErrGroupNotAllowed
+	}
 	if err := validateCreateAPIKeyRequest(req); err != nil {
 		return nil, err
 	}
@@ -960,6 +971,43 @@ func (s *APIKeyService) GetByID(ctx context.Context, id int64) (*APIKey, error) 
 
 // GetByKey 根据Key字符串获取API Key（用于认证）
 func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, error) {
+	k, err := s.lookupByKey(ctx, key)
+	if err != nil || k == nil {
+		return k, err
+	}
+	scope := reseller.From(ctx)
+	if k.User == nil {
+		if scope.Site.ID != 0 {
+			return nil, ErrAPIKeyNotFound
+		}
+		return k, nil
+	}
+	if k.User.TenantID != scope.Site.ID {
+		return nil, ErrAPIKeyNotFound
+	}
+	if scope.Site.ID == 0 {
+		return k, nil
+	}
+	if scope.Store == nil || k.GroupID == nil || k.Group == nil {
+		return nil, ErrAPIKeyNotFound
+	}
+	quote, err := scope.Store.Quote(ctx, scope.Site.ID, k.UserID, k.ID, *k.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	// Never install a request-specific quote in the shared key snapshot.
+	copyKey := *k
+	user := *k.User
+	group := *k.Group
+	group.RateMultiplier = quote.Retail.InexactFloat64()
+	user.AllowedGroups = []int64{group.ID}
+	copyKey.User = &user
+	copyKey.Group = &group
+	copyKey.ResellerQuote = quote
+	return &copyKey, nil
+}
+
+func (s *APIKeyService) lookupByKey(ctx context.Context, key string) (*APIKey, error) {
 	// 非 UTF-8 的 key 不可能存在（生成和自定义的 key 都是 ASCII），且 Postgres 会以
 	// invalid byte sequence 拒绝该参数；直接按不存在处理，避免返回 500。
 	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || !utf8.ValidString(key) {
@@ -1352,6 +1400,23 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 		return nil, fmt.Errorf("list active groups: %w", err)
 	}
 
+	if user.TenantID != reseller.ID(ctx) {
+		return nil, ErrGroupNotAllowed
+	}
+	if scope := reseller.From(ctx); scope.Site.ID > 0 {
+		prices, err := scope.Store.CustomerRates(ctx, scope.Site.ID)
+		if err != nil {
+			return nil, err
+		}
+		available := make([]Group, 0, len(prices))
+		for _, g := range allGroups {
+			if price, ok := prices[g.ID]; ok {
+				g.RateMultiplier = price
+				available = append(available, g)
+			}
+		}
+		return available, nil
+	}
 	// 获取用户的所有有效订阅
 	activeSubscriptions, err := s.userSubRepo.ListActiveByUserID(ctx, userID)
 	if err != nil {
@@ -1403,6 +1468,20 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 	if err != nil {
 		return nil, false, fmt.Errorf("get user: %w", err)
 	}
+	if scope := reseller.From(ctx); scope.Site.ID > 0 {
+		if user.TenantID != scope.Site.ID {
+			return nil, true, ErrGroupNotAllowed
+		}
+		rates, err := scope.Store.CustomerRates(ctx, scope.Site.ID)
+		if err != nil {
+			return nil, true, err
+		}
+		allowed := make(map[int64]struct{}, len(rates))
+		for id := range rates {
+			allowed[id] = struct{}{}
+		}
+		return allowed, true, nil
+	}
 	allowed := make(map[int64]struct{}, len(user.AllowedGroups))
 	for _, id := range user.AllowedGroups {
 		allowed[id] = struct{}{}
@@ -1420,6 +1499,9 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 // GetUserGroupRates 获取用户的专属分组倍率配置
 // 返回 map[groupID]rateMultiplier
 func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID int64) (map[int64]float64, error) {
+	if scope := reseller.From(ctx); scope.Site.ID > 0 {
+		return scope.Store.CustomerRates(ctx, scope.Site.ID)
+	}
 	if s.userGroupRateRepo == nil {
 		return nil, nil
 	}

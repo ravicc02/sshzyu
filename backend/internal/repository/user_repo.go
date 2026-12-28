@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"sort"
 	"strings"
 	"time"
@@ -142,6 +143,7 @@ func (r *userRepository) create(ctx context.Context, userIn *service.User, guard
 	}
 
 	created, err := txClient.User.Create().
+		SetNillableTenantID(reseller.Ref(reseller.ID(ctx))).
 		SetEmail(userIn.Email).
 		SetUsername(userIn.Username).
 		SetNotes(userIn.Notes).
@@ -213,7 +215,7 @@ func (r *userRepository) GetByIDIncludeDeleted(ctx context.Context, id int64) (*
 
 func (r *userRepository) GetByEmail(ctx context.Context, email string) (*service.User, error) {
 	matches, err := r.client.User.Query().
-		Where(userEmailLookupPredicate(email)).
+		Where(userEmailLookupPredicate(email), tenantEmailScope(ctx)).
 		Order(dbent.Asc(dbuser.FieldID)).
 		All(ctx)
 	if err != nil {
@@ -290,6 +292,9 @@ func (r *userRepository) Update(ctx context.Context, userIn *service.User, field
 	existing, err := clientFromContext(txCtx, txClient).User.Get(txCtx, userIn.ID)
 	if err != nil {
 		return translatePersistenceError(err, service.ErrUserNotFound, nil)
+	}
+	if existing.TenantID != nil && fields.Email && reseller.ID(txCtx) != *existing.TenantID {
+		return service.ErrUserNotFound
 	}
 	oldEmail := existing.Email
 
@@ -394,7 +399,7 @@ func ensureEmailAuthIdentityWithClient(ctx context.Context, client *dbent.Client
 	if err := client.AuthIdentity.Create().
 		SetUserID(userID).
 		SetProviderType("email").
-		SetProviderKey("email").
+		SetProviderKey(reseller.EmailNamespace(ctx)).
 		SetProviderSubject(subject).
 		SetVerifiedAt(time.Now().UTC()).
 		SetMetadata(map[string]any{"source": source}).
@@ -413,7 +418,7 @@ func ensureEmailAuthIdentityWithClient(ctx context.Context, client *dbent.Client
 	identity, err := client.AuthIdentity.Query().
 		Where(
 			authidentity.ProviderTypeEQ("email"),
-			authidentity.ProviderKeyEQ("email"),
+			authidentity.ProviderKeyEQ(reseller.EmailNamespace(ctx)),
 			authidentity.ProviderSubjectEQ(subject),
 		).
 		Only(ctx)
@@ -444,7 +449,7 @@ func replaceEmailAuthIdentityWithClient(ctx context.Context, client *dbent.Clien
 		Where(
 			authidentity.UserIDEQ(userID),
 			authidentity.ProviderTypeEQ("email"),
-			authidentity.ProviderKeyEQ("email"),
+			authidentity.ProviderKeyEQ(reseller.EmailNamespace(ctx)),
 			authidentity.ProviderSubjectEQ(oldSubject),
 		).
 		Exec(ctx)
@@ -1218,7 +1223,7 @@ func (r *userRepository) BatchUpdateLimits(ctx context.Context, userIDs []int64,
 }
 
 func (r *userRepository) ExistsByEmail(ctx context.Context, email string) (bool, error) {
-	return r.client.User.Query().Where(userEmailLookupPredicate(email)).Exist(ctx)
+	return r.client.User.Query().Where(userEmailLookupPredicate(email), tenantEmailScope(ctx)).Exist(ctx)
 }
 
 // emailAliasCandidateLimit 限制一次别名查重最多取回的候选行数。探针都以去点后的
@@ -1254,7 +1259,7 @@ func emailAliasOwnerIDWithClient(ctx context.Context, client *dbent.Client, emai
 		)
 	}
 	candidates, err := client.User.Query().
-		Where(dbuser.Or(preds...)).
+		Where(dbuser.Or(preds...), tenantEmailScope(ctx)).
 		Limit(emailAliasCandidateLimit).
 		Select(dbuser.FieldID, dbuser.FieldEmail).
 		All(ctx)
@@ -1377,7 +1382,7 @@ func ensureNormalizedEmailAvailableWithClient(ctx context.Context, client *dbent
 	}
 
 	matches, err := client.User.Query().
-		Where(userEmailLookupPredicate(email)).
+		Where(userEmailLookupPredicate(email), tenantEmailScope(ctx)).
 		All(ctx)
 	if err != nil {
 		return err
@@ -1388,6 +1393,13 @@ func ensureNormalizedEmailAvailableWithClient(ctx context.Context, client *dbent
 		}
 	}
 	return nil
+}
+
+func tenantEmailScope(ctx context.Context) predicate.User {
+	if tid := reseller.ID(ctx); tid > 0 {
+		return dbuser.TenantIDEQ(tid)
+	}
+	return dbuser.TenantIDIsNil()
 }
 
 func userEmailLookupPredicate(email string) predicate.User {
@@ -1435,7 +1447,7 @@ func countUsersByEmailDomainWithClient(ctx context.Context, client *dbent.Client
 	if client == nil || domain == "" {
 		return 0, nil
 	}
-	return client.User.Query().Where(userEmailDomainPredicate(domain)).Count(ctx)
+	return client.User.Query().Where(userEmailDomainPredicate(domain), tenantEmailScope(ctx)).Count(ctx)
 }
 
 func userEmailDomainPredicate(domain string) predicate.User {
@@ -1615,6 +1627,7 @@ func applyUserEntityToService(dst *service.User, src *dbent.User) {
 		return
 	}
 	dst.ID = src.ID
+	dst.TenantID = reseller.Value(src.TenantID)
 	dst.SignupSource = src.SignupSource
 	dst.LastLoginAt = src.LastLoginAt
 	dst.LastActiveAt = src.LastActiveAt

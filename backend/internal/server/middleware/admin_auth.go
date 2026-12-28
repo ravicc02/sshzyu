@@ -185,6 +185,10 @@ func validateJWTForAdmin(
 	}
 
 	// 从数据库获取用户
+	if claims.TenantID != 0 {
+		AbortWithError(c, 403, "FORBIDDEN", "Tenant users cannot access platform administration")
+		return false
+	}
 	user, err := userService.GetByID(c.Request.Context(), claims.UserID)
 	if err != nil {
 		if errors.Is(err, service.ErrUserNotFound) {

@@ -3,9 +3,12 @@ package server
 
 import (
 	"context"
+	"database/sql"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"log"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -43,6 +46,8 @@ func ProvideRouter(
 	settingService *service.SettingService,
 	compositeResolver *service.CompositeRouteResolver,
 	redisClient *redis.Client,
+	db *sql.DB,
+	billing *service.BillingCacheService,
 ) *gin.Engine {
 	if cfg.Server.Mode == "release" {
 		gin.SetMode(gin.ReleaseMode)
@@ -88,7 +93,18 @@ func ProvideRouter(
 		service.SetWebSearchManager(websearch.NewManager(configs, redisClient))
 	})
 
-	return SetupRouter(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient)
+	store := reseller.New(db, redisClient)
+	if base, err := url.Parse(cfg.Server.FrontendURL); err == nil && base.Hostname() != "" {
+		store.MainHosts[reseller.Host(base.Hostname())] = true
+	}
+	store.Invalidate = func(ctx context.Context, uid int64) {
+		_ = billing.InvalidateUserBalance(ctx, uid)
+		apiKeyService.InvalidateAuthCacheByUserID(ctx, uid)
+	}
+	if err := store.StartTLS(); err != nil {
+		log.Fatalf("reseller TLS configuration: %v", err)
+	}
+	return SetupRouter(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient, store)
 }
 
 func configureTrustedProxies(r *gin.Engine, cfg config.ServerConfig) {

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"sync"
 	"time"
 
@@ -17,6 +18,7 @@ const (
 
 // EmailTask 邮件发送任务
 type EmailTask struct {
+	TenantID int64
 	Email    string
 	SiteName string
 	TaskType string // "verify_code" or "password_reset"
@@ -81,6 +83,7 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
+	ctx = reseller.WithScope(ctx, reseller.Scope{Site: reseller.Site{ID: task.TenantID}})
 	switch task.TaskType {
 	case TaskTypeVerifyCode:
 		if err := s.emailService.SendVerifyCode(ctx, task.Email, task.SiteName, task.Locale); err != nil {
@@ -101,7 +104,10 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 
 // EnqueueVerifyCode 将验证码发送任务加入队列
 func (s *EmailQueueService) EnqueueVerifyCode(email, siteName string, locale ...string) error {
-	task := EmailTask{
+	return s.EnqueueScopedVerifyCode(0, email, siteName, locale...)
+}
+func (s *EmailQueueService) EnqueueScopedVerifyCode(tenantID int64, email, siteName string, locale ...string) error {
+	task := EmailTask{TenantID: tenantID,
 		Email:    email,
 		SiteName: siteName,
 		TaskType: TaskTypeVerifyCode,

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"net/mail"
 	"strconv"
 	"strings"
@@ -58,6 +59,7 @@ const refreshTokenPrefix = "rt_"
 
 // JWTClaims JWT载荷数据
 type JWTClaims struct {
+	TenantID     int64  `json:"tenant_id,omitempty"`
 	UserID       int64  `json:"user_id"`
 	Email        string `json:"email"`
 	Role         string `json:"role"`
@@ -180,9 +182,12 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 	if isReservedEmail(email) {
 		return "", nil, ErrEmailReserved
 	}
+	if scope := reseller.From(ctx); scope.Site.Status == "sealed" {
+		return "", nil, ErrRegDisabled
+	}
 	// 检查是否需要邀请码
 	var invitationRedeemCode *RedeemCode
-	if s.settingService != nil && s.settingService.IsInvitationCodeEnabled(ctx) {
+	if reseller.ID(ctx) == 0 && s.settingService != nil && s.settingService.IsInvitationCodeEnabled(ctx) {
 		if invitationCode == "" {
 			return "", nil, ErrInvitationCodeRequired
 		}
@@ -237,6 +242,11 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 	}
 
 	grantPlan := s.resolveSignupGrantPlan(ctx, "email")
+	if reseller.ID(ctx) > 0 {
+		grantPlan.Balance = 0
+		grantPlan.Subscriptions = nil
+		grantPlan.PlatformQuotas = nil
+	}
 
 	// 新用户默认 RPM（0 = 不限制）。注册时写入，后续作为用户级兜底。
 	var defaultRPMLimit int
@@ -268,6 +278,10 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 			logger.LegacyPrintf("service.auth", "[Auth] Database error creating user: %v", err)
 			return "", nil, ErrServiceUnavailable
 		}
+	}
+	if reseller.ID(ctx) > 0 {
+		token, err := s.GenerateToken(ctx, user)
+		return token, user, err
 	}
 	s.postAuthUserBootstrap(ctx, user, "email", true)
 	s.assignSubscriptions(ctx, user.ID, grantPlan.Subscriptions, "auto assigned by signup defaults")
@@ -392,7 +406,7 @@ func (s *AuthService) SendVerifyCodeAsync(ctx context.Context, email string, loc
 
 	// 异步发送
 	logger.LegacyPrintf("service.auth", "[Auth] Enqueueing verify code for: %s", email)
-	if err := s.emailQueueService.EnqueueVerifyCode(email, siteName, firstEmailLocale(locale)); err != nil {
+	if err := s.emailQueueService.EnqueueScopedVerifyCode(reseller.ID(ctx), email, siteName, firstEmailLocale(locale)); err != nil {
 		logger.LegacyPrintf("service.auth", "[Auth] Failed to enqueue: %v", err)
 		return nil, fmt.Errorf("enqueue verify code: %w", err)
 	}
@@ -1456,6 +1470,7 @@ func (s *AuthService) generateAccessToken(user *User, sessionID, bindingHash str
 	}
 
 	claims := &JWTClaims{
+		TenantID:     user.TenantID,
 		UserID:       user.ID,
 		Email:        user.Email,
 		Role:         user.Role,
@@ -1512,6 +1527,9 @@ func (s *AuthService) RefreshToken(ctx context.Context, oldTokenString string) (
 
 	// 获取最新的用户信息
 	user, err := s.userRepo.GetByID(ctx, claims.UserID)
+	if err == nil && (user.TenantID != claims.TenantID || claims.TenantID != reseller.ID(ctx)) {
+		return "", ErrInvalidToken
+	}
 	if err != nil {
 		if errors.Is(err, ErrUserNotFound) {
 			return "", ErrInvalidToken
@@ -1774,6 +1792,7 @@ func (s *AuthService) generateRefreshToken(ctx context.Context, user *User, fami
 	ttl := time.Duration(s.cfg.JWT.RefreshTokenExpireDays) * 24 * time.Hour
 
 	data := &RefreshTokenData{
+		TenantID:     user.TenantID,
 		UserID:       user.ID,
 		TokenVersion: resolvedTokenVersion(user),
 		FamilyID:     familyID,
@@ -1819,6 +1838,9 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 
 	// 获取Token数据
 	data, err := s.refreshTokenCache.GetRefreshToken(ctx, tokenHash)
+	if err == nil && (data == nil || data.TenantID != reseller.ID(ctx)) {
+		return nil, ErrRefreshTokenInvalid
+	}
 	if err != nil {
 		if errors.Is(err, ErrRefreshTokenNotFound) {
 			// Token不存在，可能是已被使用（Token轮转）或已过期
@@ -1838,6 +1860,9 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 
 	// 获取用户信息
 	user, err := s.userRepo.GetByID(ctx, data.UserID)
+	if err == nil && user.TenantID != data.TenantID {
+		return nil, ErrRefreshTokenInvalid
+	}
 	if err != nil {
 		if errors.Is(err, ErrUserNotFound) {
 			// 用户已删除，撤销整个Token家族
@@ -1904,6 +1929,12 @@ func (s *AuthService) RevokeRefreshToken(ctx context.Context, refreshToken strin
 	}
 
 	tokenHash := hashToken(refreshToken)
+	if From := reseller.From(ctx); From.Store != nil {
+		data, err := s.refreshTokenCache.GetRefreshToken(ctx, tokenHash)
+		if err != nil || data == nil || data.TenantID != From.Site.ID {
+			return ErrRefreshTokenInvalid
+		}
+	}
 	return s.refreshTokenCache.DeleteRefreshToken(ctx, tokenHash)
 }
 

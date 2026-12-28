@@ -88,7 +88,7 @@ deploy/redis_data/
 deploy/local-run-logs/
 # Local-only service safety overrides are not release inputs.
 deploy/docker-compose.local-safety.yml
-deploy/reseller-preview/
+deploy/reseller/local-zone/
 artifacts/
 # Host executable is not a Linux image build input.
 backend/server.exe

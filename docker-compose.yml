@@ -9,7 +9,7 @@
 #
 # 服务：
 #   sshzyu-ui  → nginx :8080  前端界面 + 文档站点 + API 反向代理
-#   sub2api    → 后端 :8081   由本地源码构建（不拉取任何远程业务镜像）
+#   sub2api    → 内部 Go 后端，8081 与 8080 均由本地站点接入，8443 为子站 HTTPS
 #   postgres   → 数据库
 #   redis      → 缓存
 #
@@ -29,6 +29,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:80"
+      - "127.0.0.1:8081:80"
     volumes:
       - ./ui:/opt/sshzyu-ui:ro
       - ./docs:/opt/sshzyu-docs:ro
@@ -60,11 +61,17 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "${BIND_HOST:-127.0.0.1}:${SERVER_PORT:-8081}:8080"
+      - "127.0.0.1:8443:8443"
     volumes:
       - ./deploy/data:/app/data:Z
     environment:
       - AUTO_SETUP=true
+      - RESELLER_TLS_ADDR=:8443
+      - RESELLER_TLS_UPSTREAM=http://sshzyu-ui:81
+      - RESELLER_TLS_DIR=/app/data/reseller-tls
+      - RESELLER_LOCAL_CA=1
+      - RESELLER_CNAME_TARGET=edge.localhost
+      - RESELLER_ACME=0
       - SERVER_HOST=0.0.0.0
       - SERVER_PORT=8080
       - SERVER_MODE=${SERVER_MODE:-release}

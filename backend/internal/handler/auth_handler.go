@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"log/slog"
 	"strings"
 	"sync"
@@ -116,6 +117,10 @@ func (h *AuthHandler) respondWithTokenPair(c *gin.Context, user *service.User) {
 }
 
 func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user *service.User) {
+	if user != nil && user.TenantID != reseller.ID(c.Request.Context()) {
+		response.Unauthorized(c, "账号不属于当前站点")
+		return
+	}
 	if err := ensureLoginUserActive(user); err != nil {
 		response.ErrorFrom(c, err)
 		return

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"log/slog"
 	"strings"
 	"time"
@@ -165,6 +166,7 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 		WithUser(func(q *dbent.UserQuery) {
 			q.Select(
 				user.FieldID,
+				user.FieldTenantID,
 				user.FieldEmail,
 				user.FieldUsername,
 				user.FieldStatus,
@@ -1131,6 +1133,7 @@ func userEntityToService(u *dbent.User) *service.User {
 		return nil
 	}
 	out := &service.User{
+		TenantID:                   reseller.Value(u.TenantID),
 		ID:                         u.ID,
 		Email:                      u.Email,
 		Username:                   u.Username,

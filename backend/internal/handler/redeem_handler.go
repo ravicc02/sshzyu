@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"strconv"
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
@@ -53,12 +56,42 @@ func (h *RedeemHandler) Redeem(c *gin.Context) {
 		return
 	}
 
+	ctx := c.Request.Context()
+	scope := reseller.From(ctx)
+	var successful func()
+	if scope.Store != nil {
+		var err error
+		successful, err = scope.Store.ReserveAttempt(ctx, subject.UserID, ip.GetClientIP(c))
+		if err != nil {
+			response.Error(c, 429, reseller.ErrLocked.Message)
+			return
+		}
+	}
+	if scope.Site.ID > 0 {
+		result, err := scope.Store.Redeem(ctx, scope.Site.ID, subject.UserID, req.Code)
+		if err != nil {
+			var re *reseller.Error
+			if errors.As(err, &re) {
+				response.Error(c, re.Status, re.Message)
+			} else {
+				response.InternalError(c, "兑换失败，请稍后重试。")
+			}
+			return
+		}
+		successful()
+		b := result.Balance.InexactFloat64()
+		response.Success(c, RedeemResponse{Message: "兑换成功", Type: "balance", Value: result.Value.InexactFloat64(), NewBalance: &b})
+		return
+	}
 	result, err := h.redeemService.Redeem(c.Request.Context(), subject.UserID, req.Code)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
 
+	if successful != nil {
+		successful()
+	}
 	response.Success(c, dto.RedeemCodeFromService(result).Localized(c.GetHeader("Accept-Language")))
 }
 

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"html"
 	"net/http"
 	"strings"
@@ -43,6 +44,24 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		return
 	}
 
+	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
+		site := scope.Site
+		scheme := "https"
+		if c.Request.TLS == nil && c.GetHeader("X-Forwarded-Proto") != "https" {
+			scheme = "http"
+		}
+		response.Success(c, dto.PublicSettings{
+			SiteName: site.Brand.Name, SiteLogo: site.Brand.Logo, ContactInfo: site.Brand.Contact(), APIBaseURL: scheme + "://" + c.Request.Host,
+			RegistrationEnabled: settings.RegistrationEnabled && site.Status != "sealed", EmailVerifyEnabled: settings.EmailVerifyEnabled,
+			RegistrationEmailSuffixWhitelist: settings.RegistrationEmailSuffixWhitelist, RegistrationEmailDomainQuotaEnabled: settings.RegistrationEmailDomainQuotaEnabled,
+			TurnstileEnabled: settings.TurnstileEnabled, TurnstileSiteKey: settings.TurnstileSiteKey,
+			TencentCaptchaEnabled: settings.TencentCaptchaEnabled, TencentCaptchaAppID: settings.TencentCaptchaAppID, TencentCaptchaRegion: settings.TencentCaptchaRegion,
+			AliyunCaptchaEnabled: settings.AliyunCaptchaEnabled, AliyunCaptchaSceneID: settings.AliyunCaptchaSceneID, AliyunCaptchaPrefix: settings.AliyunCaptchaPrefix, AliyunCaptchaRegion: settings.AliyunCaptchaRegion,
+			TableDefaultPageSize: settings.TableDefaultPageSize, TablePageSizeOptions: settings.TablePageSizeOptions, HideCcsImportButton: true,
+			ServerTimezone: timezone.Name(), ServerUTCOffset: timezone.UTCOffset(), AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+		})
+		return
+	}
 	response.Success(c, dto.PublicSettings{
 		RegistrationEnabled:                 settings.RegistrationEnabled,
 		EmailVerifyEnabled:                  settings.EmailVerifyEnabled,

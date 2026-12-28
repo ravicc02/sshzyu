@@ -252,7 +252,7 @@ func (s *AnnouncementService) ListForUser(ctx context.Context, userID int64, unr
 		if !a.IsActiveAt(now) {
 			continue
 		}
-		if !a.Targeting.Matches(user.Balance, activeGroupIDs) {
+		if (a.Targeting.RecipientID != 0 && a.Targeting.RecipientID != user.ID) || !a.Targeting.Matches(user.Balance, activeGroupIDs) {
 			continue
 		}
 		visible = append(visible, a)
@@ -324,7 +324,7 @@ func (s *AnnouncementService) MarkRead(ctx context.Context, userID, announcement
 		activeGroupIDs[activeSubs[i].GroupID] = struct{}{}
 	}
 
-	if !a.Targeting.Matches(user.Balance, activeGroupIDs) {
+	if (a.Targeting.RecipientID != 0 && a.Targeting.RecipientID != user.ID) || !a.Targeting.Matches(user.Balance, activeGroupIDs) {
 		return ErrAnnouncementNotFound
 	}
 
@@ -388,7 +388,7 @@ func (s *AnnouncementService) ListUserReadStatus(
 			Email:    u.Email,
 			Username: u.Username,
 			Balance:  u.Balance,
-			Eligible: domain.AnnouncementTargeting(ann.Targeting).Matches(u.Balance, activeGroupIDs),
+			Eligible: (ann.Targeting.RecipientID == 0 || ann.Targeting.RecipientID == u.ID) && domain.AnnouncementTargeting(ann.Targeting).Matches(u.Balance, activeGroupIDs),
 			ReadAt:   ptr,
 		})
 	}

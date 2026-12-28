@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"errors"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -80,6 +81,10 @@ func jwtAuth(
 		}
 
 		// 检查用户状态
+		if claims.TenantID != reseller.ID(c.Request.Context()) || user.TenantID != claims.TenantID {
+			AbortWithError(c, 401, "INVALID_TOKEN", "Invalid token for this site")
+			return
+		}
 		if !user.IsActive() {
 			AbortWithError(c, 401, "USER_INACTIVE", "User account is not active")
 			return

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -188,7 +189,16 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 		}
 	}
 
-	if cmd.BalanceCost > 0 {
+	if cmd.ResellerQuote != nil {
+		if cmd.SubscriptionID != nil || cmd.SubscriptionCost > 0 {
+			return reseller.ErrDenied
+		}
+		remaining, err := reseller.ApplySettlement(ctx, tx, *cmd.ResellerQuote, cmd.UserID, cmd.APIKeyID, cmd.RequestID, cmd.Model, cmd.OfficialCost)
+		if err != nil {
+			return err
+		}
+		result.NewBalance = &remaining
+	} else if cmd.BalanceCost > 0 {
 		newBalance, sufficient, err := deductUsageBillingBalance(ctx, tx, cmd.UserID, cmd.BalanceCost)
 		if err != nil {
 			return err

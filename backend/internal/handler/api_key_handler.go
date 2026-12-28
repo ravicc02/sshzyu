@@ -4,6 +4,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"math"
 	"strconv"
 	"strings"
@@ -199,7 +200,7 @@ func (h *APIKeyHandler) List(c *gin.Context) {
 
 	out := make([]dto.APIKey, 0, len(keys))
 	for i := range keys {
-		out = append(out, *dto.APIKeyFromService(&keys[i]).Localized(c.GetHeader("Accept-Language")))
+		out = append(out, customerKey(c, &keys[i]))
 	}
 	response.Paginated(c, out, result.Total, page, pageSize)
 }
@@ -231,7 +232,7 @@ func (h *APIKeyHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")))
+	response.Success(c, customerKey(c, key))
 }
 
 // Create handles creating a new API key
@@ -423,7 +424,7 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")))
+	response.Success(c, customerKey(c, key))
 }
 
 // Delete handles deleting an API key
@@ -488,4 +489,23 @@ func (h *APIKeyHandler) GetUserGroupRates(c *gin.Context) {
 	}
 
 	response.Success(c, rates)
+}
+
+func customerKey(c *gin.Context, key *service.APIKey) dto.APIKey {
+	out := dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language"))
+	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
+		if len(out.Key) > 12 {
+			out.Key = out.Key[:6] + "…" + out.Key[len(out.Key)-4:]
+		} else {
+			out.Key = "••••"
+		}
+		if out.Group != nil && key.GroupID != nil {
+			if rates, err := scope.Store.CustomerRates(c.Request.Context(), scope.Site.ID); err == nil {
+				out.Group.RateMultiplier = rates[*key.GroupID]
+			} else {
+				out.Group = nil
+			}
+		}
+	}
+	return *out
 }

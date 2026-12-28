@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"github.com/Wei-Shaw/sub2api/pkg/billingid"
 	"log/slog"
 	"strings"
@@ -377,6 +378,7 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 	}
 
 	cmd := &UsageBillingCommand{
+		ResellerQuote: p.APIKey.ResellerQuote, OfficialCost: p.Cost.TotalCost,
 		RequestID:          requestID,
 		APIKeyID:           p.APIKey.ID,
 		UserID:             p.User.ID,
@@ -454,6 +456,22 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		return false, nil
 	}
 
+	// Tenant charges use the same underlying cost as the normal gateway. Both
+	// legs use the immutable admission quote, including in asynchronous workers.
+	if p.User != nil && p.User.TenantID != 0 {
+		if p.APIKey == nil || p.APIKey.ResellerQuote == nil || p.APIKey.ResellerQuote.TenantID != p.User.TenantID || p.Cost == nil || usageLog == nil || p.SimpleModeKeyRateLimitOnly || p.IsSubscriptionBill || requestID == "" || repo == nil {
+			return false, reseller.ErrDenied
+		}
+		q := p.APIKey.ResellerQuote
+		debit, _, _ := q.Amounts(p.Cost.TotalCost)
+		p.Cost.ActualCost = debit.InexactFloat64()
+		usageLog.ActualCost = p.Cost.ActualCost
+		usageLog.RateMultiplier = q.Retail.InexactFloat64()
+		display := usageLog.RateMultiplier
+		usageLog.RateMultiplierWithoutModel = &display
+	} else if p.APIKey != nil && p.APIKey.ResellerQuote != nil {
+		return false, reseller.ErrDenied
+	}
 	cmd := buildUsageBillingCommand(requestID, usageLog, p)
 	if cmd != nil {
 		p.DeductionKey = balanceNotifyDeductionKey(cmd.APIKeyID, cmd.RequestID)
@@ -501,6 +519,14 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		}
 	}
 
+	if q := cmd.ResellerQuote; q != nil {
+		if deps.billingCacheService != nil {
+			_ = deps.billingCacheService.InvalidateUserBalance(billingCtx, q.OwnerID)
+		}
+		if invalidator, ok := p.APIKeyService.(interface{ InvalidateAuthCacheByUserID(context.Context, int64) }); ok {
+			invalidator.InvalidateAuthCacheByUserID(billingCtx, q.OwnerID)
+		}
+	}
 	finalizePostUsageBilling(billingCtx, p, deps, result)
 	return true, nil
 }

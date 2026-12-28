@@ -1,0 +1,23 @@
+# Isolated mail delivery and authoritative DNS for a local acceptance run only.
+services:
+  sub2api:
+    environment:
+      RESELLER_DNS_SERVER: reseller-dns:53
+      SUB2API_LOCAL_SMTP_RELAY: reseller-mail:1025
+    depends_on:
+      reseller-mail:
+        condition: service_started
+      reseller-dns:
+        condition: service_started
+  reseller-dns:
+    image: coredns/coredns:1.12.1
+    command: ["-conf", "/etc/reseller/Corefile"]
+    volumes:
+      - ./deploy/reseller/local-zone:/etc/reseller:ro
+    networks: [sub2api-network]
+    security_opt: ["no-new-privileges:true"]
+  reseller-mail:
+    image: axllent/mailpit:v1.27.8
+    ports: ["127.0.0.1:18025:8025"]
+    networks: [sub2api-network]
+    security_opt: ["no-new-privileges:true"]

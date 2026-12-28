@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"strings"
 	"time"
 
@@ -135,19 +136,19 @@ func (c *emailCache) deleteCode(ctx context.Context, key string) error {
 }
 
 func (c *emailCache) GetVerificationCode(ctx context.Context, email string) (*service.VerificationCodeData, error) {
-	return c.getCode(ctx, verifyCodeKey(email))
+	return c.getCode(ctx, scopedVerifyCodeKey(ctx, email))
 }
 
 func (c *emailCache) SetVerificationCode(ctx context.Context, email string, data *service.VerificationCodeData, ttl time.Duration) error {
-	return c.setCode(ctx, verifyCodeKey(email), data, ttl)
+	return c.setCode(ctx, scopedVerifyCodeKey(ctx, email), data, ttl)
 }
 
 func (c *emailCache) IncrVerificationCodeAttempts(ctx context.Context, email string) (int, error) {
-	return c.incrCodeAttempts(ctx, verifyCodeKey(email))
+	return c.incrCodeAttempts(ctx, scopedVerifyCodeKey(ctx, email))
 }
 
 func (c *emailCache) DeleteVerificationCode(ctx context.Context, email string) error {
-	return c.deleteCode(ctx, verifyCodeKey(email))
+	return c.deleteCode(ctx, scopedVerifyCodeKey(ctx, email))
 }
 
 // Password reset token methods
@@ -251,4 +252,11 @@ func (c *emailCache) GetNotifyCodeUserRate(ctx context.Context, userID int64) (i
 		return 0, err
 	}
 	return count, nil
+}
+
+func scopedVerifyCodeKey(ctx context.Context, email string) string {
+	if reseller.ID(ctx) == 0 {
+		return verifyCodeKey(email)
+	}
+	return reseller.EmailNamespace(ctx) + ":" + verifyCodeKey(email)
 }

@@ -10,6 +10,7 @@ import (
 )
 
 type User struct {
+	TenantID      int64      `json:"tenant_id,omitempty"`
 	ID            int64      `json:"id"`
 	Email         string     `json:"email"`
 	Username      string     `json:"username"`

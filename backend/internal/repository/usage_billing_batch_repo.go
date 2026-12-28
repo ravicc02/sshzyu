@@ -102,6 +102,9 @@ func validateUsageBillingBatch(cmds []*service.UsageBillingCommand) (int64, erro
 	var userID int64
 	seen := make(map[usageBillingRequestKey]struct{}, len(cmds))
 	for i, cmd := range cmds {
+		if cmd != nil && cmd.ResellerQuote != nil {
+			return 0, errors.New("tenant charges require individual atomic settlement")
+		}
 		if cmd == nil {
 			return 0, errUsageBillingBatchNilCommand
 		}

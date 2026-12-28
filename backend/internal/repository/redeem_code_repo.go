@@ -81,7 +81,7 @@ func (r *redeemCodeRepository) CreateBatch(ctx context.Context, codes []service.
 
 func (r *redeemCodeRepository) GetByID(ctx context.Context, id int64) (*service.RedeemCode, error) {
 	m, err := clientFromContext(ctx, r.client).RedeemCode.Query().
-		Where(redeemcode.IDEQ(id)).
+		Where(redeemcode.IDEQ(id), mainSiteCode).
 		Only(ctx)
 	if err != nil {
 		if dbent.IsNotFound(err) {
@@ -94,7 +94,7 @@ func (r *redeemCodeRepository) GetByID(ctx context.Context, id int64) (*service.
 
 func (r *redeemCodeRepository) GetByCode(ctx context.Context, code string) (*service.RedeemCode, error) {
 	m, err := r.client.RedeemCode.Query().
-		Where(redeemcode.CodeEQ(code)).
+		Where(redeemcode.CodeEQ(code), mainSiteCode).
 		Only(ctx)
 	if err != nil {
 		if dbent.IsNotFound(err) {
@@ -122,7 +122,7 @@ func (r *redeemCodeRepository) List(ctx context.Context, params pagination.Pagin
 }
 
 func (r *redeemCodeRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, codeType, status, search string) ([]service.RedeemCode, *pagination.PaginationResult, error) {
-	q := r.client.RedeemCode.Query()
+	q := r.client.RedeemCode.Query().Where(mainSiteCode)
 
 	if codeType != "" {
 		q = q.Where(redeemcode.TypeEQ(codeType))
@@ -542,3 +542,6 @@ func redeemCodeEntitiesToService(models []*dbent.RedeemCode) []service.RedeemCod
 	}
 	return out
 }
+
+// Codes issued to a tenant may only be redeemed through its own authenticated host.
+func mainSiteCode(q *entsql.Selector) { q.Where(entsql.IsNull(q.C("tenant_id"))) }

@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/smtp"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -185,6 +186,19 @@ func (s *EmailService) GetSMTPConfig(ctx context.Context) (*SMTPConfig, error) {
 
 // SendEmail 发送邮件（使用数据库中保存的配置）
 func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) error {
+	// A deployment may use an isolated SMTP relay for local mail delivery. No
+	// production SMTP credentials are passed to that relay.
+	if relay := os.Getenv("SUB2API_LOCAL_SMTP_RELAY"); relay != "" {
+		host, _, err := net.SplitHostPort(relay)
+		if err != nil || host != "reseller-mail" {
+			return errors.New("invalid local mail relay")
+		}
+		msg, err := buildSMTPMessage(&SMTPConfig{From: "noreply@sshzyu.localhost", FromName: "SSHZYU"}, to, subject, body)
+		if err != nil {
+			return err
+		}
+		return smtp.SendMail(relay, nil, msg.envelopeFrom, []string{msg.envelopeTo}, msg.data)
+	}
 	config, err := s.GetSMTPConfig(ctx)
 	if err != nil {
 		return err

@@ -38,6 +38,7 @@ var (
 )
 
 type AnnouncementTargeting struct {
+	RecipientID int64 `json:"recipient_id,omitempty"`
 	// AnyOf 表示 OR：任意一个条件组满足即可展示。
 	AnyOf []AnnouncementConditionGroup `json:"any_of,omitempty"`
 }
@@ -130,7 +131,7 @@ func (c AnnouncementCondition) Matches(balance float64, activeSubscriptionGroupI
 }
 
 func (t AnnouncementTargeting) NormalizeAndValidate() (AnnouncementTargeting, error) {
-	normalized := AnnouncementTargeting{AnyOf: make([]AnnouncementConditionGroup, 0, len(t.AnyOf))}
+	normalized := AnnouncementTargeting{RecipientID: t.RecipientID, AnyOf: make([]AnnouncementConditionGroup, 0, len(t.AnyOf))}
 
 	// 允许空 targeting（展示给所有用户）
 	if len(t.AnyOf) == 0 {
