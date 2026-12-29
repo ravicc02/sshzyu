@@ -198,8 +198,7 @@ export default {
     contactHint: 'Contact the store to buy a redemption code.',
     redeemAction: 'Redeem balance',
     frameTitle: 'Reseller recharge page',
-    openHint: 'If the embedded page is blank, open the store directly.',
-    openAction: 'Open store in a new tab',
+    openAction: 'Open recharge page in a new tab',
     needCode: 'Need a redemption code?',
     goRecharge: 'Go to recharge'
   },

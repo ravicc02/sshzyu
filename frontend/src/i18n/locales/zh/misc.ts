@@ -196,8 +196,7 @@ export default {
     contactHint: '请联系店铺购买兑换码。',
     redeemAction: '兑换余额',
     frameTitle: '代理店铺充值页面',
-    openHint: '嵌入页面未显示时，可以直接打开店铺。',
-    openAction: '在新窗口打开店铺',
+    openAction: '在新窗口打开充值页',
     needCode: '还没有兑换码？',
     goRecharge: '去充值'
   },

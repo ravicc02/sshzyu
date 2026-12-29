@@ -353,6 +353,16 @@ export function formatCostFixed(amount: number, fractionDigits: number = 4): str
   return amount.toFixed(fractionDigits)
 }
 
+const settlementAmountFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 8,
+})
+
+/** Formats a settled wallet amount without dropping fractional usage charges. */
+export function formatSettlementAmount(amount: number): string {
+  return settlementAmountFormatter.format(amount)
+}
+
 /**
  * 格式化 token 数量（>=1M 显示为 M，>=1K 显示为 K，保留 1 位小数）
  * @param tokens token 数量

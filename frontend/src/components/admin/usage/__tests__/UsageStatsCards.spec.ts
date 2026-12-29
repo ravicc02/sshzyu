@@ -44,6 +44,18 @@ const stats = {
 }
 
 describe('UsageStatsCards', () => {
+  it('shows settlement precision for storefront totals and preserves main site formatting', async () => {
+    const wrapper = mount(UsageStatsCards, {
+      props: { stats: { ...stats, total_actual_cost: 0.000468, total_cost: 0.00000001 } },
+      global: { stubs: { Icon: true, Teleport: true } },
+    })
+
+    expect(wrapper.text()).toContain('$0.0005')
+    await wrapper.setProps({ settlementPrecision: true })
+    expect(wrapper.text()).toContain('$0.000468')
+    expect(wrapper.text()).toContain('$0.00000001')
+  })
+
   it('shows cache token breakdown values', () => {
     const wrapper = mount(UsageStatsCards, {
       props: {
