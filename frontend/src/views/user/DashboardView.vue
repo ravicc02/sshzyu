@@ -5,8 +5,6 @@
       <template v-else-if="stats">
         <section v-if="isStorefront" class="grid items-start gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div class="min-w-0 space-y-3 break-words">
-            <p v-if="site.brand?.announcement" class="whitespace-pre-wrap text-sm leading-6">{{ site.brand.announcement }}</p>
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ t(storefrontRechargeUrl ? 'storefrontRecharge.buyHint' : 'storefrontRecharge.contactHint') }} {{ app.contactInfo }}</p>
             <div class="flex flex-wrap gap-3">
               <RouterLink v-if="storefrontRechargeUrl" class="btn btn-primary" to="/recharge">{{ t('nav.recharge') }}</RouterLink>
               <RouterLink class="btn" :class="storefrontRechargeUrl ? 'btn-secondary' : 'btn-primary'" to="/redeem">{{ t('storefrontRecharge.redeemAction') }}</RouterLink>
@@ -38,7 +36,7 @@ import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.v
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'; import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import { getMyPlatformQuotas } from '@/api/user'
-import { isStorefront, site, storefrontRechargeUrl } from '@/composables/useReseller'
+import { isStorefront, storefrontRechargeUrl } from '@/composables/useReseller'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { userGroupsAPI } from '@/api/groups'

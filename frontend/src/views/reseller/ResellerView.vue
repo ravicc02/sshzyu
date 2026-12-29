@@ -1,6 +1,6 @@
 <template>
   <template v-if="account && !tenant">
-    <header class="rp-page-head"><div><h1>开通代理</h1><p class="rp-lead">绑定自己的域名，按分组定价，销售仅限本站使用的兑换码。</p></div></header>
+    <header class="rp-page-head"><div><h1>开通代理</h1></div></header>
     <div class="rp-split rp-opening">
       <section>
         <p class="rp-amount-label">当前主余额</p><p class="rp-amount">{{ money(account.balance) }}</p>
@@ -13,12 +13,8 @@
         <div><dt>消费结算</dt><dd>主余额按零售价扣费，差价进入分销余额。主余额低于 50 暂停服务。</dd></div>
       </dl>
     </div>
-    <section v-if="canUnlock" class="rp-section">
-      <div class="rp-section-head"><div><h2>设置零售倍率</h2><p class="rp-hint">可以先开通。未定价分组跟随拿货倍率，差价为零。</p></div></div>
-      <RatesEditor :groups="account.groups || []" @changed="update" />
-    </section>
     <div class="rp-save-row">
-      <button class="rp-button rp-primary" type="button" :disabled="!canUnlock || busy || !valid" @click="confirm=true">支付 50 并开通</button>
+      <button class="rp-button rp-primary" type="button"  :disabled="!canUnlock || busy" @click="confirm=true">支付 50 并开通</button>
       <RouterLink v-if="!canUnlock" :to="recharge" class="rp-link">去充值</RouterLink>
       <span v-if="error" class="rp-error" role="alert">{{ error }}</span>
     </div>
@@ -58,7 +54,6 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { useReseller } from '@/composables/useReseller'
-import RatesEditor from './RatesEditor.vue'
 import SettlementTable from './SettlementTable.vue'
 import CustomerDirectory from './CustomerDirectory.vue'
 import { low, money, statusLabel, url } from './format'
@@ -66,16 +61,15 @@ import { useAction } from './useAction'
 const router = useRouter()
 const { account, tenant, recharge, change } = useReseller()
 const { busy, error, run } = useAction()
-const confirm = ref(false), valid = ref(true), rates = ref<Record<number,number>>({})
+const confirm = ref(false)
 const canUnlock = computed(() => !!account.value && account.value.balance >= account.value.fee + account.value.minimum)
 const unpriced = computed(() => tenant.value?.groups.filter(g => !g.priced).length || 0)
 const unavailable = computed(() => tenant.value?.groups.filter(g => !g.available).length || 0)
-function update(values: Record<number,number>, ok: boolean) { rates.value=values; valid.value=ok }
 async function openTenant() {
   confirm.value = false
-  if (!valid.value || !canUnlock.value) return
+  if (!canUnlock.value) return
   await run(async () => {
-    await change('/unlock', 'POST', { rates: rates.value })
+    await change('/unlock', 'POST', { rates: {} })
     await router.replace('/reseller/overview')
   })
 }

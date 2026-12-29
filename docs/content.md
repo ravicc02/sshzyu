@@ -1,4 +1,4 @@
-SSHZYU 提供统一的 AI API 接入入口。本教程按第一次使用的顺序，说明注册、充值、创建密钥、配置客户端、首次调用和用量核对。
+时雨API 提供统一的 AI API 接入入口。本教程按第一次使用的顺序，说明注册、充值、创建密钥、配置客户端、首次调用和用量核对。
 
 > 本页是 API 主文档。生图和视频接口作为附加目录：[生图模型](/docs/image/)、[视频模型](/docs/video/)；媒体 Skills 安装见 [Skills](/docs/#skills) 章节。
 >
@@ -13,9 +13,9 @@ SSHZYU 提供统一的 AI API 接入入口。本教程按第一次使用的顺�
 - **先小额测试。** 确认请求成功、用量记录和扣费都正常后，再进行正式调用。
 - 本文的 API 地址统一使用 `https://sshzyu.com`，不要把其他网站的地址和密钥照抄过来。
 
-![SSHZYU 首页，显示立即开始、支持的 AI 模型和 API 调用入口](assets/sshzy-home.png)
+![时雨API 首页，显示立即开始、支持的 AI 模型和 API 调用入口](assets/sshzy-home.png)
 
-*图 1：打开 SSHZYU 后，点击“立即开始”进入注册或登录流程。*
+*图 1：打开 时雨API 后，点击“立即开始”进入注册或登录流程。*
 
 
 ## 分组、倍率与代表模型
@@ -52,14 +52,14 @@ SSHZYU 提供统一的 AI API 接入入口。本教程按第一次使用的顺�
 | NewMax 等 OpenAI 兼容提供商 | Base URL 填 `https://sshzyu.com/v1` |
 
 ## Skills
-SSHZYU 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频和短剧生产能力。发行包：[sshzyu-media.zip](/docs/install/sshzyu-media.zip)。套件共 14 个入口：总入口 `sshzyu-media`、生图 `sshzyu-image`、视频 `sshzyu-video`，以及 11 个 `short-drama-*` 短剧阶段技能。
+时雨API 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频和短剧生产能力。发行包：[sshzyu-media.zip](/docs/install/sshzyu-media.zip)。套件共 14 个入口：总入口 `sshzyu-media`、生图 `sshzyu-image`、视频 `sshzyu-video`，以及 11 个 `short-drama-*` 短剧阶段技能。
 
 ### 一键安装提示词（复制发给你的 AI 工具）
 
 把下面整段复制，发送给 Claude Code、Codex、NewMax 等支持 Skill 的 AI 工具，它会替你完成下载、校验和安装：
 
 ```text
-请帮我安装 SSHZYU 媒体 Skill 套件，严格按以下步骤执行，不要跳步：
+请帮我安装 时雨API 媒体 Skill 套件，严格按以下步骤执行，不要跳步：
 
 1. 下载发行包 https://sshzyu.com/docs/install/sshzyu-media.zip 到临时目录，解压后确认顶层包含 skills/ 目录和 README.md、VERSION 文件；校验失败就停止并告诉我，不要继续。
 2. 确认我的 Skill 安装根目录（例如 ~/.claude/skills、~/.codex/skills，或当前工具的 skills 目录），先问我用哪个，不要自己猜。
@@ -84,9 +84,9 @@ SSHZYU 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频�
 - 对 AI 工具说「用 sshzyu-image 生成一张测试图」，确认它能识别技能并在付费前向你确认。
 - 短剧剪辑另需本机安装 `ffmpeg` 和 `ffprobe`。
 
-## 一、注册并登录 SSHZYU
+## 一、注册并登录 时雨API
 
-打开 [SSHZYU 注册页](https://sshzyu.com/register)，按页面提示完成注册和邮箱验证。
+打开 [时雨API 注册页](https://sshzyu.com/register)，按页面提示完成注册和邮箱验证。
 
 1. 填写可以正常接收邮件的邮箱。
 2. 设置一个没有在其他网站重复使用的密码。
@@ -99,7 +99,7 @@ SSHZYU 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频�
 
 登录后，从侧边栏进入充值或购买入口，按页面提示完成充值。首次使用建议只充值够测试的金额。
 
-![SSHZYU 充值中心入口和余额商品页面](assets/recharge-center.png)
+![时雨API 充值中心入口和余额商品页面](assets/recharge-center.png)
 
 *图 2：点击侧边栏底部的“充值中心”，选择需要购买的余额商品。*
 
@@ -107,17 +107,17 @@ SSHZYU 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频�
 2. 先发送一条简短测试消息，确认模型和扣费正常。
 3. 如果支付成功但余额没有更新，请保留订单号和支付截图，到 QQ 群 `565037127` 联系管理员。
 
-> 倍率、模型价格、赠送额度和退款规则可能调整，最终以 SSHZYU 当前页面和使用记录为准。
+> 倍率、模型价格、赠送额度和退款规则可能调整，最终以 时雨API 当前页面和使用记录为准。
 
 ## 三、创建 API 密钥
 
 打开 [API 密钥页面](https://sshzyu.com/keys)，点击右上角“创建密钥”。
 
-![SSHZYU API 密钥页面，右上角显示创建密钥按钮](assets/create-key-entry.png)
+![时雨API API 密钥页面，右上角显示创建密钥按钮](assets/create-key-entry.png)
 
 *图 3：进入左侧“API 密钥”页面，点击右上角“创建密钥”。*
 
-![SSHZYU 创建密钥弹窗，显示名称、厂商和分组选项](assets/create-key-dialog.png)
+![时雨API 创建密钥弹窗，显示名称、厂商和分组选项](assets/create-key-dialog.png)
 
 *图 4：填写密钥名称，选择厂商和分组；未显示的额度与限制项按页面实际选项设置。*
 
@@ -147,17 +147,17 @@ SSHZYU 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频�
 
 > 只从 `ccswitch.io` 或官方 GitHub 下载 CC Switch，不要使用来历不明的二次打包安装包。
 
-### 一键导入 SSHZYU
+### 一键导入 时雨API
 
-安装并启动 CC Switch 后，回到 SSHZYU 的 API 密钥列表：
+安装并启动 CC Switch 后，回到 时雨API 的 API 密钥列表：
 
 1. 点击密钥右侧的“导入到 CC Switch”。
 2. 浏览器询问是否打开 CC Switch 时，选择允许打开。
 3. 在 CC Switch 导入窗口中核对 API 请求地址为 `https://sshzyu.com/v1`。
 4. 选择实际使用的应用，并确认导入。
-5. 在 CC Switch 中启用 SSHZYU 配置，确认对应卡片显示为使用中。
+5. 在 CC Switch 中启用 时雨API 配置，确认对应卡片显示为使用中。
 
-![SSHZYU API 密钥列表中的导入到 CC Switch 操作](assets/站点内一键导入css-1.png)
+![时雨API API 密钥列表中的导入到 CC Switch 操作](assets/站点内一键导入css-1.png)
 
 *图 5：点击密钥行右侧的“导入到 CC Switch”。*
 
@@ -175,9 +175,9 @@ SSHZYU 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频�
 
 | 字段 | 填写内容 |
 | --- | --- |
-| 供应商名称 | SSHZYU |
+| 供应商名称 | 时雨API |
 | 官网链接 | `https://sshzyu.com` |
-| API Key | 复制 SSHZYU API 密钥页面中的下游密钥，不要填写上游 Key、登录密码或其他网站密钥 |
+| API Key | 复制 时雨API API 密钥页面中的下游密钥，不要填写上游 Key、登录密码或其他网站密钥 |
 | API 请求地址 | `https://sshzyu.com/v1`，除非页面明确给出完整 URL，否则不要自行追加 `/chat/completions` |
 | 默认模型 | 填写当前分组实际支持的完整模型 ID |
 
@@ -216,7 +216,7 @@ macOS 或 Linux 常见配置位置：
 
 ## 六、把 Claude 或其他模型配置到 Codex
 
-Claude 能否在 Codex 中使用，取决于 SSHZYU 是否已经把它转换成 OpenAI Responses API 兼容接口。不能把 Anthropic 原生 API 地址直接填进 Codex。
+Claude 能否在 Codex 中使用，取决于 时雨API 是否已经把它转换成 OpenAI Responses API 兼容接口。不能把 Anthropic 原生 API 地址直接填进 Codex。
 
 推荐直接在 API 密钥列表点击“导入到 CC Switch”或“使用密钥”，使用页面为当前分组生成的配置。
 
@@ -231,12 +231,12 @@ Claude 能否在 Codex 中使用，取决于 SSHZYU 是否已经把它转换成 
 ### 通过 CC Switch 添加其他模型
 
 1. 打开 CC Switch，点击添加新供应商。
-2. 供应商名称填写 `SSHZYU`，官网链接填写 `https://sshzyu.com`。
-3. API Key 粘贴 SSHZYU 当前分组的下游密钥。
+2. 供应商名称填写 `时雨API`，官网链接填写 `https://sshzyu.com`。
+3. API Key 粘贴 时雨API 当前分组的下游密钥。
 4. API 请求地址填写 `https://sshzyu.com/v1`。
 5. 把默认模型替换为当前分组实际支持的完整模型 ID。
 6. 保存供应商，再把当前模型配置导入 Codex。
-7. 启用 SSHZYU 配置，重启 Codex 后发送一条短消息测试。
+7. 启用 时雨API 配置，重启 Codex 后发送一条短消息测试。
 
 ### 手动编辑 config.toml
 
@@ -247,7 +247,7 @@ model = "填写控制台显示的模型 ID"
 model_provider = "sshzyu"
 
 [model_providers.sshzyu]
-name = "SSHZYU"
+name = "时雨API"
 base_url = "https://sshzyu.com/v1"
 env_key = "SSHZYU_API_KEY"
 wire_api = "responses"
@@ -256,7 +256,7 @@ wire_api = "responses"
 然后在当前 PowerShell 窗口临时设置密钥：
 
 ```powershell
-$env:SSHZYU_API_KEY = "你的 SSHZYU API 密钥"
+$env:SSHZYU_API_KEY = "你的 时雨API API 密钥"
 ```
 
 环境变量只在当前 PowerShell 窗口有效。不要把完整密钥写入公开脚本、截图或 GitHub。如果使用 CC Switch，优先让它管理密钥。
@@ -267,22 +267,22 @@ $env:SSHZYU_API_KEY = "你的 SSHZYU API 密钥"
 
 | 位置 | 修改内容 |
 | --- | --- |
-| `model` | 填写 SSHZYU 当前分组实际支持的模型 ID |
-| `base_url` | 使用 SSHZYU 提供的 Responses 兼容入口；如果页面生成的配置不是 `/v1`，以页面结果为准 |
+| `model` | 填写 时雨API 当前分组实际支持的模型 ID |
+| `base_url` | 使用 时雨API 提供的 Responses 兼容入口；如果页面生成的配置不是 `/v1`，以页面结果为准 |
 
 如果模型或上游只提供 Chat Completions 或 Anthropic 原生协议，而没有 Responses 兼容入口，Codex 可能无法使用。此时不要只改模型名，应先确认当前分组是否支持 Codex。
 
 ## 七、启动并完成首次测试
 
-确认 CC Switch 中的 SSHZYU 配置已经启用，再启动 Codex，发送一条短消息：
+确认 CC Switch 中的 时雨API 配置已经启用，再启动 Codex，发送一条短消息：
 
 ```text
-你好，请只回复：SSHZYU 配置成功
+你好，请只回复：时雨API 配置成功
 ```
 
 测试成功后，打开 [使用记录](https://sshzyu.com/usage)，确认刚才的请求已经出现。能看到请求记录和用户扣费，才算配置完成。
 
-如果 Codex 仍然要求登录官方账户，通常是本地配置尚未生效。完全退出 Codex，确认 CC Switch 中 SSHZYU 显示使用中，再重新启动。
+如果 Codex 仍然要求登录官方账户，通常是本地配置尚未生效。完全退出 Codex，确认 CC Switch 中 时雨API 显示使用中，再重新启动。
 
 ## 八、其他客户端调用
 
@@ -292,7 +292,7 @@ OpenAI 兼容客户端通常需要填写：
 | --- | --- |
 | Base URL | `https://sshzyu.com/v1` |
 | Chat Completions | `https://sshzyu.com/v1/chat/completions` |
-| API Key | SSHZYU API 密钥页面创建的下游密钥 |
+| API Key | 时雨API API 密钥页面创建的下游密钥 |
 | Model | 当前分组支持的完整模型 ID |
 
 ```bash
@@ -312,7 +312,7 @@ curl https://sshzyu.com/v1/chat/completions \
 Windows PowerShell 不能直接粘贴上面的 bash curl（单引号 JSON 会报错），用这个版本：
 
 ```powershell
-$env:SSHZYU_API_KEY = "你的 SSHZYU API 密钥"
+$env:SSHZYU_API_KEY = "你的 时雨API API 密钥"
 $body = @{
     model = "填写分组支持的模型名"
     messages = @(@{ role = "user"; content = "你好，请只回复：调用成功" })
@@ -370,7 +370,7 @@ Claude 分组（Kiro、CCMAX 等）支持 Anthropic 原生协议，Claude Code �
 
 ```bash
 export ANTHROPIC_BASE_URL="https://sshzyu.com"
-export ANTHROPIC_AUTH_TOKEN="你的 SSHZYU API 密钥"
+export ANTHROPIC_AUTH_TOKEN="你的 时雨API API 密钥"
 claude
 ```
 
@@ -378,7 +378,7 @@ Windows PowerShell：
 
 ```powershell
 $env:ANTHROPIC_BASE_URL = "https://sshzyu.com"
-$env:ANTHROPIC_AUTH_TOKEN = "你的 SSHZYU API 密钥"
+$env:ANTHROPIC_AUTH_TOKEN = "你的 时雨API API 密钥"
 claude
 ```
 
@@ -400,19 +400,19 @@ curl https://sshzyu.com/v1/messages \
 
 ### 接入 NewMax
 
-[NewMax](https://newmax.cc/download) 支持添加自定义提供商。SSHZYU 可以作为 OpenAI 兼容接口接入。
+[NewMax](https://newmax.cc/download) 支持添加自定义提供商。时雨API 可以作为 OpenAI 兼容接口接入。
 
 1. 打开 NewMax，点击侧栏底部头像，再进入“设置”。
 2. 点击左侧“模型”，再点击“添加提供商”。
 3. 供应商类型选择 OpenAI（兼容）。
 4. 填入 Base URL、API Key 和模型，点击“测试连接”。
-5. 保存后回到对话，在模型选择器中选择 SSHZYU 模型。
+5. 保存后回到对话，在模型选择器中选择 时雨API 模型。
 
 | 字段 | 值 |
 | --- | --- |
 | 供应商类型 | OpenAI（兼容） |
 | Base URL | `https://sshzyu.com/v1` |
-| API Key | SSHZYU API 密钥页面创建的下游密钥 |
+| API Key | 时雨API API 密钥页面创建的下游密钥 |
 | 模型 | 当前分组实际支持的模型 ID |
 
 ![NewMax 添加自定义提供商并测试连接](assets/newmax导入-1.png)
@@ -421,11 +421,11 @@ curl https://sshzyu.com/v1/messages \
 
 ![NewMax 填写 API 地址、密钥和模型](assets/newmax导入-2.png)
 
-*图 10：API 地址、API Key 和模型都按当前 SSHZYU 控制台显示填写。*
+*图 10：API 地址、API Key 和模型都按当前 时雨API 控制台显示填写。*
 
-如果已经在 CC Switch 中添加 SSHZYU，也可以在 NewMax 的“添加模型”页面选择“从 CC Switch 导入”，让 NewMax 自动带入 Base URL、API Key 和模型列表。
+如果已经在 CC Switch 中添加 时雨API，也可以在 NewMax 的“添加模型”页面选择“从 CC Switch 导入”，让 NewMax 自动带入 Base URL、API Key 和模型列表。
 
-### 安装 SSHZYU 媒体 Skill
+### 安装 时雨API 媒体 Skill
 
 安装方法已移到独立章节 [Skills](/docs/#skills)，一键安装提示词、手动安装和安装后验证都在那里。
 
@@ -457,7 +457,7 @@ curl https://sshzyu.com/v1/messages \
 
 ### 401、Unauthorized 或 `invalid_api_key`
 
-- 确认使用的是 SSHZYU 的下游 API 密钥，而不是上游 Key。
+- 确认使用的是 时雨API 的下游 API 密钥，而不是上游 Key。
 - 在 API 密钥页面确认密钥状态为活跃，必要时重新创建并配置。
 - 如果密钥曾经发给别人，立即禁用旧密钥。
 
@@ -510,19 +510,19 @@ curl https://sshzyu.com/v1/messages \
 - 怀疑泄露时立即禁用旧密钥并创建新密钥。
 - 定期检查使用记录，发现异常消费及时处理。
 
-## 十二、加入 SSHZYU 用户群
+## 十二、加入 时雨API 用户群
 
-遇到配置、模型或调用问题，可以加入 SSHZYU 用户群查看通知并交流。QQ 群号：`565037127`。
+遇到配置、模型或调用问题，可以加入 时雨API 用户群查看通知并交流。QQ 群号：`565037127`。
 
-![SSHZYU 用户群二维码，群号 565037127](assets/qq-group-565037127.jpg)
+![时雨API 用户群二维码，群号 565037127](assets/qq-group-565037127.jpg)
 
-*图 11：SSHZYU 用户群二维码，群号 565037127。*
+*图 11：时雨API 用户群二维码，群号 565037127。*
 
 咨询时请提供报错文字、发生时间和所选分组；不要发送完整 API 密钥、密码或个人隐私信息。
 
 ## 十三、完成检查
 
-- 已注册并登录 SSHZYU。
+- 已注册并登录 时雨API。
 - 余额足够完成一次小额测试。
 - 已创建 API 密钥并选择分组。
 - CC Switch 或客户端已经使用 `https://sshzyu.com`。

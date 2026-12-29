@@ -1,12 +1,12 @@
 import brandLogo from '@/assets/sshzyu-mark.svg'
 
 /** Presentation defaults only. Administrator settings remain the source of truth. */
-export const BRAND_NAME = 'SSHZYU'
+export const BRAND_NAME = '时雨API'
 export const BRAND_LOGO = brandLogo
 
 export function resolveBrandName(name?: string | null): string {
   const value = name?.trim()
-  return !value || value === 'Sub2API' ? BRAND_NAME : value
+  return !value || value === 'Sub2API' || value === 'SSHZYU' ? BRAND_NAME : value
 }
 
 export function resolveBrandSubtitle(subtitle?: string | null): string {

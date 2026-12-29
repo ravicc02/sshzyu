@@ -183,3 +183,23 @@
   .rp-dialog .rp-facts > div { grid-template-columns: minmax(78px, .6fr) minmax(0,1.4fr); }
   .rp-page .rp-table td { padding: 5px 0; }
 }
+.rp-card { background: var(--rp-soft); border: 1px solid var(--rp-line); border-radius: 18px; padding: clamp(18px,2.4vw,28px); }
+.rp-card + .rp-card { margin-top: 18px; }
+.rp-card-sub { color: var(--rp-muted); font-size: 13px; margin-top: 4px; }
+.rp-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--rp-soft); border: 1px solid var(--rp-line); margin-bottom: 18px; flex-wrap: wrap; }
+.rp-tab { min-height: 40px; padding: 8px 18px; border-radius: 999px; font-weight: 620; font-size: 13px; color: var(--rp-muted); }
+.rp-tab[aria-selected='true'] { background: var(--rp-bg); color: var(--rp-ink); box-shadow: 0 1px 4px rgb(0 0 0 / .18); }
+.rp-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--rp-soft); border: 1px solid var(--rp-line); }
+.rp-pill-ok { color: var(--rp-ok); }
+.rp-amber { margin-top: 14px; padding: 12px 16px; border-radius: 12px; background: color-mix(in srgb, var(--rp-warn) 14%, transparent); color: var(--rp-warn); font-size: 13px; }
+.rp-guide { display: grid; gap: 0; }
+.rp-guide li { display: grid; grid-template-columns: 34px minmax(0,1fr); gap: 12px; padding-bottom: 22px; position: relative; }
+.rp-guide li::before { content: ''; position: absolute; left: 16px; top: 36px; bottom: 2px; border-left: 1px solid var(--rp-line); }
+.rp-guide li:last-child::before { display: none; }
+.rp-guide-num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--rp-bg); border: 1px solid var(--rp-line); color: var(--rp-accent); font-weight: 700; font-size: 12px; z-index: 1; }
+.rp-guide p { color: var(--rp-muted); font-size: 13px; margin-top: 4px; }
+.rp-save-bar { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 18px; }
+.rp-stat-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 12px; margin-bottom: 16px; }
+.rp-stat { background: var(--rp-soft); border: 1px solid var(--rp-line); border-radius: 14px; padding: 14px 16px; }
+.rp-stat dt { color: var(--rp-muted); font-size: 12px; }
+.rp-stat dd { font-size: 24px; font-weight: 680; letter-spacing: -.03em; margin-top: 2px; }

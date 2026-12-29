@@ -1,7 +1,7 @@
 <template>
   <template v-if="tenant">
-    <header class="rp-page-head"><div><h1>域名</h1></div></header>
-    <section aria-label="已绑定域名">
+    <header class="rp-page-head"><div><h1>域名管理</h1></div><div class="rp-actions"><a v-if="tenant.domain" class="rp-button rp-primary" :href="url(tenant.domain)" target="_blank" rel="noopener noreferrer">访问店铺 ↗</a></div></header><div class="rp-split">
+    <div><section class="rp-card" aria-label="已绑定域名"><div class="rp-section-head"><div><h2>自定义域名</h2><p class="rp-card-sub">客户通过该域名访问店铺。</p></div><span class="rp-pill">{{ tenant.domains.length }} / 2 已绑定</span></div>
       <div v-for="d in tenant.domains" :key="d.host" class="rp-bound">
         <div>
           <h2 class="rp-wrap">{{ d.host }}</h2>
@@ -17,15 +17,16 @@
       <p v-if="!tenant.domains.length" class="rp-empty">尚未绑定域名。添加客户将要访问的完整域名。</p>
       <p v-if="error" class="rp-error mt-3" role="alert">{{ error }}</p>
     </section>
-    <section v-if="tenant.domains.length < 2" class="rp-section">
+    <section v-if="tenant.domains.length < 2" class="rp-card" style="margin-top:18px">
       <div class="rp-section-head"><div><h2>绑定新域名</h2><p v-if="tenant.domain" class="rp-hint">新域名和证书生效后可解绑旧域名，客户数据保留。</p></div></div>
       <form class="rp-domain-form" @submit.prevent="bind">
         <label class="rp-field">完整域名<input v-model.trim="host" autocomplete="off" spellcheck="false" placeholder="api.example.com" maxlength="240" required /></label>
         <button type="submit" class="rp-button" :class="{ 'rp-primary': !tenant.domains.length }" :disabled="busy || !host">获取解析记录</button>
       </form>
     </section>
-    <section class="rp-section">
-      <div class="rp-section-head"><div><h2>解析说明</h2><p class="rp-hint">在 DNS 服务商添加两条记录。使用 Cloudflare 时，请将 CNAME 设为「仅 DNS」（灰云）。</p></div></div>
+    <section class="rp-card" style="margin-top:18px">
+      <div class="rp-section-head"><div><h2>DNS 解析记录</h2><p class="rp-card-sub">在域名服务商处配置。</p></div></div>
+      <p class="rp-amber">Cloudflare 解析提醒：添加 CNAME 时选择「仅 DNS」（灰色云朵），不开小黄云代理。</p>
       <p v-if="!tenant.domains.length" class="rp-wrap">CNAME 指向 {{ site.target }}。添加域名后可获取专属 TXT 验证值。</p>
       <div v-for="d in tenant.domains" :key="d.host" class="rp-dns-records">
         <ResellerTable :rows="records(d)" :columns="columns" label="DNS 解析记录" :row-key="r => r.kind">
@@ -36,6 +37,14 @@
       </div>
       <p v-if="tenant.domains.some(d=>d.status!=='active')" class="rp-hint mt-3">保存记录后点击「验证解析」。校验通过后系统会申请 HTTPS 证书。</p>
     </section>
+    </div>
+    <aside class="rp-card"><h2>连接你的专属域名</h2><p class="rp-card-sub">先配置解析，再回来完成验证。</p>
+      <ol class="rp-guide" style="margin-top:20px;list-style:none;padding:0">
+        <li><span class="rp-guide-num">01</span><div><h3>添加 CNAME 与 TXT 记录</h3><p>在 DNS 控制台添加左侧两条记录。</p></div></li>
+        <li><span class="rp-guide-num">02</span><div><h3>等待解析生效</h3><p>保存后回本页点击验证解析。</p></div></li>
+        <li><span class="rp-guide-num">03</span><div><h3>通过验证后访问</h3><p>验证通过后系统自动申请 HTTPS 证书。</p></div></li>
+      </ol></aside>
+    </div>
     <ConfirmDialog :show="!!removing" title="解绑自定义域名" :message="'解绑后 ' + removing + ' 将停止访问，账号和记录仍保留。'" confirm-text="确认解绑" danger @cancel="removing = ''" @confirm="unbind" />
   </template>
 </template>

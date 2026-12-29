@@ -1,6 +1,6 @@
 <template>
   <header class="rp-page-head">
-    <div><h1>发放兑换码</h1><p class="rp-lead">仅限指定代理的子站兑换。发码不扣费，兑换码长期有效。</p></div>
+    <div><h1>发放兑换码</h1></div>
   </header>
   <section>
     <form class="rp-issue" @submit.prevent="issue">
@@ -25,7 +25,7 @@
       <label class="rp-field">代理<select v-model="agent"><option value="">全部代理</option><option v-for="t in agents" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
       <label class="rp-field">面值<select v-model="amount"><option value="">全部面值</option><option v-for="v in faces" :key="v" :value="v">{{ money(v) }}</option></select></label>
       <label class="rp-field">状态<select v-model="state"><option value="">全部状态</option><option v-for="(label,key) in codeLabel" :key="key" :value="key">{{ label }}</option></select></label>
-      <button v-if="agent || amount || state" class="rp-link" type="button" @click="agent = ''; amount = ''; state = ''">清空筛选</button>
+      <label class="rp-field">批次或尾号<input v-model.trim="search" type="search" /></label><button v-if="agent || amount || state || search" class="rp-link" type="button" @click="agent = ''; amount = ''; state = ''; search = ''">清空筛选</button>
     </div>
     <ResellerTable :rows="pageRows" :columns="columns" :row-key="r=>r.id" label="兑换码明细" :empty="busy?'正在读取…':'暂无符合条件的兑换码。请调整筛选或在上方发码。'">
       <template #cell-batch="{row}"><span>{{ row.batch }}</span><span class="rp-hint block">{{ names[row.allocated] }}</span></template>
@@ -51,13 +51,13 @@ const agents=ref<Summary[]>([]), codes=ref<Code[]>([]), issued=ref<Code[]>([])
 const initial=Number(useRoute().query.id) || ''
 const page=ref(1)
 const recipient=ref<number|''>(initial), face=ref<number>(10),count=ref(1)
-const agent=ref<number|''>(initial), amount=ref<number|string>(''), state=ref('')
+const agent=ref<number|''>(initial), amount=ref<number|string>(''), state=ref(''), search=ref('')
 const pending=ref<Code>(), batch=ref(false)
 const names=computed(()=>Object.fromEntries(agents.value.map(t=>[t.id,t.name])))
 const faces=computed(()=>[...new Set(codes.value.map(c=>c.face))].sort((a,b)=>a-b))
-const filtered=computed(()=>codes.value.filter(c=>(!agent.value||c.allocated===agent.value)&&(!amount.value||c.face===amount.value)&&(!state.value||c.state===state.value)))
+const filtered=computed(()=>codes.value.filter(c=>(!agent.value||c.allocated===agent.value)&&(!amount.value||c.face===amount.value)&&(!state.value||c.state===state.value)&&(c.batch+c.code).includes(search.value.toUpperCase())))
 const pageRows=computed(()=>filtered.value.slice((page.value-1)*pageSize,page.value*pageSize))
-watch([agent,amount,state],()=>{page.value=1})
+watch([agent,amount,state,search],()=>{page.value=1})
 const summary=computed(()=>agents.value.map(t=>{
   const items=codes.value.filter(c=>c.allocated===t.id)
   const count=(s:Code['state'])=>items.filter(c=>c.state===s).length

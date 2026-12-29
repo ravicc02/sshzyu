@@ -1,30 +1,34 @@
 <template>
   <template v-if="tenant">
-  <header class="rp-page-head"><div><h1>店铺设置</h1></div></header>
+  <header class="rp-page-head"><div><h1>店铺设置</h1></div>
+    <div class="rp-actions"><a v-if="url(tenant.domain)" class="rp-button rp-primary" :href="url(tenant.domain)" target="_blank" rel="noopener">访问店铺 ↗</a></div></header>
+  <div class="rp-tabs" role="tablist" aria-label="店铺设置分组">
+    <button v-for="t in tabs" :key="t.key" type="button" role="tab" class="rp-tab" :aria-selected="tab===t.key" @click="tab=t.key">{{ t.label }}</button>
+  </div>
   <div class="rp-split rp-store-edit">
-    <form class="rp-form" @submit.prevent="save" @input="saved = false">
-      <h2>品牌信息</h2>
-      <label class="rp-field">站名<input v-model.trim="form.name" placeholder="代理店铺" maxlength="60" /></label>
-      <div class="rp-field"><label for="store-logo">店铺 Logo</label><input id="store-logo" ref="file" type="file" accept="image/png,image/jpeg,image/webp" @change="readLogo" />
+    <form class="rp-form rp-card" @submit.prevent="save" @input="saved = false">
+      <div><h2>{{ tab==='basic' ? '品牌信息' : tab==='notice' ? '网站公告' : '联系方式' }}</h2><p class="rp-card-sub">{{ tab==='basic' ? '保存后同步生效。' : tab==='notice' ? '显示在客户总览。' : '展示给子站客户。' }}</p></div>
+      <label v-if="tab==='basic'" class="rp-field">站名<input v-model.trim="form.name" placeholder="代理店铺" maxlength="60" /></label>
+      <div v-if="tab==='basic'" class="rp-field"><label for="store-logo">店铺 Logo</label><input id="store-logo" ref="file" type="file" accept="image/png,image/jpeg,image/webp" @change="readLogo" />
         <div class="rp-actions"><span class="rp-hint">PNG、JPEG、WebP，最大 450 KB。</span><button v-if="form.logo" class="rp-link" type="button" @click="clearLogo">移除 Logo</button></div>
       </div>
-      <label class="rp-field">公告<textarea v-model.trim="form.announcement" rows="4" maxlength="600" placeholder="显示在客户总览" /></label>
-      <div class="rp-recharge-settings">
+      <label v-if="tab==='notice'" class="rp-field">公告内容<textarea v-model.trim="form.announcement" rows="4" maxlength="600" placeholder="显示在客户总览" /></label>
+      <div v-if="tab==='basic'" class="rp-recharge-settings">
         <label class="rp-field">
           充值网页地址
           <input v-model.trim="form.rechargeUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false"
             :maxlength="RECHARGE_URL_MAX_LENGTH" placeholder="https://shop.example.com/recharge"
             aria-describedby="rp-recharge-hint rp-recharge-error" :aria-invalid="!!rechargeError" @input="rechargeError = ''" />
         </label>
-        <p id="rp-recharge-hint" class="rp-hint mt-2">填写可通过 iframe 嵌入的 HTTPS 网址。留空隐藏充值页，兑换入口保留。充值纠纷由店铺处理，与平台无关。</p>
+        <p id="rp-recharge-hint" class="rp-hint mt-2">HTTPS 网址，留空隐藏充值页。</p>
         <p id="rp-recharge-error" class="rp-error mt-2" :role="rechargeError ? 'alert' : undefined">{{ rechargeError }}</p>
       </div>
-      <fieldset class="rp-form rp-contacts"><legend>客服联系方式</legend>
+      <fieldset v-if="tab==='contact'" class="rp-form rp-contacts">
         <label class="rp-field">QQ<input v-model.trim="form.qq" maxlength="60" /></label>
         <label class="rp-field">微信<input v-model.trim="form.wechat" maxlength="60" /></label>
         <label class="rp-field">邮箱<input v-model.trim="form.email" type="email" maxlength="120" /></label>
       </fieldset>
-      <div class="rp-actions"><button class="rp-button rp-primary" :disabled="busy || uploading" type="submit">保存店铺设置</button><span v-if="saved" class="rp-ok" role="status">已保存，客户刷新子站后可见。</span></div>
+      <div class="rp-save-bar"><button class="rp-button rp-primary" :disabled="busy || uploading" type="submit">保存更改</button><span v-if="saved" class="rp-ok" role="status">已保存，客户刷新子站后可见。</span></div>
       <p v-if="logoError || error" class="rp-error" role="alert">{{ logoError || error }}</p>
     </form>
     <section class="rp-store-preview">
@@ -59,6 +63,8 @@ const { tenant, change } = useReseller()
 const { busy, error, run } = useAction()
 const form = reactive<Brand & { rechargeUrl: string }>({name:'',logo:'',announcement:'',qq:'',wechat:'',email:'',...tenant.value?.brand,rechargeUrl:tenant.value?.brand.rechargeUrl ?? ''})
 const rechargeStatus = computed(() => !form.rechargeUrl ? '隐藏' : resellerRechargeUrl(form.rechargeUrl) ? '显示' : '地址无效')
+const tab = ref<'basic'|'notice'|'contact'>('basic')
+const tabs = [{key:'basic',label:'基础配置'},{key:'notice',label:'网站公告'},{key:'contact',label:'联系方式配置'}] as const
 const rechargeError = ref('')
 const saved = ref(false)
 const file = ref<HTMLInputElement>()
