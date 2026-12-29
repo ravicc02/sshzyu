@@ -4,13 +4,6 @@
       <div v-if="loading" class="flex items-center justify-center py-12"><LoadingSpinner /></div>
       <template v-else-if="stats">
         <section v-if="isStorefront" class="grid items-start gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          <div class="min-w-0 space-y-3 break-words">
-            <div class="flex flex-wrap gap-3">
-              <RouterLink v-if="storefrontRechargeUrl" class="btn btn-primary" to="/recharge">{{ t('nav.recharge') }}</RouterLink>
-              <RouterLink class="btn" :class="storefrontRechargeUrl ? 'btn-secondary' : 'btn-primary'" to="/redeem">{{ t('storefrontRecharge.redeemAction') }}</RouterLink>
-              <RouterLink class="btn btn-secondary" to="/keys">创建 API 密钥</RouterLink>
-            </div>
-          </div>
           <div class="space-y-2 text-sm">
             <h2 class="font-semibold">可用分组与零售倍率</h2>
             <div v-for="g in groups" :key="g.id" class="flex justify-between gap-4 border-b border-gray-100 py-2 dark:border-dark-700"><span class="break-all">{{ g.name }}</span><span class="tabular-nums">{{ g.rate_multiplier }}×</span></div>
@@ -36,14 +29,12 @@ import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.v
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'; import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import { getMyPlatformQuotas } from '@/api/user'
-import { isStorefront, storefrontRechargeUrl } from '@/composables/useReseller'
-import { useI18n } from 'vue-i18n'
+import { isStorefront } from '@/composables/useReseller'
 import { useAppStore } from '@/stores/app'
 import { userGroupsAPI } from '@/api/groups'
 import type { Group } from '@/types'
 import { formatDateLocalInput } from '@/utils/format'
 
-const { t } = useI18n()
 const authStore = useAuthStore(); const user = computed(() => authStore.user)
 const app = useAppStore()
 const groups = ref<Group[]>([])
