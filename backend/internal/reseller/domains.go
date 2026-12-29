@@ -90,7 +90,7 @@ func (s *Store) Bind(ctx context.Context, tid int64, raw string) error {
 }
 func (s *Store) Verify(ctx context.Context, tid int64, host string) error {
 	var token string
-	err := s.DB.QueryRowContext(ctx, `SELECT challenge FROM reseller_domains WHERE tenant_id=$1 AND host=$2`, tid, host).Scan(&token)
+	err := s.DB.QueryRowContext(ctx, `SELECT d.challenge FROM reseller_domains d JOIN reseller_tenants t ON t.id=d.tenant_id WHERE d.tenant_id=$1 AND d.host=$2 AND t.status<>'sealed'`, tid, host).Scan(&token)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrMissing
 	}

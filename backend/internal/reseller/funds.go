@@ -213,7 +213,7 @@ func (s *Store) Move(ctx context.Context, tid, uid int64, action, operation, met
 	return err
 }
 func (s *Store) ResolveWithdrawal(ctx context.Context, tid, id, actor int64, status, note string) error {
-	if (status != "paid" && status != "rejected") || utf8.RuneCountInString(note) > 300 {
+	if (status != "paid" && status != "rejected") || (status == "rejected" && strings.TrimSpace(note) == "") || utf8.RuneCountInString(note) > 300 {
 		return invalid("请填写有效的处理结果。")
 	}
 	return transaction(ctx, s.DB, func(tx *sql.Tx) error {

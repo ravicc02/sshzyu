@@ -113,7 +113,7 @@ func (r *redeemCodeRepository) Delete(ctx context.Context, id int64) error {
 	if exists {
 		return service.ErrRedeemCodeHasClaims
 	}
-	_, err = clientFromContext(ctx, r.client).RedeemCode.Delete().Where(redeemcode.IDEQ(id)).Exec(ctx)
+	_, err = clientFromContext(ctx, r.client).RedeemCode.Delete().Where(redeemcode.IDEQ(id), mainSiteCode).Exec(ctx)
 	return err
 }
 
@@ -215,7 +215,7 @@ func redeemCodeListOrder(params pagination.PaginationParams) []func(*entsql.Sele
 }
 
 func (r *redeemCodeRepository) Update(ctx context.Context, code *service.RedeemCode) error {
-	up := r.client.RedeemCode.UpdateOneID(code.ID).
+	up := r.client.RedeemCode.UpdateOneID(code.ID).Where(mainSiteCode).
 		SetCode(code.Code).
 		SetType(code.Type).
 		SetValue(code.Value).
@@ -292,7 +292,7 @@ func (r *redeemCodeRepository) BatchUpdate(ctx context.Context, ids []int64, fie
 
 func (r *redeemCodeRepository) batchUpdate(ctx context.Context, client *dbent.Client, ids []int64, fields service.RedeemCodeBatchUpdateFields) (int64, error) {
 	existing, err := client.RedeemCode.Query().
-		Where(redeemcode.IDIn(ids...)).
+		Where(redeemcode.IDIn(ids...), mainSiteCode).
 		All(ctx)
 	if err != nil {
 		return 0, err
@@ -308,7 +308,7 @@ func (r *redeemCodeRepository) batchUpdate(ctx context.Context, client *dbent.Cl
 		}
 	}
 
-	up := client.RedeemCode.Update().Where(redeemcode.IDIn(ids...))
+	up := client.RedeemCode.Update().Where(redeemcode.IDIn(ids...), mainSiteCode)
 	if fields.Status != nil {
 		up.SetStatus(*fields.Status)
 	}
@@ -344,7 +344,7 @@ func (r *redeemCodeRepository) Use(ctx context.Context, id, userID int64) error 
 	now := time.Now()
 	client := clientFromContext(ctx, r.client)
 	affected, err := client.RedeemCode.Update().
-		Where(redeemcode.IDEQ(id), redeemcode.StatusEQ(service.StatusUnused)).
+		Where(redeemcode.IDEQ(id), mainSiteCode, redeemcode.StatusEQ(service.StatusUnused)).
 		SetStatus(service.StatusUsed).
 		SetUsedCount(1).
 		SetUsedBy(userID).
@@ -372,7 +372,7 @@ func (r *redeemCodeRepository) Claim(ctx context.Context, codeID, userID int64, 
 		return tx.Commit()
 	}
 	client := clientFromContext(ctx, r.client)
-	code, err := client.RedeemCode.Query().Where(redeemcode.IDEQ(codeID)).ForUpdate().Only(ctx)
+	code, err := client.RedeemCode.Query().Where(redeemcode.IDEQ(codeID), mainSiteCode).ForUpdate().Only(ctx)
 	if err != nil {
 		return translatePersistenceError(err, service.ErrRedeemCodeNotFound, nil)
 	}
