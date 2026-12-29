@@ -4,9 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="SSHZYU 生图模型文档：图片生成、图片编辑、参数限制、Data URL 素材与调用示例。">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SSHZYU">
+  <meta property="og:title" content="生图 API 文档 · SSHZYU">
+  <meta property="og:url" content="https://sshzyu.com/docs/">
+  <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#fafaf8">
   <title>生图模型文档 · SSHZYU</title>
-  <link rel="icon" type="image/svg+xml" href="../iamge/sshzyu-mark.svg">
+  <link rel="icon" type="image/svg+xml" href="../assets/sshzyu-mark.svg">
   <link rel="stylesheet" href="/docs/docs-category.css">
   <script>
     (() => {
@@ -860,7 +865,7 @@
       <span class="docs-category-label">API 文档</span>
       <a class="docs-category-link" href="/docs/">API 主文档</a>
       <a class="docs-category-link active" href="/docs/image/">生图模型</a>
-      <a class="docs-category-link" href="/docs/vedio/">视频模型</a>
+      <a class="docs-category-link" href="/docs/video/">视频模型</a>
     </div>
   </nav>
 
@@ -872,7 +877,7 @@
           <circle cx="11" cy="11" r="7"/>
           <path d="m20 20-4-4"/>
         </svg>
-        <input id="toc-search" type="search" placeholder="搜索章节" autocomplete="off" aria-label="搜索章节">
+        <input id="toc-search" type="search" placeholder="搜索章节与正文" autocomplete="off" aria-label="搜索章节">
       </label>
       <nav class="side-nav" id="side-nav"></nav>
     </aside>
@@ -1172,8 +1177,12 @@
 
     tocSearch.addEventListener("input", () => {
       const query = tocSearch.value.trim().toLowerCase();
-      sideNav.querySelectorAll("a").forEach((link) => {
-        link.hidden = query && !link.textContent.toLowerCase().includes(query);
+      const headings = [...document.querySelectorAll("#doc-content h2")];
+      sideNav.querySelectorAll("a").forEach((link, i) => {
+        let text = link.textContent.toLowerCase();
+        let node = headings[i] ? headings[i].nextElementSibling : null;
+        while (node && node.tagName !== "H2") { text += " " + node.textContent.toLowerCase(); node = node.nextElementSibling; }
+        link.hidden = query && !text.includes(query);
       });
     });
 
