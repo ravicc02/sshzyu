@@ -13,6 +13,12 @@ const app = reactive({
   }
 })
 
+vi.mock('@/composables/useReseller', () => ({
+  hasPanel: { value: false },
+  isStorefront: { value: false },
+  storefrontRechargeUrl: { value: '' },
+  useReseller: () => ({ tenant: { value: null }, load: vi.fn() })
+}))
 vi.mock('@/stores/app', () => ({ useAppStore: () => app }))
 vi.mock('@/stores', () => ({
   useAppStore: () => app,
@@ -21,7 +27,7 @@ vi.mock('@/stores', () => ({
   useAdminSettingsStore: () => ({ customMenuItems: [], fetch: vi.fn() })
 }))
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ path: '/admin/channels/monitor' }),
+  useRoute: () => ({ path: '/admin/channels/monitor', meta: {} }),
   useRouter: () => ({})
 }))
 vi.mock('vue-i18n', async (importOriginal) => ({ ...(await importOriginal<typeof import('vue-i18n')>()), useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh' } }) }))

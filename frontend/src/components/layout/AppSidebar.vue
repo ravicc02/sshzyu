@@ -198,6 +198,7 @@ import VersionBadge from '@/components/common/VersionBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
+import { MAIN_RECHARGE_MENU } from '@/utils/resellerRecharge'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { hasPanel, isStorefront, storefrontRechargeUrl, useReseller } from '@/composables/useReseller'
@@ -522,7 +523,7 @@ const GuideIcon = {
 const brandShortcuts = {
   legacyImage: '4ac01eacf764b20a',
   guide: '55c8913fba674edc',
-  recharge: 'ed47558cbb4346a5'
+  recharge: MAIN_RECHARGE_MENU
 } as const
 
 // These menu entries are full external applications, not embeddable custom

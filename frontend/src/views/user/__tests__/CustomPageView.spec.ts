@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import CustomPageView from '../CustomPageView.vue'
+import { MAIN_RECHARGE_MENU } from '@/utils/resellerRecharge'
 
-const { appStore } = vi.hoisted(() => ({
+const { appStore, route } = vi.hoisted(() => ({
+  route: {params: {id: 'docs'}},
   appStore: {
     publicSettingsLoaded: true,
     cachedPublicSettings: { custom_menu_items: [{ id: 'docs', url: 'https://example.com/docs' }] },
@@ -11,7 +13,7 @@ const { appStore } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<div><slot /></div>' } }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: 'docs' } }) }))
+vi.mock('vue-router', () => ({ useRoute: () => route }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, locale: { value: 'en' } }) }))
 vi.mock('@/stores', () => ({ useAppStore: () => appStore }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: false, user: { id: 7 }, token: 'test-token' }) }))
@@ -66,6 +68,7 @@ function click(button: HTMLElement, detail = 1) {
 
 describe('custom page open button', () => {
   beforeEach(() => {
+    route.params.id = 'docs'
     appStore.cachedPublicSettings.custom_menu_items = [{ id: 'docs', url: 'https://example.com/docs' }]
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: () => void) { notifyResize = callback }
@@ -77,6 +80,18 @@ describe('custom page open button', () => {
   afterEach(() => {
     wrappers.splice(0).forEach(wrapper => wrapper.unmount())
     vi.unstubAllGlobals()
+  })
+
+  it('embeds only the configured checkout address without session parameters', () => {
+    route.params.id = MAIN_RECHARGE_MENU
+    const url = 'https://store.example.org/checkout'
+    appStore.cachedPublicSettings.custom_menu_items = [{ id: MAIN_RECHARGE_MENU, url }]
+    const wrapper = mountPage()
+    const iframe = wrapper.get('iframe')
+    expect(iframe.attributes('src')).toBe(url)
+    expect(iframe.attributes('sandbox')).toContain('allow-forms')
+    expect(iframe.attributes('referrerpolicy')).toBe('no-referrer')
+    expect(wrapper.get('.custom-open-fab').attributes('href')).toBe(url)
   })
 
   it.each([undefined, false, true])('honors the per-menu hide button setting %s while keeping the iframe', (hidden) => {

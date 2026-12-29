@@ -3,7 +3,7 @@ import { apiClient } from '@/api/client'
 import { buildApiUrl } from '@/api/url'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import { resellerRechargeUrl } from '@/utils/resellerRecharge'
+import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharge'
 
 export interface Brand { name: string; logo: string; announcement: string; qq: string; wechat: string; email: string; rechargeUrl?: string }
 export type Status = 'active' | 'paused' | 'sealed'
@@ -62,7 +62,14 @@ export function useReseller() {
   const app = useAppStore()
   const account = computed(() => auth.user?.id === userId.value ? current.value : null)
   const tenant = computed(() => account.value?.tenant ?? null)
-  const recharge = computed(() => app.cachedPublicSettings?.payment_enabled && !app.cachedPublicSettings.payment_balance_disabled ? '/purchase' : '/redeem')
+  const recharge = computed(() => {
+    const settings = app.cachedPublicSettings
+    const center = settings?.custom_menu_items?.find(item =>
+      item.visibility === 'user' && item.id === MAIN_RECHARGE_MENU && resellerRechargeUrl(item.url)
+    )
+    if (center) return '/custom/' + center.id
+    return settings?.payment_enabled && !settings.payment_balance_disabled ? '/purchase' : '/redeem'
+  })
 
   function load(force = false) {
     const id = auth.user?.id

@@ -192,7 +192,7 @@ export default {
   // Custom Page (iframe embed)
   storefrontRecharge: {
     disclaimer: '充值由店铺独立经营，充值纠纷由店铺处理，与平台无关。',
-    buyHint: '可在店铺购买兑换码，使用兑换码后余额到账。',
+    buyHint: '购买前请确认兑换码由本站发放，主站和其他子站的码无法在这里兑换。',
     contactHint: '请联系店铺购买兑换码。',
     redeemAction: '兑换余额',
     frameTitle: '代理店铺充值页面',

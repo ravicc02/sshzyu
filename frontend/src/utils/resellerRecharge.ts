@@ -1,3 +1,4 @@
+export const MAIN_RECHARGE_MENU = 'ed47558cbb4346a5'
 export const RECHARGE_URL_MAX_LENGTH = 2048
 
 export function resellerRechargeUrl(value: string): string {

@@ -115,6 +115,15 @@
             {{ t('customPage.openInNewTab') }}
           </a>
           <iframe
+            v-if="isRechargeCenter"
+            :src="embeddedUrl"
+            :title="menuItem.label"
+            class="custom-embed-frame"
+            referrerpolicy="no-referrer"
+            sandbox="allow-forms allow-scripts allow-popups allow-popups-to-escape-sandbox"
+          ></iframe>
+          <iframe
+            v-else
             :src="embeddedUrl"
             class="custom-embed-frame"
             allowfullscreen
@@ -136,6 +145,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
 import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
+import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharge'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
@@ -269,8 +279,10 @@ const markdownSlug = computed(() => {
 
 const isMarkdownMode = computed(() => !!markdownSlug.value)
 
+const isRechargeCenter = computed(() => menuItem.value?.id === MAIN_RECHARGE_MENU)
 const embeddedUrl = computed(() => {
   if (!menuItem.value || isMarkdownMode.value) return ''
+  if (isRechargeCenter.value) return resellerRechargeUrl(menuItem.value.url)
   return buildEmbeddedUrl(
     menuItem.value.url,
     authStore.user?.id,
