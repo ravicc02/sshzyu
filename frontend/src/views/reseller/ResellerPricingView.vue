@@ -1,6 +1,6 @@
 <template>
   <template v-if="tenant">
-    <header class="rp-page-head"><div><h1>分组定价</h1><p class="rp-lead">每次调用按最新零售倍率消耗客户余额。差价率按拿货成本计算。</p></div></header>
+    <header class="rp-page-head"><div><h1>分组定价</h1></div></header>
     <form @submit.prevent="save">
       <RatesEditor :groups="tenant.groups" @changed="update" />
       <div v-if="tenant.groups.length" class="rp-save-row">

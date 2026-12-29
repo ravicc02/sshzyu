@@ -8,10 +8,10 @@
           <button class="rp-button rp-primary" type="button" :disabled="!eligible" @click="start('transfer')">划转至主余额</button>
           <button class="rp-button" type="button" :disabled="!eligible" @click="start('withdraw')">申请提现</button>
         </div>
-        <p class="rp-hint mt-2">分销余额须大于 100 才可划转或提现。<template v-if="tenant.pending">处理中 {{ money(tenant.pending) }} 已暂扣。</template></p>
+        <p v-if="tenant.pending" class="rp-hint mt-2">处理中 {{ money(tenant.pending) }} 已暂扣。</p>
       </div>
       <div><p class="rp-amount-label">客户未消耗预付</p><p class="rp-secondary-amount">{{ money(tenant.prepaid) }}</p>
-        <p class="rp-hint">仅在客户消耗时确认分销差价。</p>
+        
         <RouterLink class="rp-link mt-3" :to="recharge">充值主余额</RouterLink>
       </div>
     </section>
@@ -27,7 +27,7 @@
     </section>
     <section class="rp-section">
       <div class="rp-section-head"><h2>客户兑换记录</h2><button v-if="redemptions.length" type="button" class="rp-link" @click="downloadRedemptions">导出兑换</button></div>
-      <ResellerTable :rows="redemptions" :columns="redemptionColumns" label="客户兑换记录" :row-key="r=>r.id" :empty="filtered ? '未找到匹配的兑换记录，请清空筛选。' : '还没有客户兑换，请从库存导出本站兑换码。'" />
+      <ResellerTable :rows="redemptions" :columns="redemptionColumns" label="客户兑换记录" :row-key="r=>r.id" :empty="filtered ? '未找到匹配的兑换记录，请清空筛选。' : '暂无兑换记录。'" />
     </section>
     <section class="rp-section">
       <div class="rp-section-head"><h2>开通、划转与提现</h2></div>

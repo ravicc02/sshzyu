@@ -1,6 +1,6 @@
 <template>
   <section class="rp-section">
-    <div class="rp-section-head"><div><h2>兑换码</h2><p class="rp-hint">面额 1/5/10/50/100，未售少于 20 张自动补到 100 张。</p></div>
+    <div class="rp-section-head"><div><h2>兑换码</h2></div>
       <RouterLink v-if="admin" class="rp-link" :to="{path:'/admin/resellers/codes',query:{id:tenant.id}}">发码与明细</RouterLink>
       <button v-else class="rp-link" type="button" :disabled="busy || !stock.length" @click="download()">导出全部未售码</button>
     </div>

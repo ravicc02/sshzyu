@@ -3,7 +3,7 @@
     <div class="rp-section-head"><h2>客户（{{ customers.length }}）</h2>
       <label v-if="customers.length" class="rp-field"><span class="sr-only">查找客户</span><input v-model.trim="search" type="search" placeholder="姓名或邮箱" /></label>
     </div>
-    <ResellerTable :rows="filtered" :columns="columns" :row-key="r => r.id" label="客户列表" :empty="search ? '没有匹配的客户，请更换关键词。' : '暂无客户。请将已绑定的子站地址发给客户注册。'">
+    <ResellerTable :rows="filtered" :columns="columns" :row-key="r => r.id" label="客户列表" :empty="search ? '没有匹配的客户，请更换关键词。' : '暂无客户。'">
       <template #cell-email="{row}"><strong>{{ row.name || row.email }}</strong><span v-if="row.name" class="rp-hint block">{{ row.email }}</span></template>
       <template #actions="{row}"><button type="button" class="rp-link" :disabled="busy" @click="inspect(row)">查看资料</button></template>
     </ResellerTable>

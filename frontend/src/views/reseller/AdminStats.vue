@@ -1,6 +1,6 @@
 <template>
   <header class="rp-page-head">
-    <div><h1>全局统计</h1><p class="rp-lead">金额按所选日期统计。代理数和客户数显示当前总量。</p></div>
+    <div><h1>全局统计</h1></div>
     <button v-if="rows.length" class="rp-link" type="button" @click="download">导出 CSV</button>
   </header>
   <form class="rp-stat-range rp-filters" @submit.prevent="load">

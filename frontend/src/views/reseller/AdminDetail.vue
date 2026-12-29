@@ -25,7 +25,7 @@
       </dl>
     </section>
     <section class="rp-section">
-      <div class="rp-section-head"><div><h2>拿货倍率调整</h2><p class="rp-hint">保存会更新主站账号的分组倍率，并向该代理发送公告。</p></div></div>
+      <div class="rp-section-head"><div><h2>拿货倍率调整</h2></div></div>
       <RatesEditor :key="row.id" :groups="row.groups" wholesale @changed="updateRates" />
       <div class="rp-save-row"><button class="rp-button rp-primary" :disabled="busy || !valid || !Object.keys(rates).length" type="button" @click="saveRates">保存并通知代理</button></div>
       <div v-if="row.changes.length" class="mt-5"><h3 class="mb-3">变更记录</h3><ResellerTable label="变更记录" :rows="row.changes" :columns="historyCols" /></div>

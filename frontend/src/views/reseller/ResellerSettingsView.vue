@@ -7,7 +7,7 @@
   </div>
   <div class="rp-split rp-store-edit">
     <form class="rp-form rp-card" @submit.prevent="save" @input="saved = false">
-      <div><h2>{{ tab==='basic' ? '品牌信息' : tab==='notice' ? '网站公告' : '联系方式' }}</h2><p class="rp-card-sub">{{ tab==='basic' ? '保存后同步生效。' : tab==='notice' ? '显示在客户总览。' : '展示给子站客户。' }}</p></div>
+      <div><h2>{{ tab==='basic' ? '品牌信息' : tab==='notice' ? '网站公告' : '联系方式' }}</h2></div>
       <label v-if="tab==='basic'" class="rp-field">站名<input v-model.trim="form.name" placeholder="代理店铺" maxlength="60" /></label>
       <div v-if="tab==='basic'" class="rp-field"><label for="store-logo">店铺 Logo</label><input id="store-logo" ref="file" type="file" accept="image/png,image/jpeg,image/webp" @change="readLogo" />
         <div class="rp-actions"><span class="rp-hint">PNG、JPEG、WebP，最大 450 KB。</span><button v-if="form.logo" class="rp-link" type="button" @click="clearLogo">移除 Logo</button></div>

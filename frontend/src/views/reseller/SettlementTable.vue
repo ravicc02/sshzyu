@@ -1,5 +1,5 @@
 <template>
-  <ResellerTable label="消耗与差价记录" :rows="rows" :columns="columns" :row-key="r => r.id" :empty="empty || '还没有调用记录。客户创建 API 密钥并发起调用后，结算明细会显示在这里。'">
+  <ResellerTable label="消耗与差价记录" :rows="rows" :columns="columns" :row-key="r => r.id" :empty="empty || '暂无记录。'">
     <template #cell-customer="{row}">{{ row.customer }}<span class="rp-hint block">{{ row.model }}</span></template>
     <template #cell-debit="{row}">{{ money(row.debit) }}<span class="rp-hint block">零售 {{ rate(row.retail) }}</span></template>
     <template #cell-cost="{row}">{{ money(row.cost) }}<span class="rp-hint block">拿货 {{ rate(row.take) }}</span></template>

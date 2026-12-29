@@ -10,7 +10,7 @@
     <button v-if="search || state || risk" class="rp-link" type="button" @click="reset">清空筛选</button>
   </div>
   <p v-if="error" role="alert" class="rp-error">{{ error }} <button type="button" class="rp-link" @click="load">重试</button></p>
-  <ResellerTable :rows="shown" :columns="columns" :row-key="r=>r.id" label="代理列表" :empty="busy ? '正在读取代理…' : rows.length ? '没有符合条件的代理。' : '还没有代理。请选择已有账号开通。'">
+  <ResellerTable :rows="shown" :columns="columns" :row-key="r=>r.id" label="代理列表" :empty="busy ? '正在读取代理…' : rows.length ? '没有符合条件的代理。' : '暂无代理。'">
     <template #cell-name="{row}">
       <RouterLink class="rp-link" :to="{path:'/admin/resellers/detail',query:{id:row.id}}">{{ row.name }}</RouterLink>
       <p class="rp-hint">{{ row.email }}</p><p class="rp-hint">{{ row.domain || '未绑定域名' }}</p>
