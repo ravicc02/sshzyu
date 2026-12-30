@@ -10,6 +10,8 @@ export default {
     deleted: 'Deleted successfully',
     cancel: 'Cancel',
     delete: 'Delete',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
     edit: 'Edit',
     create: 'Create',
     creating: 'Creating...',

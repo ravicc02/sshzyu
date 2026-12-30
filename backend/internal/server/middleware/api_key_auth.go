@@ -171,6 +171,9 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 			AbortWithError(c, 401, "USER_INACTIVE", "User account is not active")
 			return
 		}
+		// 智能路由：先按候选顺序选出本请求实际命中的分组，后续分组可用性/
+		// 订阅/余额/分发/计费全部以命中组为准。非智能路由 Key 原样通过。
+		apiKey = resolveSmartRouteKey(c, apiKeyService, apiKey)
 		if abortIfAPIKeyGroupUnavailable(c, apiKey) {
 			return
 		}

@@ -173,6 +173,26 @@ func (_c *APIKeyCreate) SetAllowedModels(v []string) *APIKeyCreate {
 	return _c
 }
 
+// SetSmartRouting sets the "smart_routing" field.
+func (_c *APIKeyCreate) SetSmartRouting(v bool) *APIKeyCreate {
+	_c.mutation.SetSmartRouting(v)
+	return _c
+}
+
+// SetNillableSmartRouting sets the "smart_routing" field if the given value is not nil.
+func (_c *APIKeyCreate) SetNillableSmartRouting(v *bool) *APIKeyCreate {
+	if v != nil {
+		_c.SetSmartRouting(*v)
+	}
+	return _c
+}
+
+// SetRouteGroupIds sets the "route_group_ids" field.
+func (_c *APIKeyCreate) SetRouteGroupIds(v []int64) *APIKeyCreate {
+	_c.mutation.SetRouteGroupIds(v)
+	return _c
+}
+
 // SetQuota sets the "quota" field.
 func (_c *APIKeyCreate) SetQuota(v float64) *APIKeyCreate {
 	_c.mutation.SetQuota(v)
@@ -541,6 +561,14 @@ func (_c *APIKeyCreate) defaults() error {
 		v := apikey.DefaultAllowedModels
 		_c.mutation.SetAllowedModels(v)
 	}
+	if _, ok := _c.mutation.SmartRouting(); !ok {
+		v := apikey.DefaultSmartRouting
+		_c.mutation.SetSmartRouting(v)
+	}
+	if _, ok := _c.mutation.RouteGroupIds(); !ok {
+		v := apikey.DefaultRouteGroupIds
+		_c.mutation.SetRouteGroupIds(v)
+	}
 	if _, ok := _c.mutation.Quota(); !ok {
 		v := apikey.DefaultQuota
 		_c.mutation.SetQuota(v)
@@ -658,6 +686,12 @@ func (_c *APIKeyCreate) check() error {
 	}
 	if _, ok := _c.mutation.AllowedModels(); !ok {
 		return &ValidationError{Name: "allowed_models", err: errors.New(`ent: missing required field "APIKey.allowed_models"`)}
+	}
+	if _, ok := _c.mutation.SmartRouting(); !ok {
+		return &ValidationError{Name: "smart_routing", err: errors.New(`ent: missing required field "APIKey.smart_routing"`)}
+	}
+	if _, ok := _c.mutation.RouteGroupIds(); !ok {
+		return &ValidationError{Name: "route_group_ids", err: errors.New(`ent: missing required field "APIKey.route_group_ids"`)}
 	}
 	if _, ok := _c.mutation.Quota(); !ok {
 		return &ValidationError{Name: "quota", err: errors.New(`ent: missing required field "APIKey.quota"`)}
@@ -784,6 +818,14 @@ func (_c *APIKeyCreate) createSpec() (*APIKey, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AllowedModels(); ok {
 		_spec.SetField(apikey.FieldAllowedModels, field.TypeJSON, value)
 		_node.AllowedModels = value
+	}
+	if value, ok := _c.mutation.SmartRouting(); ok {
+		_spec.SetField(apikey.FieldSmartRouting, field.TypeBool, value)
+		_node.SmartRouting = value
+	}
+	if value, ok := _c.mutation.RouteGroupIds(); ok {
+		_spec.SetField(apikey.FieldRouteGroupIds, field.TypeJSON, value)
+		_node.RouteGroupIds = value
 	}
 	if value, ok := _c.mutation.Quota(); ok {
 		_spec.SetField(apikey.FieldQuota, field.TypeFloat64, value)
@@ -1156,6 +1198,30 @@ func (u *APIKeyUpsert) SetAllowedModels(v []string) *APIKeyUpsert {
 // UpdateAllowedModels sets the "allowed_models" field to the value that was provided on create.
 func (u *APIKeyUpsert) UpdateAllowedModels() *APIKeyUpsert {
 	u.SetExcluded(apikey.FieldAllowedModels)
+	return u
+}
+
+// SetSmartRouting sets the "smart_routing" field.
+func (u *APIKeyUpsert) SetSmartRouting(v bool) *APIKeyUpsert {
+	u.Set(apikey.FieldSmartRouting, v)
+	return u
+}
+
+// UpdateSmartRouting sets the "smart_routing" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateSmartRouting() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldSmartRouting)
+	return u
+}
+
+// SetRouteGroupIds sets the "route_group_ids" field.
+func (u *APIKeyUpsert) SetRouteGroupIds(v []int64) *APIKeyUpsert {
+	u.Set(apikey.FieldRouteGroupIds, v)
+	return u
+}
+
+// UpdateRouteGroupIds sets the "route_group_ids" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateRouteGroupIds() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldRouteGroupIds)
 	return u
 }
 
@@ -1785,6 +1851,34 @@ func (u *APIKeyUpsertOne) SetAllowedModels(v []string) *APIKeyUpsertOne {
 func (u *APIKeyUpsertOne) UpdateAllowedModels() *APIKeyUpsertOne {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateAllowedModels()
+	})
+}
+
+// SetSmartRouting sets the "smart_routing" field.
+func (u *APIKeyUpsertOne) SetSmartRouting(v bool) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetSmartRouting(v)
+	})
+}
+
+// UpdateSmartRouting sets the "smart_routing" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateSmartRouting() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateSmartRouting()
+	})
+}
+
+// SetRouteGroupIds sets the "route_group_ids" field.
+func (u *APIKeyUpsertOne) SetRouteGroupIds(v []int64) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetRouteGroupIds(v)
+	})
+}
+
+// UpdateRouteGroupIds sets the "route_group_ids" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateRouteGroupIds() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateRouteGroupIds()
 	})
 }
 
@@ -2640,6 +2734,34 @@ func (u *APIKeyUpsertBulk) SetAllowedModels(v []string) *APIKeyUpsertBulk {
 func (u *APIKeyUpsertBulk) UpdateAllowedModels() *APIKeyUpsertBulk {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateAllowedModels()
+	})
+}
+
+// SetSmartRouting sets the "smart_routing" field.
+func (u *APIKeyUpsertBulk) SetSmartRouting(v bool) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetSmartRouting(v)
+	})
+}
+
+// UpdateSmartRouting sets the "smart_routing" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateSmartRouting() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateSmartRouting()
+	})
+}
+
+// SetRouteGroupIds sets the "route_group_ids" field.
+func (u *APIKeyUpsertBulk) SetRouteGroupIds(v []int64) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetRouteGroupIds(v)
+	})
+}
+
+// UpdateRouteGroupIds sets the "route_group_ids" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateRouteGroupIds() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateRouteGroupIds()
 	})
 }
 

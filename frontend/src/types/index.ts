@@ -761,6 +761,8 @@ export interface CompositeRouteDecision {
 
 export interface ApiKey {
   allowed_models?: string[]
+  smart_routing?: boolean
+  route_group_ids?: number[]
   id: number
   user_id: number
   key: string
@@ -806,6 +808,8 @@ export interface CreateApiKeyRequest {
   allowed_models?: string[]
   name: string
   group_id?: number | null
+  smart_routing?: boolean
+  route_group_ids?: number[]
   custom_key?: string // Optional custom API Key
   ip_whitelist?: string[]
   ip_blacklist?: string[]
@@ -824,6 +828,8 @@ export interface UpdateApiKeyRequest {
   allowed_models?: string[]
   name?: string
   group_id?: number | null
+  smart_routing?: boolean
+  route_group_ids?: number[]
   status?: 'active' | 'inactive'
   ip_whitelist?: string[]
   ip_blacklist?: string[]

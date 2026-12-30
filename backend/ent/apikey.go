@@ -48,6 +48,10 @@ type APIKey struct {
 	IPBlacklist []string `json:"ip_blacklist,omitempty"`
 	// Allowed public model IDs; empty means the full group catalog
 	AllowedModels []string `json:"allowed_models,omitempty"`
+	// Whether requests fail over across route_group_ids in order
+	SmartRouting bool `json:"smart_routing,omitempty"`
+	// Ordered smart-routing candidate group IDs; first is the primary route
+	RouteGroupIds []int64 `json:"route_group_ids,omitempty"`
 	// Quota limit in USD for this API key (0 = unlimited)
 	Quota float64 `json:"quota,omitempty"`
 	// Used quota amount in USD
@@ -143,8 +147,10 @@ func (*APIKey) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case apikey.FieldIPWhitelist, apikey.FieldIPBlacklist, apikey.FieldAllowedModels:
+		case apikey.FieldIPWhitelist, apikey.FieldIPBlacklist, apikey.FieldAllowedModels, apikey.FieldRouteGroupIds:
 			values[i] = new([]byte)
+		case apikey.FieldSmartRouting:
+			values[i] = new(sql.NullBool)
 		case apikey.FieldQuota, apikey.FieldQuotaUsed, apikey.FieldRateLimit5h, apikey.FieldRateLimit1d, apikey.FieldRateLimit7d, apikey.FieldUsage5h, apikey.FieldUsage1d, apikey.FieldUsage7d:
 			values[i] = new(sql.NullFloat64)
 		case apikey.FieldID, apikey.FieldUserID, apikey.FieldGroupID, apikey.FieldQuotaTokens, apikey.FieldQuotaTokensUsed, apikey.FieldRateLimit5hTokens, apikey.FieldRateLimit1dTokens, apikey.FieldRateLimit7dTokens, apikey.FieldUsage5hTokens, apikey.FieldUsage1dTokens, apikey.FieldUsage7dTokens:
@@ -266,6 +272,20 @@ func (_m *APIKey) assignValues(columns []string, values []any) error {
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.AllowedModels); err != nil {
 					return fmt.Errorf("unmarshal field allowed_models: %w", err)
+				}
+			}
+		case apikey.FieldSmartRouting:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field smart_routing", values[i])
+			} else if value.Valid {
+				_m.SmartRouting = value.Bool
+			}
+		case apikey.FieldRouteGroupIds:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field route_group_ids", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.RouteGroupIds); err != nil {
+					return fmt.Errorf("unmarshal field route_group_ids: %w", err)
 				}
 			}
 		case apikey.FieldQuota:
@@ -492,6 +512,12 @@ func (_m *APIKey) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("allowed_models=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowedModels))
+	builder.WriteString(", ")
+	builder.WriteString("smart_routing=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SmartRouting))
+	builder.WriteString(", ")
+	builder.WriteString("route_group_ids=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RouteGroupIds))
 	builder.WriteString(", ")
 	builder.WriteString("quota=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Quota))

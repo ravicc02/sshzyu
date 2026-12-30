@@ -77,12 +77,14 @@ const (
 // 因此调用方必须显式声明要改的列。
 type APIKeyUpdateFields struct {
 	AllowedModels bool
-	Name          bool
-	Status        bool
-	Quota         bool
-	QuotaTokens   bool
-	GroupID       bool
-	ExpiresAt     bool
+	// SmartRouting covers smart_routing + route_group_ids together.
+	SmartRouting bool
+	Name         bool
+	Status       bool
+	Quota        bool
+	QuotaTokens  bool
+	GroupID      bool
+	ExpiresAt    bool
 	// QuotaUsed 仅供"重置配额用量"路径声明；常规计费走 IncrementQuotaUsed。
 	QuotaUsed       bool
 	QuotaTokensUsed bool
@@ -264,6 +266,10 @@ type CreateAPIKeyRequest struct {
 	AllowedModels []string `json:"allowed_models"`
 	Name          string   `json:"name"`
 	GroupID       *int64   `json:"group_id"`
+	// SmartRouting + RouteGroupIDs: ordered candidate groups; GroupID is
+	// normalized to the first candidate when smart routing is on.
+	SmartRouting  bool     `json:"smart_routing"`
+	RouteGroupIDs []int64  `json:"route_group_ids"`
 	BatchID       *string  `json:"-"`
 	BatchName     string   `json:"-"`
 	CustomKey     *string  `json:"custom_key"`   // 可选的自定义key
@@ -300,6 +306,8 @@ type UpdateAPIKeyRequest struct {
 	AllowedModels *[]string `json:"allowed_models"`
 	Name          *string   `json:"name"`
 	GroupID       *int64    `json:"group_id"`
+	SmartRouting  *bool     `json:"smart_routing"`
+	RouteGroupIDs *[]int64  `json:"route_group_ids"`
 	Status        *string   `json:"status"`
 	IPWhitelist   *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
 	IPBlacklist   *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
@@ -382,6 +390,7 @@ type APIKeyService struct {
 	cache                     APIKeyCache
 	rateLimitCacheInvalid     RateLimitCacheInvalidator // optional: invalidate Redis rate limit cache
 	concurrencyService        *ConcurrencyService
+	smartRouteSnapshot        *SchedulerSnapshotService // optional: smart-routing candidate probe
 	cfg                       *config.Config
 	authCacheL1               *ristretto.Cache
 	authNegativeCacheL1       *ristretto.Cache
@@ -595,6 +604,23 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 	if err != nil {
 		return nil, err
 	}
+	routeGroupIDs, err := normalizeSmartRouteGroupIDs(req.RouteGroupIDs)
+	if err != nil {
+		return nil, err
+	}
+	if req.SmartRouting {
+		if len(routeGroupIDs) == 0 && req.GroupID != nil {
+			routeGroupIDs = []int64{*req.GroupID}
+		}
+		if len(routeGroupIDs) == 0 {
+			return nil, ErrGroupNotAllowed
+		}
+		// group_id mirrors the primary route for legacy single-group paths.
+		primary := routeGroupIDs[0]
+		req.GroupID = &primary
+	} else {
+		routeGroupIDs = []int64{}
+	}
 	// 验证用户存在
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
@@ -625,6 +651,11 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		// 检查用户是否可以绑定该分组
 		if !s.canUserBindGroup(ctx, user, group) {
 			return nil, ErrGroupNotAllowed
+		}
+	}
+	if req.SmartRouting {
+		if err := s.validateSmartRouteGroups(ctx, user, routeGroupIDs); err != nil {
+			return nil, err
 		}
 	}
 
@@ -680,6 +711,8 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 		BatchID:           req.BatchID,
 		BatchName:         html.EscapeString(req.BatchName),
 		AllowedModels:     allowedModels,
+		SmartRouting:      req.SmartRouting,
+		RouteGroupIDs:     routeGroupIDs,
 		GroupID:           req.GroupID,
 		Status:            StatusActive,
 		IPWhitelist:       req.IPWhitelist,
@@ -1082,6 +1115,13 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		}
 		req.AllowedModels = &models
 	}
+	if req.RouteGroupIDs != nil {
+		ids, err := normalizeSmartRouteGroupIDs(*req.RouteGroupIDs)
+		if err != nil {
+			return nil, err
+		}
+		req.RouteGroupIDs = &ids
+	}
 	apiKey, err := s.apiKeyRepo.GetByID(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("get api key: %w", err)
@@ -1141,6 +1181,53 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 
 		apiKey.GroupID = req.GroupID
 		fields.GroupID = true
+	}
+
+	if req.SmartRouting != nil || req.RouteGroupIDs != nil {
+		smart := apiKey.SmartRouting
+		if req.SmartRouting != nil {
+			smart = *req.SmartRouting
+		}
+		routeIDs := apiKey.RouteGroupIDs
+		if req.RouteGroupIDs != nil {
+			routeIDs = *req.RouteGroupIDs
+		}
+		if smart {
+			if len(routeIDs) == 0 && apiKey.GroupID != nil {
+				routeIDs = []int64{*apiKey.GroupID}
+			}
+			if len(routeIDs) == 0 {
+				return nil, ErrGroupNotAllowed
+			}
+			user, err := s.userRepo.GetByID(ctx, userID)
+			if err != nil {
+				return nil, fmt.Errorf("get user: %w", err)
+			}
+			if err := s.validateSmartRouteGroups(ctx, user, routeIDs); err != nil {
+				return nil, err
+			}
+			primary := routeIDs[0]
+			apiKey.GroupID = &primary
+			fields.GroupID = true
+		} else {
+			routeIDs = []int64{}
+		}
+		apiKey.SmartRouting = smart
+		apiKey.RouteGroupIDs = routeIDs
+		fields.SmartRouting = true
+	} else if fields.GroupID && apiKey.SmartRouting {
+		// A plain group change on a smart-routing key re-anchors the primary
+		// route; keep the remaining candidates behind it.
+		rest := make([]int64, 0, len(apiKey.RouteGroupIDs))
+		for _, id := range apiKey.RouteGroupIDs {
+			if apiKey.GroupID == nil || id != *apiKey.GroupID {
+				rest = append(rest, id)
+			}
+		}
+		if apiKey.GroupID != nil {
+			apiKey.RouteGroupIDs = append([]int64{*apiKey.GroupID}, rest...)
+			fields.SmartRouting = true
+		}
 	}
 
 	if req.Status != nil {

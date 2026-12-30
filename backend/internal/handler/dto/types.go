@@ -56,6 +56,8 @@ type AdminUser struct {
 
 type APIKey struct {
 	AllowedModels   []string   `json:"allowed_models"`
+	SmartRouting    bool       `json:"smart_routing"`
+	RouteGroupIDs   []int64    `json:"route_group_ids"`
 	ID              int64      `json:"id"`
 	UserID          int64      `json:"user_id"`
 	Key             string     `json:"key"`

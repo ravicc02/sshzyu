@@ -90,6 +90,8 @@ func APIKeyFromService(k *service.APIKey) *APIKey {
 		BatchID:            k.BatchID,
 		BatchName:          k.BatchName,
 		AllowedModels:      append([]string{}, k.AllowedModels...),
+		SmartRouting:       k.SmartRouting,
+		RouteGroupIDs:      append([]int64{}, k.RouteGroupIDs...),
 		GroupID:            k.GroupID,
 		Status:             k.Status,
 		IPWhitelist:        k.IPWhitelist,

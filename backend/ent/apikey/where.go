@@ -110,6 +110,11 @@ func LastUsedAt(v time.Time) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldLastUsedAt, v))
 }
 
+// SmartRouting applies equality check predicate on the "smart_routing" field. It's identical to SmartRoutingEQ.
+func SmartRouting(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldSmartRouting, v))
+}
+
 // Quota applies equality check predicate on the "quota" field. It's identical to QuotaEQ.
 func Quota(v float64) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldQuota, v))
@@ -793,6 +798,16 @@ func IPBlacklistIsNil() predicate.APIKey {
 // IPBlacklistNotNil applies the NotNil predicate on the "ip_blacklist" field.
 func IPBlacklistNotNil() predicate.APIKey {
 	return predicate.APIKey(sql.FieldNotNull(FieldIPBlacklist))
+}
+
+// SmartRoutingEQ applies the EQ predicate on the "smart_routing" field.
+func SmartRoutingEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldSmartRouting, v))
+}
+
+// SmartRoutingNEQ applies the NEQ predicate on the "smart_routing" field.
+func SmartRoutingNEQ(v bool) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldSmartRouting, v))
 }
 
 // QuotaEQ applies the EQ predicate on the "quota" field.

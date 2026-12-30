@@ -73,7 +73,8 @@ export async function create(
     rate_limit_1d_tokens?: number
     rate_limit_7d_tokens?: number
   },
-  quotaTokens?: number
+  quotaTokens?: number,
+  smartRouting?: { smart_routing: boolean; route_group_ids: number[] }
 ): Promise<ApiKey> {
   const payload: CreateApiKeyRequest = { name }
   if (groupId !== undefined) {
@@ -114,6 +115,11 @@ export async function create(
   }
   if (rateLimitData?.rate_limit_7d_tokens && rateLimitData.rate_limit_7d_tokens > 0) {
     payload.rate_limit_7d_tokens = rateLimitData.rate_limit_7d_tokens
+  }
+
+  if (smartRouting?.smart_routing) {
+    payload.smart_routing = true
+    payload.route_group_ids = smartRouting.route_group_ids
   }
 
   const { data } = await apiClient.post<ApiKey>('/keys', payload)

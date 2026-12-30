@@ -41,6 +41,10 @@ type APIKey struct {
 	IPWhitelist   []string
 	AllowedModels []string
 	IPBlacklist   []string
+	// SmartRouting enables ordered multi-group failover; RouteGroupIDs is the
+	// candidate order (first = primary route, mirrored into GroupID).
+	SmartRouting  bool
+	RouteGroupIDs []int64
 	// 预编译的 IP 规则，用于认证热路径避免重复 ParseIP/ParseCIDR。
 	CompiledIPWhitelist *ip.CompiledIPRules `json:"-"`
 	CompiledIPBlacklist *ip.CompiledIPRules `json:"-"`
@@ -205,4 +209,25 @@ type APIKeyBatchSummary struct {
 	QuotaTokensUsedTotal int64
 	CreatedAt            time.Time
 	LastUsedAt           *time.Time
+}
+
+// RouteCandidates returns the ordered group IDs a request may use. With smart
+// routing off (or no candidates configured) it is just the bound group, which
+// keeps the legacy single-group behavior byte-for-byte.
+func (k *APIKey) RouteCandidates() []int64 {
+	if k == nil {
+		return nil
+	}
+	if k.SmartRouting && len(k.RouteGroupIDs) > 0 {
+		return append([]int64{}, k.RouteGroupIDs...)
+	}
+	if k.GroupID != nil && *k.GroupID > 0 {
+		return []int64{*k.GroupID}
+	}
+	return nil
+}
+
+// SmartRoutingEnabled reports whether multi-group failover is active.
+func (k *APIKey) SmartRoutingEnabled() bool {
+	return k != nil && k.SmartRouting && len(k.RouteGroupIDs) > 1
 }

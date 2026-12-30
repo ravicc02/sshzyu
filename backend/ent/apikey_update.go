@@ -236,6 +236,32 @@ func (_u *APIKeyUpdate) AppendAllowedModels(v []string) *APIKeyUpdate {
 	return _u
 }
 
+// SetSmartRouting sets the "smart_routing" field.
+func (_u *APIKeyUpdate) SetSmartRouting(v bool) *APIKeyUpdate {
+	_u.mutation.SetSmartRouting(v)
+	return _u
+}
+
+// SetNillableSmartRouting sets the "smart_routing" field if the given value is not nil.
+func (_u *APIKeyUpdate) SetNillableSmartRouting(v *bool) *APIKeyUpdate {
+	if v != nil {
+		_u.SetSmartRouting(*v)
+	}
+	return _u
+}
+
+// SetRouteGroupIds sets the "route_group_ids" field.
+func (_u *APIKeyUpdate) SetRouteGroupIds(v []int64) *APIKeyUpdate {
+	_u.mutation.SetRouteGroupIds(v)
+	return _u
+}
+
+// AppendRouteGroupIds appends value to the "route_group_ids" field.
+func (_u *APIKeyUpdate) AppendRouteGroupIds(v []int64) *APIKeyUpdate {
+	_u.mutation.AppendRouteGroupIds(v)
+	return _u
+}
+
 // SetQuota sets the "quota" field.
 func (_u *APIKeyUpdate) SetQuota(v float64) *APIKeyUpdate {
 	_u.mutation.ResetQuota()
@@ -865,6 +891,17 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			sqljson.Append(u, apikey.FieldAllowedModels, value)
 		})
 	}
+	if value, ok := _u.mutation.SmartRouting(); ok {
+		_spec.SetField(apikey.FieldSmartRouting, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RouteGroupIds(); ok {
+		_spec.SetField(apikey.FieldRouteGroupIds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRouteGroupIds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apikey.FieldRouteGroupIds, value)
+		})
+	}
 	if value, ok := _u.mutation.Quota(); ok {
 		_spec.SetField(apikey.FieldQuota, field.TypeFloat64, value)
 	}
@@ -1309,6 +1346,32 @@ func (_u *APIKeyUpdateOne) SetAllowedModels(v []string) *APIKeyUpdateOne {
 // AppendAllowedModels appends value to the "allowed_models" field.
 func (_u *APIKeyUpdateOne) AppendAllowedModels(v []string) *APIKeyUpdateOne {
 	_u.mutation.AppendAllowedModels(v)
+	return _u
+}
+
+// SetSmartRouting sets the "smart_routing" field.
+func (_u *APIKeyUpdateOne) SetSmartRouting(v bool) *APIKeyUpdateOne {
+	_u.mutation.SetSmartRouting(v)
+	return _u
+}
+
+// SetNillableSmartRouting sets the "smart_routing" field if the given value is not nil.
+func (_u *APIKeyUpdateOne) SetNillableSmartRouting(v *bool) *APIKeyUpdateOne {
+	if v != nil {
+		_u.SetSmartRouting(*v)
+	}
+	return _u
+}
+
+// SetRouteGroupIds sets the "route_group_ids" field.
+func (_u *APIKeyUpdateOne) SetRouteGroupIds(v []int64) *APIKeyUpdateOne {
+	_u.mutation.SetRouteGroupIds(v)
+	return _u
+}
+
+// AppendRouteGroupIds appends value to the "route_group_ids" field.
+func (_u *APIKeyUpdateOne) AppendRouteGroupIds(v []int64) *APIKeyUpdateOne {
+	_u.mutation.AppendRouteGroupIds(v)
 	return _u
 }
 
@@ -1969,6 +2032,17 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 	if value, ok := _u.mutation.AppendedAllowedModels(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, apikey.FieldAllowedModels, value)
+		})
+	}
+	if value, ok := _u.mutation.SmartRouting(); ok {
+		_spec.SetField(apikey.FieldSmartRouting, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.RouteGroupIds(); ok {
+		_spec.SetField(apikey.FieldRouteGroupIds, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRouteGroupIds(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apikey.FieldRouteGroupIds, value)
 		})
 	}
 	if value, ok := _u.mutation.Quota(); ok {

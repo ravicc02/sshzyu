@@ -161,6 +161,10 @@
                 <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
                   t('keys.noGroup')
                 }}</span>
+                <span
+                  v-if="row.smart_routing && (row.route_group_ids?.length ?? 0) > 1"
+                  class="rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-medium text-primary-700 dark:bg-primary-500/10 dark:text-primary-300"
+                >{{ t('keys.smartRouting') }} · {{ row.route_group_ids!.length }}</span>
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
                 <svg
                   class="h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
@@ -535,7 +539,7 @@
           />
         </div>
 
-        <fieldset v-if="!showEditModal && !isStorefront" data-tour="key-form-provider">
+        <fieldset v-if="!isStorefront" data-tour="key-form-provider">
           <legend class="input-label">{{ t('keys.providerLabel') }}</legend>
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label
@@ -583,7 +587,7 @@
           </p>
         </fieldset>
 
-        <div>
+        <div v-if="!formData.smart_routing">
           <label class="input-label" for="key-form-group">{{ t('keys.groupLabel') }}</label>
           <Select
             :key="showEditModal ? 'edit' : createProvider"
@@ -641,6 +645,117 @@
               />
             </template>
           </Select>
+        </div>
+
+        <!-- Smart routing: ordered candidate groups, first is primary -->
+        <div v-if="!isStorefront" class="space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="input-label mb-0">{{ t('keys.smartRouting') }}</label>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="formData.smart_routing"
+              :aria-label="t('keys.smartRouting')"
+              @click="toggleSmartRouting"
+              :class="[
+                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
+                formData.smart_routing ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              ]"
+            >
+              <span
+                :class="[
+                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                  formData.smart_routing ? 'translate-x-4' : 'translate-x-0'
+                ]"
+              />
+            </button>
+          </div>
+          <p v-if="formData.smart_routing" class="input-hint">{{ t('keys.smartRoutingHint') }}</p>
+
+          <div v-if="formData.smart_routing" class="space-y-2">
+            <div
+              v-for="(groupId, index) in formData.route_group_ids"
+              :key="groupId"
+              class="flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 dark:border-dark-600"
+              :class="index === 0 ? 'border-primary-300 bg-primary-50/50 dark:border-primary-700 dark:bg-primary-500/10' : ''"
+            >
+              <span
+                class="w-14 flex-shrink-0 text-xs font-semibold"
+                :class="index === 0 ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 dark:text-gray-400'"
+              >{{ index === 0 ? t('keys.primaryRoute') : t('keys.routeN', { n: index + 1 }) }}</span>
+              <GroupBadge
+                v-if="routeGroupOption(groupId)"
+                :name="routeGroupOption(groupId)!.label"
+                :platform="routeGroupOption(groupId)!.platform"
+                :subscription-type="routeGroupOption(groupId)!.subscriptionType"
+                :rate-multiplier="routeGroupOption(groupId)!.rate"
+                :user-rate-multiplier="routeGroupOption(groupId)!.userRate"
+                :peak-rate-enabled="routeGroupOption(groupId)!.peakRateEnabled"
+                :peak-start="routeGroupOption(groupId)!.peakStart"
+                :peak-end="routeGroupOption(groupId)!.peakEnd"
+                :peak-rate-multiplier="routeGroupOption(groupId)!.peakRateMultiplier"
+              />
+              <span v-else class="text-sm text-gray-400">#{{ groupId }}</span>
+              <span class="ml-auto flex flex-shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  class="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-dark-700"
+                  :disabled="index === 0"
+                  :aria-label="t('common.moveUp')"
+                  @click="moveRouteGroup(index, -1)"
+                >
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" /></svg>
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-dark-700"
+                  :disabled="index === formData.route_group_ids.length - 1"
+                  :aria-label="t('common.moveDown')"
+                  @click="moveRouteGroup(index, 1)"
+                >
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-red-500 disabled:opacity-30 dark:text-gray-400 dark:hover:bg-dark-700"
+                  :disabled="formData.route_group_ids.length <= 1"
+                  :aria-label="t('common.delete')"
+                  @click="removeRouteGroup(index)"
+                >
+                  <Icon name="trash" size="sm" />
+                </button>
+              </span>
+            </div>
+
+            <Select
+              :key="`route-add-${createProvider}`"
+              v-model="routeAddGroupId"
+              :options="routeAddOptions"
+              :placeholder="t('keys.addRouteGroup')"
+              :empty-text="t('common.noGroupsAvailable')"
+              :searchable="true"
+              :search-placeholder="t('keys.searchGroup')"
+              @update:model-value="addRouteGroup"
+            >
+              <template #option="{ option, selected }">
+                <GroupOptionItem
+                  :name="(option as unknown as GroupOption).label"
+                  :platform="(option as unknown as GroupOption).platform"
+                  :subscription-type="(option as unknown as GroupOption).subscriptionType"
+                  :rate-multiplier="(option as unknown as GroupOption).rate"
+                  :user-rate-multiplier="(option as unknown as GroupOption).userRate"
+                  :peak-rate-enabled="(option as unknown as GroupOption).peakRateEnabled"
+                  :peak-start="(option as unknown as GroupOption).peakStart"
+                  :peak-end="(option as unknown as GroupOption).peakEnd"
+                  :peak-rate-multiplier="(option as unknown as GroupOption).peakRateMultiplier"
+                  :provider-rates="(option as unknown as GroupOption).providerRates"
+                  :description="(option as unknown as GroupOption).description"
+                  :quota-label="(option as unknown as GroupOption).requestQuotaLabel"
+                  :selected="selected"
+                />
+              </template>
+            </Select>
+          </div>
         </div>
 
         <!-- Custom Key Section (only for create) -->
@@ -1541,6 +1656,8 @@ const setGroupButtonRef = (keyId: number, el: Element | ComponentPublicInstance 
 const formData = ref({
   name: '',
   group_id: null as number | null,
+  smart_routing: false,
+  route_group_ids: [] as number[],
   status: 'active' as 'active' | 'inactive',
   use_custom_key: false,
   custom_key: '',
@@ -1708,15 +1825,56 @@ const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => 
   count: groups.value.filter((group) => getKeyGroupProviderForGroup(group) === value).length
 })))
 
-const formGroupOptions = computed(() => showEditModal.value || isStorefront.value
+const formGroupOptions = computed(() => isStorefront.value
   ? groupOptions.value
   : groupOptions.value.filter((group) => getKeyGroupProviderForGroup(group) === createProvider.value)
 )
 
+// Smart routing candidate editor. route_group_ids is the ordered candidate
+// list (first = primary route); group_id always mirrors the first entry.
+const routeAddGroupId = ref<number | null>(null)
+const routeGroupOption = (groupId: number) => groupOptions.value.find((group) => group.value === groupId)
+const routeAddOptions = computed(() => groupOptions.value.filter((group) =>
+  getKeyGroupProviderForGroup(group) === createProvider.value &&
+  group.platform !== 'composite' &&
+  !formData.value.route_group_ids.includes(group.value)
+))
+const syncPrimaryRouteGroup = () => {
+  formData.value.group_id = formData.value.route_group_ids[0] ?? null
+}
+const toggleSmartRouting = () => {
+  formData.value.smart_routing = !formData.value.smart_routing
+  if (formData.value.smart_routing && formData.value.route_group_ids.length === 0 && formData.value.group_id !== null) {
+    formData.value.route_group_ids = [formData.value.group_id]
+  }
+  if (formData.value.smart_routing) syncPrimaryRouteGroup()
+}
+const addRouteGroup = (value: string | number | boolean | null) => {
+  const groupId = typeof value === 'number' ? value : null
+  routeAddGroupId.value = null
+  if (groupId === null || formData.value.route_group_ids.includes(groupId)) return
+  formData.value.route_group_ids = [...formData.value.route_group_ids, groupId]
+  syncPrimaryRouteGroup()
+}
+const removeRouteGroup = (index: number) => {
+  formData.value.route_group_ids = formData.value.route_group_ids.filter((_, i) => i !== index)
+  syncPrimaryRouteGroup()
+}
+const moveRouteGroup = (index: number, delta: number) => {
+  const next = index + delta
+  const ids = [...formData.value.route_group_ids]
+  if (next < 0 || next >= ids.length) return
+  ;[ids[index], ids[next]] = [ids[next], ids[index]]
+  formData.value.route_group_ids = ids
+  syncPrimaryRouteGroup()
+}
+
 const selectCreateProvider = (provider: KeyGroupProvider) => {
   if (createProvider.value === provider) return
   createProvider.value = provider
-  formData.value.group_id = null
+  if (!formData.value.smart_routing) {
+    formData.value.group_id = null
+  }
 }
 
 // Also handles groups arriving after the create dialog has already opened.
@@ -1725,7 +1883,7 @@ watch([showCreateModal, createProviderOptions], ([isOpen, providers], [wasOpen])
   if (!wasOpen || !providers.some((provider) => provider.value === createProvider.value && provider.count > 0)) {
     selectCreateProvider(providers.find((provider) => provider.count > 0)?.value ?? 'anthropic')
   }
-  if (!formGroupOptions.value.some((group) => group.value === formData.value.group_id)) {
+  if (!formData.value.smart_routing && !formGroupOptions.value.some((group) => group.value === formData.value.group_id)) {
     formData.value.group_id = null
   }
 })
@@ -1877,9 +2035,14 @@ const editKey = (key: ApiKey) => {
   selectedKey.value = key
   const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
   const hasExpiration = !!key.expires_at
+  if (key.group) {
+    createProvider.value = getKeyGroupProviderForGroup(key.group)
+  }
   formData.value = {
     name: key.name,
     group_id: key.group_id,
+    smart_routing: !!key.smart_routing,
+    route_group_ids: [...(key.route_group_ids ?? [])],
     status: key.status === 'quota_exhausted' || key.status === 'expired' ? 'inactive' : key.status,
     use_custom_key: false,
     custom_key: '',
@@ -2063,6 +2226,8 @@ const handleSubmit = async () => {
       const updates: UpdateApiKeyRequest = {
         name: formData.value.name,
         group_id: formData.value.group_id,
+        smart_routing: formData.value.smart_routing,
+        route_group_ids: formData.value.smart_routing ? [...formData.value.route_group_ids] : [],
         ip_whitelist: ipWhitelist,
         ip_blacklist: ipBlacklist,
         quota: quota,
@@ -2091,7 +2256,11 @@ const handleSubmit = async () => {
         quota,
         expiresInDays,
         rateLimitData,
-        quotaTokens
+        quotaTokens,
+        {
+          smart_routing: formData.value.smart_routing,
+          route_group_ids: [...formData.value.route_group_ids]
+        }
       )
       if (isStorefront.value) createdKey.value = created.key
       else appStore.showSuccess(t('keys.keyCreatedSuccess'))
@@ -2138,6 +2307,8 @@ const closeModals = () => {
   formData.value = {
     name: '',
     group_id: null,
+    smart_routing: false,
+    route_group_ids: [],
     status: 'active',
     use_custom_key: false,
     custom_key: '',

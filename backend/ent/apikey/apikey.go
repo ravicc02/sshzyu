@@ -43,6 +43,10 @@ const (
 	FieldIPBlacklist = "ip_blacklist"
 	// FieldAllowedModels holds the string denoting the allowed_models field in the database.
 	FieldAllowedModels = "allowed_models"
+	// FieldSmartRouting holds the string denoting the smart_routing field in the database.
+	FieldSmartRouting = "smart_routing"
+	// FieldRouteGroupIds holds the string denoting the route_group_ids field in the database.
+	FieldRouteGroupIds = "route_group_ids"
 	// FieldQuota holds the string denoting the quota field in the database.
 	FieldQuota = "quota"
 	// FieldQuotaUsed holds the string denoting the quota_used field in the database.
@@ -131,6 +135,8 @@ var Columns = []string{
 	FieldIPWhitelist,
 	FieldIPBlacklist,
 	FieldAllowedModels,
+	FieldSmartRouting,
+	FieldRouteGroupIds,
 	FieldQuota,
 	FieldQuotaUsed,
 	FieldQuotaTokens,
@@ -193,6 +199,10 @@ var (
 	StatusValidator func(string) error
 	// DefaultAllowedModels holds the default value on creation for the "allowed_models" field.
 	DefaultAllowedModels []string
+	// DefaultSmartRouting holds the default value on creation for the "smart_routing" field.
+	DefaultSmartRouting bool
+	// DefaultRouteGroupIds holds the default value on creation for the "route_group_ids" field.
+	DefaultRouteGroupIds []int64
 	// DefaultQuota holds the default value on creation for the "quota" field.
 	DefaultQuota float64
 	// DefaultQuotaUsed holds the default value on creation for the "quota_used" field.
@@ -288,6 +298,11 @@ func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByLastUsedAt orders the results by the last_used_at field.
 func ByLastUsedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastUsedAt, opts...).ToFunc()
+}
+
+// BySmartRouting orders the results by the smart_routing field.
+func BySmartRouting(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSmartRouting, opts...).ToFunc()
 }
 
 // ByQuota orders the results by the quota field.

@@ -6,6 +6,8 @@ import "time"
 type APIKeyAuthSnapshot struct {
 	Version       int                      `json:"version"`
 	AllowedModels []string                 `json:"allowed_models,omitempty"`
+	SmartRouting  bool                     `json:"smart_routing,omitempty"`
+	RouteGroupIDs []int64                  `json:"route_group_ids,omitempty"`
 	APIKeyID      int64                    `json:"api_key_id"`
 	UserID        int64                    `json:"user_id"`
 	GroupID       *int64                   `json:"group_id,omitempty"`

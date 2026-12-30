@@ -39,7 +39,9 @@ type CreateAPIKeyRequest struct {
 	RateLimit1dTokens int64    `json:"rate_limit_1d_tokens" binding:"gte=0"`
 	RateLimit7dTokens int64    `json:"rate_limit_7d_tokens" binding:"gte=0"`
 	Name              string   `json:"name" binding:"required"`
-	GroupID           *int64   `json:"group_id"`        // nullable
+	GroupID           *int64   `json:"group_id"` // nullable
+	SmartRouting      bool     `json:"smart_routing"`
+	RouteGroupIDs     []int64  `json:"route_group_ids" binding:"max=10"`
 	CustomKey         *string  `json:"custom_key"`      // 可选的自定义key
 	IPWhitelist       []string `json:"ip_whitelist"`    // IP 白名单
 	IPBlacklist       []string `json:"ip_blacklist"`    // IP 黑名单
@@ -108,6 +110,8 @@ type UpdateAPIKeyRequest struct {
 	RateLimit7dTokens *int64    `json:"rate_limit_7d_tokens" binding:"omitempty,gte=0"`
 	Name              string    `json:"name"`
 	GroupID           *int64    `json:"group_id"`
+	SmartRouting      *bool     `json:"smart_routing"`
+	RouteGroupIDs     *[]int64  `json:"route_group_ids" binding:"omitempty,max=10"`
 	Status            string    `json:"status" binding:"omitempty,oneof=active inactive"`
 	IPWhitelist       *[]string `json:"ip_whitelist"` // IP 白名单（nil 不修改，空数组清空）
 	IPBlacklist       *[]string `json:"ip_blacklist"` // IP 黑名单（nil 不修改，空数组清空）
@@ -267,6 +271,8 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		RateLimit5hTokens: req.RateLimit5hTokens, RateLimit1dTokens: req.RateLimit1dTokens, RateLimit7dTokens: req.RateLimit7dTokens,
 		Name:          req.Name,
 		GroupID:       req.GroupID,
+		SmartRouting:  req.SmartRouting,
+		RouteGroupIDs: req.RouteGroupIDs,
 		CustomKey:     req.CustomKey,
 		IPWhitelist:   req.IPWhitelist,
 		IPBlacklist:   req.IPBlacklist,
@@ -394,6 +400,8 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 	svcReq := service.UpdateAPIKeyRequest{
 		AllowedModels: req.AllowedModels, QuotaTokens: req.QuotaTokens,
 		RateLimit5hTokens: req.RateLimit5hTokens, RateLimit1dTokens: req.RateLimit1dTokens, RateLimit7dTokens: req.RateLimit7dTokens,
+		SmartRouting:        req.SmartRouting,
+		RouteGroupIDs:       req.RouteGroupIDs,
 		IPWhitelist:         req.IPWhitelist,
 		IPBlacklist:         req.IPBlacklist,
 		Quota:               req.Quota,

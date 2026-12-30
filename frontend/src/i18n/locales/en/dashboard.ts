@@ -129,6 +129,11 @@ export default {
       other: 'Includes Gemini, Grok, Antigravity, OpenCode and mixed groups'
     },
     selectGroup: 'Select a group',
+    smartRouting: 'Smart routing',
+    smartRoutingHint: 'Tries candidate groups in order; switches when the current group has no schedulable account',
+    primaryRoute: 'Primary',
+    routeN: 'Route {n}',
+    addRouteGroup: 'Add candidate group',
     statusLabel: 'Status',
     selectStatus: 'Select status',
     saving: 'Saving...',

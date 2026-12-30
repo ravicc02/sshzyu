@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 31 // Includes the owning user’s immutable tenant ID.
+const apiKeyAuthSnapshotVersion = 32 // Includes smart-routing candidate groups.
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -343,6 +343,8 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 		Name:              apiKey.Name,
 		Status:            apiKey.Status,
 		AllowedModels:     append([]string{}, apiKey.AllowedModels...),
+		SmartRouting:      apiKey.SmartRouting,
+		RouteGroupIDs:     append([]int64{}, apiKey.RouteGroupIDs...),
 		IPWhitelist:       apiKey.IPWhitelist,
 		IPBlacklist:       apiKey.IPBlacklist,
 		Quota:             apiKey.Quota,
@@ -470,6 +472,8 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 		Name:              snapshot.Name,
 		Status:            snapshot.Status,
 		AllowedModels:     append([]string{}, snapshot.AllowedModels...),
+		SmartRouting:      snapshot.SmartRouting,
+		RouteGroupIDs:     append([]int64{}, snapshot.RouteGroupIDs...),
 		IPWhitelist:       snapshot.IPWhitelist,
 		IPBlacklist:       snapshot.IPBlacklist,
 		Quota:             snapshot.Quota,

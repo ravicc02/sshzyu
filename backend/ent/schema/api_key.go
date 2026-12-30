@@ -71,6 +71,15 @@ func (APIKey) Fields() []ent.Field {
 			Default([]string{}).
 			Comment("Allowed public model IDs; empty means the full group catalog"),
 
+		// Smart routing: ordered candidate groups; group_id mirrors the first
+		// candidate so single-group paths keep working when it is off.
+		field.Bool("smart_routing").
+			Default(false).
+			Comment("Whether requests fail over across route_group_ids in order"),
+		field.JSON("route_group_ids", []int64{}).
+			Default([]int64{}).
+			Comment("Ordered smart-routing candidate group IDs; first is the primary route"),
+
 		// ========== Quota fields ==========
 		// Quota limit in USD (0 = unlimited)
 		field.Float("quota").

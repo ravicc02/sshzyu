@@ -136,6 +136,9 @@ type APIKeyMutation struct {
 	appendip_blacklist      []string
 	allowed_models          *[]string
 	appendallowed_models    []string
+	smart_routing           *bool
+	route_group_ids         *[]int64
+	appendroute_group_ids   []int64
 	quota                   *float64
 	addquota                *float64
 	quota_used              *float64
@@ -910,6 +913,93 @@ func (m *APIKeyMutation) AppendedAllowedModels() ([]string, bool) {
 func (m *APIKeyMutation) ResetAllowedModels() {
 	m.allowed_models = nil
 	m.appendallowed_models = nil
+}
+
+// SetSmartRouting sets the "smart_routing" field.
+func (m *APIKeyMutation) SetSmartRouting(b bool) {
+	m.smart_routing = &b
+}
+
+// SmartRouting returns the value of the "smart_routing" field in the mutation.
+func (m *APIKeyMutation) SmartRouting() (r bool, exists bool) {
+	v := m.smart_routing
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSmartRouting returns the old "smart_routing" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldSmartRouting(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSmartRouting is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSmartRouting requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSmartRouting: %w", err)
+	}
+	return oldValue.SmartRouting, nil
+}
+
+// ResetSmartRouting resets all changes to the "smart_routing" field.
+func (m *APIKeyMutation) ResetSmartRouting() {
+	m.smart_routing = nil
+}
+
+// SetRouteGroupIds sets the "route_group_ids" field.
+func (m *APIKeyMutation) SetRouteGroupIds(i []int64) {
+	m.route_group_ids = &i
+	m.appendroute_group_ids = nil
+}
+
+// RouteGroupIds returns the value of the "route_group_ids" field in the mutation.
+func (m *APIKeyMutation) RouteGroupIds() (r []int64, exists bool) {
+	v := m.route_group_ids
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRouteGroupIds returns the old "route_group_ids" field's value of the APIKey entity.
+// If the APIKey object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APIKeyMutation) OldRouteGroupIds(ctx context.Context) (v []int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRouteGroupIds is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRouteGroupIds requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRouteGroupIds: %w", err)
+	}
+	return oldValue.RouteGroupIds, nil
+}
+
+// AppendRouteGroupIds adds i to the "route_group_ids" field.
+func (m *APIKeyMutation) AppendRouteGroupIds(i []int64) {
+	m.appendroute_group_ids = append(m.appendroute_group_ids, i...)
+}
+
+// AppendedRouteGroupIds returns the list of values that were appended to the "route_group_ids" field in this mutation.
+func (m *APIKeyMutation) AppendedRouteGroupIds() ([]int64, bool) {
+	if len(m.appendroute_group_ids) == 0 {
+		return nil, false
+	}
+	return m.appendroute_group_ids, true
+}
+
+// ResetRouteGroupIds resets all changes to the "route_group_ids" field.
+func (m *APIKeyMutation) ResetRouteGroupIds() {
+	m.route_group_ids = nil
+	m.appendroute_group_ids = nil
 }
 
 // SetQuota sets the "quota" field.
@@ -2146,7 +2236,7 @@ func (m *APIKeyMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APIKeyMutation) Fields() []string {
-	fields := make([]string, 0, 34)
+	fields := make([]string, 0, 36)
 	if m.created_at != nil {
 		fields = append(fields, apikey.FieldCreatedAt)
 	}
@@ -2188,6 +2278,12 @@ func (m *APIKeyMutation) Fields() []string {
 	}
 	if m.allowed_models != nil {
 		fields = append(fields, apikey.FieldAllowedModels)
+	}
+	if m.smart_routing != nil {
+		fields = append(fields, apikey.FieldSmartRouting)
+	}
+	if m.route_group_ids != nil {
+		fields = append(fields, apikey.FieldRouteGroupIds)
 	}
 	if m.quota != nil {
 		fields = append(fields, apikey.FieldQuota)
@@ -2285,6 +2381,10 @@ func (m *APIKeyMutation) Field(name string) (ent.Value, bool) {
 		return m.IPBlacklist()
 	case apikey.FieldAllowedModels:
 		return m.AllowedModels()
+	case apikey.FieldSmartRouting:
+		return m.SmartRouting()
+	case apikey.FieldRouteGroupIds:
+		return m.RouteGroupIds()
 	case apikey.FieldQuota:
 		return m.Quota()
 	case apikey.FieldQuotaUsed:
@@ -2362,6 +2462,10 @@ func (m *APIKeyMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldIPBlacklist(ctx)
 	case apikey.FieldAllowedModels:
 		return m.OldAllowedModels(ctx)
+	case apikey.FieldSmartRouting:
+		return m.OldSmartRouting(ctx)
+	case apikey.FieldRouteGroupIds:
+		return m.OldRouteGroupIds(ctx)
 	case apikey.FieldQuota:
 		return m.OldQuota(ctx)
 	case apikey.FieldQuotaUsed:
@@ -2508,6 +2612,20 @@ func (m *APIKeyMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAllowedModels(v)
+		return nil
+	case apikey.FieldSmartRouting:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSmartRouting(v)
+		return nil
+	case apikey.FieldRouteGroupIds:
+		v, ok := value.([]int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRouteGroupIds(v)
 		return nil
 	case apikey.FieldQuota:
 		v, ok := value.(float64)
@@ -2997,6 +3115,12 @@ func (m *APIKeyMutation) ResetField(name string) error {
 		return nil
 	case apikey.FieldAllowedModels:
 		m.ResetAllowedModels()
+		return nil
+	case apikey.FieldSmartRouting:
+		m.ResetSmartRouting()
+		return nil
+	case apikey.FieldRouteGroupIds:
+		m.ResetRouteGroupIds()
 		return nil
 	case apikey.FieldQuota:
 		m.ResetQuota()

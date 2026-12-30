@@ -51,6 +51,8 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 		SetNillableBatchID(key.BatchID).
 		SetBatchName(key.BatchName).
 		SetAllowedModels(append([]string{}, key.AllowedModels...)).
+		SetSmartRouting(key.SmartRouting).
+		SetRouteGroupIds(append([]int64{}, key.RouteGroupIDs...)).
 		SetStatus(key.Status).
 		SetNillableGroupID(key.GroupID).
 		SetNillableLastUsedAt(key.LastUsedAt).
@@ -151,6 +153,8 @@ func (r *apiKeyRepository) GetByKeyForAuth(ctx context.Context, key string) (*se
 			apikey.FieldIPWhitelist,
 			apikey.FieldIPBlacklist,
 			apikey.FieldAllowedModels,
+			apikey.FieldSmartRouting,
+			apikey.FieldRouteGroupIds,
 			apikey.FieldQuotaTokens,
 			apikey.FieldQuotaTokensUsed,
 			apikey.FieldRateLimit5hTokens,
@@ -290,6 +294,10 @@ func (r *apiKeyRepository) Update(ctx context.Context, key *service.APIKey, fiel
 		SetUpdatedAt(now)
 	if fields.AllowedModels {
 		builder.SetAllowedModels(append([]string{}, key.AllowedModels...))
+	}
+	if fields.SmartRouting {
+		builder.SetSmartRouting(key.SmartRouting)
+		builder.SetRouteGroupIds(append([]int64{}, key.RouteGroupIDs...))
 	}
 	if fields.Name {
 		builder.SetName(key.Name)
@@ -1083,6 +1091,8 @@ func apiKeyEntityToService(m *dbent.APIKey) *service.APIKey {
 		BatchID:           m.BatchID,
 		BatchName:         m.BatchName,
 		AllowedModels:     append([]string{}, m.AllowedModels...),
+		SmartRouting:      m.SmartRouting,
+		RouteGroupIDs:     append([]int64{}, m.RouteGroupIds...),
 		Status:            m.Status,
 		IPWhitelist:       m.IPWhitelist,
 		IPBlacklist:       m.IPBlacklist,

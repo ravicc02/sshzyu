@@ -10,6 +10,8 @@ export default {
     deleted: '删除成功',
     cancel: '取消',
     delete: '删除',
+    moveUp: '上移',
+    moveDown: '下移',
     edit: '编辑',
     create: '创建',
     creating: '创建中...',
