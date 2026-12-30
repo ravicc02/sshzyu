@@ -973,7 +973,16 @@ router.beforeEach(async (to, _from, next) => {
 
   if (to.meta.reseller && !hasPanel.value) return next('/dashboard')
   if (to.path === '/agent' && appStore.cachedPublicSettings?.agent_enabled === false) return next('/dashboard')
+  if (to.path === '/model-plaza' || to.path === '/available-channels') return next(authStore.isAuthenticated ? '/dashboard' : '/home')
+  if ((to.path === '/lottery' || to.path === '/agent') && !appStore.publicSettingsLoaded) {
+    try { await appStore.fetchPublicSettings() } catch { /* unknown state, allow */ }
+  }
   if (to.path === '/lottery' && appStore.cachedPublicSettings?.lottery_enabled === false) return next('/dashboard')
+  if (to.path === '/batch-image' && authStore.isAuthenticated) {
+    const { useBatchImageAccess } = await import('@/composables/useBatchImageAccess')
+    const { refreshBatchImageAccess } = useBatchImageAccess()
+    if (!(await refreshBatchImageAccess())) return next('/dashboard')
+  }
   if (to.name === 'ResellerRecharge' && !storefrontRechargeUrl.value) return next(isStorefront.value ? '/redeem' : '/dashboard')
   if (isStorefront.value && !['/login','/register','/email-verify','/dashboard','/keys','/usage','/profile','/redeem','/recharge'].includes(to.path)) {
     return next('/dashboard')
@@ -1003,14 +1012,6 @@ router.beforeEach(async (to, _from, next) => {
       // Admin users go to admin dashboard, regular users go to user dashboard
       next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
       return
-    }
-    if (to.path === '/batch-image' && authStore.isAuthenticated) {
-      const { useBatchImageAccess } = await import('@/composables/useBatchImageAccess')
-      const { refreshBatchImageAccess } = useBatchImageAccess()
-      if (!(await refreshBatchImageAccess())) {
-        next('/dashboard')
-        return
-      }
     }
     // Backend mode: block public pages for unauthenticated users (except login, key-usage, setup)
     if (appStore.backendModeEnabled && !authStore.isAuthenticated) {
