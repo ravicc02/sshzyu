@@ -1,5 +1,12 @@
 <template>
   <div>
+    <div v-if="!wholesale && groups.length > 1" class="flex flex-wrap items-end gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+      <label class="block">
+        <span class="input-label">统一加价（%）</span>
+        <input v-model="markup" class="input w-44" type="number" min="0" step="any" inputmode="decimal" />
+      </label>
+      <button type="button" class="btn btn-secondary" :disabled="markup === '' || Number(markup) < 0" @click="generate">应用到草稿</button>
+    </div>
     <ResellerTable :rows="groups" :columns="columns" label="拿货与零售倍率" :row-key="r => r.id" empty="暂无可售分组，请联系平台管理员。">
       <template #cell-name="{ row }">
         <p class="text-gray-900 dark:text-white">{{ row.name }}</p>
@@ -21,13 +28,6 @@
       </template>
       <template #cell-margin="{ row }"><span :class="{ 'text-red-600 dark:text-red-400': spread(row) < 0 }">{{ valid(row) ? spread(row).toFixed(2) + '%' : '—' }}</span></template>
     </ResellerTable>
-    <div v-if="!wholesale && groups.length > 1" class="flex flex-wrap items-end gap-3 px-6 py-4">
-      <label class="block">
-        <span class="input-label">统一加价（%）</span>
-        <input v-model="markup" class="input w-44" type="number" min="0" step="any" inputmode="decimal" />
-      </label>
-      <button type="button" class="btn btn-secondary" :disabled="markup === '' || Number(markup) < 0" @click="generate">应用到草稿</button>
-    </div>
   </div>
 </template>
 
