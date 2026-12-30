@@ -81,7 +81,7 @@
         <div class="provider-marquee">
           <div class="provider-track">
             <div v-for="(provider, index) in marqueeProviders" :key="`${provider}-${index}`" class="provider-item" :aria-hidden="index >= providers.length || undefined">
-              <span>{{ provider }}</span><span class="provider-supported"><Icon name="check" size="sm" />{{ t('home.providers.supported') }}</span>
+              <BrandIcon :brand="provider" :size="22" /><span>{{ provider }}</span><span class="provider-supported"><Icon name="check" size="sm" />{{ t('home.providers.supported') }}</span>
             </div>
           </div>
         </div>
@@ -103,7 +103,7 @@
           </svg>
           <div class="connection-origin"><span aria-hidden="true">&lt;/&gt;</span><small>{{ copy.yourApplication }}</small></div>
           <div class="connection-hub"><img :src="siteLogo || BRAND_LOGO" alt="" /></div>
-          <div class="connection-destinations" aria-hidden="true"><span v-for="(route, index) in connectionRoutes" :key="route.id" :style="{ '--route-delay': `${index * 2.4}s`, top: `${route.y / 248 * 100}%` }">{{ route.label }}</span></div>
+          <div class="connection-destinations" aria-hidden="true"><span v-for="(route, index) in connectionRoutes" :key="route.id" :style="{ '--route-delay': `${index * 2.4}s`, top: `${route.y / 248 * 100}%` }"><BrandIcon :brand="route.id" :size="16" />{{ route.label }}</span></div>
           <span class="connection-caption">{{ copy.oneConnection }}</span>
         </div>
       </section>
@@ -141,6 +141,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import Icon from '@/components/icons/Icon.vue'
+import BrandIcon from '@/components/common/BrandIcon.vue'
 import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { BRAND_LOGO, resolveBrandName, resolveBrandSubtitle } from '@/utils/brandIdentity'
@@ -275,7 +276,7 @@ onMounted(() => {
 .provider-marquee:hover .provider-track { animation-play-state: paused; }
 .provider-item { flex: none; width: 240px; display: flex; flex-direction: column; align-items: center; gap: 9px; border-right: 1px solid var(--home-line); }
 @keyframes provider-marquee { to { transform: translateX(-50%); } }
-.provider-item > span:first-child { font-size: 23px; line-height: 1.3; font-weight: 500; letter-spacing: -.7px; }
+.provider-item > span:nth-child(2) { font-size: 23px; line-height: 1.3; font-weight: 500; letter-spacing: -.7px; }
 .provider-supported { display: inline-flex; align-items: center; gap: 5px; color: var(--home-muted); font-size: 10px; }
 .home-connections { display: grid; grid-template-columns: .85fr 1.15fr; gap: 70px; align-items: center; padding-top: 92px; padding-bottom: 92px; scroll-margin-top: 36px; }
 .home-eyebrow { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; color: var(--home-muted); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
@@ -293,7 +294,7 @@ onMounted(() => {
 .connection-hub { position: absolute; left: 50%; top: 50%; display: flex; width: 68px; height: 68px; padding: 16px; align-items: center; justify-content: center; transform: translate(-50%, -50%); background: var(--home-soft); border: 1px solid var(--home-line); border-radius: 20px; }
 .connection-hub img { width: 100%; height: 100%; object-fit: contain; border-radius: 9px; }
 .connection-destinations { position: absolute; inset: 0 0 0 82%; font-size: 15px; font-weight: 500; letter-spacing: -.3px; line-height: 22px; }
-.connection-destinations > span { position: absolute; transform: translateY(-50%); color: var(--home-muted); animation: connection-label 9.6s linear infinite; animation-delay: var(--route-delay); }
+.connection-destinations > span { display: inline-flex; align-items: center; gap: 7px; position: absolute; transform: translateY(-50%); color: var(--home-muted); animation: connection-label 9.6s linear infinite; animation-delay: var(--route-delay); }
 .connection-caption { position: absolute; top: calc(50% + 48px); left: 50%; transform: translateX(-50%); font-size: 10px; white-space: nowrap; color: var(--home-muted); }
 .home-workspace { background: var(--home-soft); border-top: 1px solid var(--home-line); border-bottom: 1px solid var(--home-line); padding: 78px 0; scroll-margin-top: 36px; }
 .workspace-inner { display: grid; grid-template-columns: .85fr 1.15fr; gap: 70px; }
@@ -363,7 +364,7 @@ onMounted(() => {
   .section-inner { padding-left: 24px; padding-right: 24px; }
   .provider-band { padding-top: 23px; padding-bottom: 23px; }
   .provider-item { width: 168px; }
-  .provider-item > span:first-child { font-size: 23px; }
+  .provider-item > span:nth-child(2) { font-size: 23px; }
   .home-connections { grid-template-columns: 1fr; gap: 36px; padding-top: 48px; padding-bottom: 43px; }
   .home-eyebrow { margin-bottom: 16px; }
   .section-heading h2 { font-size: 29px; }

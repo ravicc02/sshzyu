@@ -102,7 +102,8 @@
                   :aria-current="route.path === child.path ? 'page' : undefined"
                   @click="handleMenuItemClick(child.path)"
                 >
-                  <component v-if="child.icon" :is="child.icon" class="dock-nav-icon" />
+                  <BrandIcon v-if="child.brand" :brand="child.brand" :size="18" class="dock-nav-icon" />
+                  <component v-else-if="child.icon" :is="child.icon" class="dock-nav-icon" />
                   <span class="sidebar-label">{{ child.label }}</span>
                 </router-link>
               </div>
@@ -196,6 +197,7 @@ import { useI18n } from 'vue-i18n'
 import { useAdminSettingsStore, useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
+import BrandIcon from '@/components/common/BrandIcon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
 import { MAIN_RECHARGE_MENU } from '@/utils/resellerRecharge'
@@ -214,6 +216,7 @@ interface NavItem {
   label: string
   icon?: unknown
   iconSvg?: string
+  brand?: string
   hideInSimpleMode?: boolean
   children?: NavItem[]
   /**
@@ -894,12 +897,12 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     {
       path: '/connect', label: '接入指南', icon: AgentIcon, expandOnly: true,
       children: [
-        { path: '/connect/cc-switch', label: 'CC Switch', icon: AgentIcon },
-        { path: '/connect/magpie', label: 'magpie', icon: AgentIcon },
-        { path: '/connect/claude-code', label: 'Claude Code/Desktop', icon: AgentIcon },
-        { path: '/connect/codex', label: 'Codex', icon: AgentIcon },
-        { path: '/connect/deepseek-harness', label: 'DeepSeek Harness', icon: AgentIcon },
-        { path: '/connect/pi', label: 'pi', icon: AgentIcon }
+        { path: '/connect/cc-switch', label: 'CC Switch', brand: 'cc-switch' },
+        { path: '/connect/magpie', label: 'magpie', brand: 'magpie' },
+        { path: '/connect/claude-code', label: 'Claude Code/Desktop', brand: 'claude' },
+        { path: '/connect/codex', label: 'Codex', brand: 'codex' },
+        { path: '/connect/deepseek-harness', label: 'DeepSeek Harness', brand: 'deepseek' },
+        { path: '/connect/pi', label: 'pi', brand: 'pi' }
       ]
     },
     { path: '/image-playground', label: t('nav.imagePlayground'), icon: ImagePlaygroundIcon, hideInSimpleMode: true },

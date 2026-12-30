@@ -117,6 +117,10 @@ docs/*
 !docs/api/**
 !docs/skills/
 !docs/skills/**
+!docs/public/
+docs/public/*
+!docs/public/brands/
+!docs/public/brands/**
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/mobile-account-actions-menu.png

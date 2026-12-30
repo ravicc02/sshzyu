@@ -3,12 +3,8 @@
     <main class="mx-auto w-full max-w-[800px] px-4 py-8 sm:px-6">
       <!-- 头部 -->
       <header class="flex items-start gap-4">
-        <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white"
-          :style="{ backgroundColor: accent }"
-          aria-hidden="true"
-        >
-          {{ initial }}
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gray-100 dark:bg-gray-800" aria-hidden="true">
+          <BrandIcon :brand="slug" :size="30" />
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -43,11 +39,9 @@
             :to="`/connect/${agent.slug}`"
             class="card card-hover flex items-start gap-3 p-4"
           >
-            <span
-              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-white"
-              :style="{ backgroundColor: agent.accent }"
-              aria-hidden="true"
-            >{{ agent.name.charAt(0) }}</span>
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800" aria-hidden="true">
+              <BrandIcon :brand="agent.slug" :size="24" />
+            </span>
             <span class="min-w-0">
               <span class="block font-medium text-gray-900 dark:text-white">{{ agent.name }}</span>
               <span class="mt-0.5 block text-sm text-gray-500 dark:text-gray-400">{{ agent.tagline }}</span>
@@ -149,6 +143,7 @@
 </template>
 
 <script setup lang="ts">
+import BrandIcon from '@/components/common/BrandIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
