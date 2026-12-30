@@ -78,9 +78,11 @@
       </section>
 
       <section class="provider-band" :aria-label="t('home.providers.title')">
-        <div class="section-inner provider-list">
-          <div v-for="provider in providers" :key="provider" class="provider-item">
-            <span>{{ provider }}</span><span class="provider-supported"><Icon name="check" size="sm" />{{ t('home.providers.supported') }}</span>
+        <div class="provider-marquee">
+          <div class="provider-track">
+            <div v-for="(provider, index) in marqueeProviders" :key="`${provider}-${index}`" class="provider-item" :aria-hidden="index >= providers.length || undefined">
+              <span>{{ provider }}</span><span class="provider-supported"><Icon name="check" size="sm" />{{ t('home.providers.supported') }}</span>
+            </div>
           </div>
         </div>
       </section>
@@ -182,7 +184,9 @@ const connectionRoutes = [
   { id: 'gemini', label: 'Gemini', y: 158, path: 'M102 124H358Q382 124 382 148Q382 158 406 158H445' },
   { id: 'grok', label: 'Grok', y: 226, path: 'M102 124H358Q382 124 382 148V202Q382 226 406 226H445' },
 ]
-const providers = connectionRoutes.map(route => route.label)
+// Providers actually served by the station's groups; duplicated once for a seamless marquee loop.
+const providers = ['Claude', 'GPT', 'Gemini', 'Grok', 'DeepSeek', 'GLM', 'Kimi']
+const marqueeProviders = [...providers, ...providers]
 const motionPaused = ref(false)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 const githubUrl = 'https://github.com/Wei-Shaw/sub2api'
@@ -265,10 +269,12 @@ onMounted(() => {
 .hero-section-nav a::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--home-line); transition: background 160ms; }
 .hero-section-nav .is-current::after, .hero-section-nav a:hover::after { background: var(--home-accent); }
 .section-inner { width: min(1152px, 100%); margin: 0 auto; padding-left: 32px; padding-right: 32px; }
-.provider-band { padding: 28px 0; border-top: 1px solid var(--home-line); border-bottom: 1px solid var(--home-line); }
-.provider-list { display: grid; grid-template-columns: repeat(4, 1fr); }
-.provider-item { display: flex; flex-direction: column; align-items: center; gap: 9px; border-right: 1px solid var(--home-line); }
-.provider-item:last-child { border: 0; }
+.provider-band { padding: 28px 0; border-top: 1px solid var(--home-line); border-bottom: 1px solid var(--home-line); overflow: hidden; }
+.provider-marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.provider-track { display: flex; width: max-content; animation: provider-marquee 36s linear infinite; }
+.provider-marquee:hover .provider-track { animation-play-state: paused; }
+.provider-item { flex: none; width: 240px; display: flex; flex-direction: column; align-items: center; gap: 9px; border-right: 1px solid var(--home-line); }
+@keyframes provider-marquee { to { transform: translateX(-50%); } }
 .provider-item > span:first-child { font-size: 23px; line-height: 1.3; font-weight: 500; letter-spacing: -.7px; }
 .provider-supported { display: inline-flex; align-items: center; gap: 5px; color: var(--home-muted); font-size: 10px; }
 .home-connections { display: grid; grid-template-columns: .85fr 1.15fr; gap: 70px; align-items: center; padding-top: 92px; padding-bottom: 92px; scroll-margin-top: 36px; }
@@ -356,8 +362,7 @@ onMounted(() => {
   .home-text-action { font-size: 12px; }
   .section-inner { padding-left: 24px; padding-right: 24px; }
   .provider-band { padding-top: 23px; padding-bottom: 23px; }
-  .provider-list { grid-template-columns: repeat(2, 1fr); gap: 25px 0; }
-  .provider-item:nth-child(2) { border-right: 0; }
+  .provider-item { width: 168px; }
   .provider-item > span:first-child { font-size: 23px; }
   .home-connections { grid-template-columns: 1fr; gap: 36px; padding-top: 48px; padding-bottom: 43px; }
   .home-eyebrow { margin-bottom: 16px; }
