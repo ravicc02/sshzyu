@@ -4586,6 +4586,25 @@ func (h *OpenAIGatewayHandler) handleStreamingAwareErrorWithCode(
 	if service.StopOpenAICompactSSEKeepaliveCommitted(c) {
 		streamStarted = true
 	}
+	if service.OpenAIImagesStreamRequested(c) {
+		// 生图 stream=true 客户端：上游 HTTP 错误（含 failover 耗尽的映射
+		// 错误）包装成标准 SSE error 事件 + data: [DONE]，
+		// Content-Type text/event-stream，未写响应时保留真实状态码。
+		if streamStarted {
+			if countTowardsSLA {
+				service.MarkOpsStreamFailure(c, errType, code, message, status)
+			} else {
+				service.MarkOpsStreamError(c, errType, message, status)
+			}
+		}
+		service.WriteOpenAIImagesStreamError(c, &service.OpenAIImagesUpstreamError{
+			StatusCode: status,
+			ErrorType:  errType,
+			Code:       code,
+			Message:    message,
+		})
+		return
+	}
 	if streamStarted {
 		if countTowardsSLA {
 			service.MarkOpsStreamFailure(c, errType, code, message, status)

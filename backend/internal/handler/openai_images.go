@@ -73,6 +73,11 @@ func (h *OpenAIGatewayHandler) Images(c *gin.Context) {
 		h.errorResponse(c, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
+	if parsed.Stream {
+		// 上游 HTTP 错误（含 failover 耗尽）须包装成 SSE error 事件下发，
+		// 错误写出点靠此标记区分流式/非流式客户端。
+		service.MarkOpenAIImagesStreamRequest(c)
+	}
 	requestModel := parsed.Model
 	ensureCompositeTargetPlatform(c, apiKey, requestModel)
 	clientRequestModel := clientRequestedModel(c, requestModel)

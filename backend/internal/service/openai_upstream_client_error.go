@@ -66,6 +66,23 @@ func writeOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte,
 	}
 	errorPayload["message"] = message
 
+	if OpenAIImagesStreamRequested(c) {
+		// 生图流式客户端：同一错误包装成 SSE error 事件 + [DONE]，
+		// 状态码与 type/code/param/message 保持不变。
+		upErr := &OpenAIImagesUpstreamError{
+			StatusCode: statusCode,
+			ErrorType:  errorPayload["type"].(string),
+			Message:    message,
+		}
+		if code, ok := errorPayload["code"].(string); ok {
+			upErr.Code = code
+		}
+		if param, ok := errorPayload["param"].(string); ok {
+			upErr.Param = param
+		}
+		WriteOpenAIImagesStreamError(c, upErr)
+		return
+	}
 	c.JSON(statusCode, gin.H{"error": errorPayload})
 }
 

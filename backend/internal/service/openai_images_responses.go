@@ -1124,6 +1124,67 @@ func buildOpenAIImagesStreamErrorBodyFromUpstream(err *OpenAIImagesUpstreamError
 	return body
 }
 
+// openAIImagesStreamRequestKey marks a /v1/images/* request whose client
+// asked for stream=true. Error writers consult it so an upstream HTTP error
+// reaches a streaming client as a standard SSE error event instead of a
+// plain JSON body its SSE parser cannot read. Non-streaming requests never
+// set it and keep the original JSON error shape.
+const openAIImagesStreamRequestKey = "openai_images_stream_request"
+
+// MarkOpenAIImagesStreamRequest records that the client requested
+// stream=true on an images endpoint.
+func MarkOpenAIImagesStreamRequest(c *gin.Context) {
+	if c != nil {
+		c.Set(openAIImagesStreamRequestKey, true)
+	}
+}
+
+// OpenAIImagesStreamRequested reports whether MarkOpenAIImagesStreamRequest
+// was called for this request.
+func OpenAIImagesStreamRequested(c *gin.Context) bool {
+	if c == nil {
+		return false
+	}
+	v, ok := c.Get(openAIImagesStreamRequestKey)
+	if !ok {
+		return false
+	}
+	requested, _ := v.(bool)
+	return requested
+}
+
+// WriteOpenAIImagesStreamError writes err as a standard SSE error event
+// terminated by data: [DONE]. When nothing has been written yet it keeps
+// the real HTTP status code and sets Content-Type: text/event-stream;
+// when the stream already started (headers committed) it only appends the
+// terminal event. The payload shape matches the in-stream error frames
+// built by buildOpenAIImagesStreamErrorBodyFromUpstream.
+func WriteOpenAIImagesStreamError(c *gin.Context, err *OpenAIImagesUpstreamError) bool {
+	if c == nil || c.Writer == nil || err == nil {
+		return false
+	}
+	var buf bytes.Buffer
+	buf.WriteString("event: error\ndata: ")
+	buf.Write(buildOpenAIImagesStreamErrorBodyFromUpstream(err))
+	buf.WriteString("\n\ndata: [DONE]\n\n")
+	if c.Writer.Written() {
+		if _, writeErr := c.Writer.Write(buf.Bytes()); writeErr != nil {
+			return false
+		}
+		if flusher, ok := c.Writer.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		return true
+	}
+	// 显式覆盖：上游错误响应的 Content-Type(application/json) 可能已被
+	// WriteFilteredHeaders 写进响应头，严格校验的 SSE 客户端会拒绝解析。
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("X-Accel-Buffering", "no")
+	c.Data(err.clientStatusCode(), "text/event-stream", buf.Bytes())
+	return true
+}
+
 func writeOpenAIImagesUpstreamErrorResponse(c *gin.Context, err *OpenAIImagesUpstreamError) bool {
 	if c == nil || c.Writer == nil || err == nil {
 		return false
@@ -1132,6 +1193,9 @@ func writeOpenAIImagesUpstreamErrorResponse(c *gin.Context, err *OpenAIImagesUps
 		return false
 	}
 	StopOpenAIImagesJSONKeepaliveCommitted(c)
+	if OpenAIImagesStreamRequested(c) {
+		return WriteOpenAIImagesStreamError(c, err)
+	}
 	errorObj := gin.H{
 		"type":    err.clientErrorType(),
 		"message": err.clientMessage(),

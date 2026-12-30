@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -374,4 +375,28 @@ func TestMapResponsesErrorCode(t *testing.T) {
 		assert.Equal(t, tc.out, mapResponsesErrorCode(tc.in, ""), "in=%q", tc.in)
 	}
 	assert.Equal(t, gatewayQueueFullCode, mapResponsesErrorCode("rate_limit_error", gatewayQueueFullCode))
+}
+
+// 生图 stream=true 客户端在 failover 耗尽等 handler 错误出口拿到的是
+// 标准 SSE error 事件 + data: [DONE]，状态码保留；未标记的请求保持 JSON。
+func TestOpenAIHandleStreamingAwareError_ImagesStreamWrapsSSE(t *testing.T) {
+	h := &OpenAIGatewayHandler{}
+
+	c, w := newGinContextForEndpoint(t, "/v1/images/generations")
+	service.MarkOpenAIImagesStreamRequest(c)
+	h.handleStreamingAwareError(c, http.StatusBadGateway, "upstream_error", "Upstream request failed", false)
+	require.Equal(t, http.StatusBadGateway, w.Code)
+	require.Equal(t, "text/event-stream", w.Header().Get("Content-Type"))
+	body := w.Body.String()
+	require.Contains(t, body, "event: error\n")
+	require.Contains(t, body, `"type":"error"`)
+	require.Contains(t, body, `"message":"Upstream request failed"`)
+	require.True(t, strings.HasSuffix(body, "data: [DONE]\n\n"), "body: %q", body)
+
+	c, w = newGinContextForEndpoint(t, "/v1/images/generations")
+	h.handleStreamingAwareError(c, http.StatusBadGateway, "upstream_error", "Upstream request failed", false)
+	require.Equal(t, http.StatusBadGateway, w.Code)
+	require.True(t, strings.HasPrefix(w.Header().Get("Content-Type"), "application/json"))
+	require.NotContains(t, w.Body.String(), "[DONE]")
+	require.Equal(t, "Upstream request failed", gjson.Get(w.Body.String(), "error.message").String())
 }
