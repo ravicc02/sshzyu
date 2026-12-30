@@ -1834,9 +1834,16 @@ const formGroupOptions = computed(() => isStorefront.value
 // list (first = primary route); group_id always mirrors the first entry.
 const routeAddGroupId = ref<number | null>(null)
 const routeGroupOption = (groupId: number) => groupOptions.value.find((group) => group.value === groupId)
+// Candidates stay on one channel: once a primary route exists, only groups
+// on its platform can be added (OpenAI never routes to Claude).
+const routePrimaryPlatform = computed(() => {
+  const primaryId = formData.value.route_group_ids[0]
+  return primaryId === undefined ? null : routeGroupOption(primaryId)?.platform ?? null
+})
 const routeAddOptions = computed(() => groupOptions.value.filter((group) =>
   getKeyGroupProviderForGroup(group) === createProvider.value &&
   group.platform !== 'composite' &&
+  (routePrimaryPlatform.value === null || group.platform === routePrimaryPlatform.value) &&
   !formData.value.route_group_ids.includes(group.value)
 ))
 const syncPrimaryRouteGroup = () => {
@@ -1853,6 +1860,8 @@ const addRouteGroup = (value: string | number | boolean | null) => {
   const groupId = typeof value === 'number' ? value : null
   routeAddGroupId.value = null
   if (groupId === null || formData.value.route_group_ids.includes(groupId)) return
+  const platform = routeGroupOption(groupId)?.platform
+  if (routePrimaryPlatform.value !== null && platform !== routePrimaryPlatform.value) return
   formData.value.route_group_ids = [...formData.value.route_group_ids, groupId]
   syncPrimaryRouteGroup()
 }
@@ -1874,6 +1883,13 @@ const selectCreateProvider = (provider: KeyGroupProvider) => {
   createProvider.value = provider
   if (!formData.value.smart_routing) {
     formData.value.group_id = null
+  } else {
+    // Switching channel drops candidates from the previous one.
+    formData.value.route_group_ids = formData.value.route_group_ids.filter((groupId) => {
+      const option = routeGroupOption(groupId)
+      return option !== undefined && getKeyGroupProviderForGroup(option) === provider
+    })
+    syncPrimaryRouteGroup()
   }
 }
 

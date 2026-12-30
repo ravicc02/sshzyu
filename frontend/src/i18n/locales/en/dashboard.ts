@@ -130,7 +130,7 @@ export default {
     },
     selectGroup: 'Select a group',
     smartRouting: 'Smart routing',
-    smartRoutingHint: 'Tries candidate groups in order; switches when the current group has no schedulable account',
+    smartRoutingHint: 'Same-channel groups only; tries candidates in order and switches when the current group has no schedulable account',
     primaryRoute: 'Primary',
     routeN: 'Route {n}',
     addRouteGroup: 'Add candidate group',

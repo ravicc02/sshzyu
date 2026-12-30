@@ -37,9 +37,12 @@ func normalizeSmartRouteGroupIDs(ids []int64) ([]int64, error) {
 
 // validateSmartRouteGroups checks every candidate exists, is active, is not a
 // composite group (composite groups already route internally; nesting them in
-// a candidate list would make the effective platform ambiguous), and can be
-// bound by the user under the same rules as the single-group binding.
+// a candidate list would make the effective platform ambiguous), can be
+// bound by the user under the same rules as the single-group binding, and
+// shares the primary candidate's platform: one key routes within a single
+// channel, never across platforms (e.g. OpenAI primary to Claude fallback).
 func (s *APIKeyService) validateSmartRouteGroups(ctx context.Context, user *User, ids []int64) error {
+	platform := ""
 	for _, id := range ids {
 		group, err := s.groupRepo.GetByID(ctx, id)
 		if err != nil {
@@ -47,6 +50,11 @@ func (s *APIKeyService) validateSmartRouteGroups(ctx context.Context, user *User
 		}
 		if group.Status != StatusActive || group.Platform == PlatformComposite {
 			return ErrGroupNotAllowed
+		}
+		if platform == "" {
+			platform = group.Platform
+		} else if group.Platform != platform {
+			return infraerrors.BadRequest("API_KEY_ROUTE_GROUPS_PLATFORM_MISMATCH", "route groups must all be on the same platform as the primary route group")
 		}
 		if !s.canUserBindGroup(ctx, user, group) {
 			return ErrGroupNotAllowed

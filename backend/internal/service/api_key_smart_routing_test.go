@@ -27,6 +27,14 @@ type smartRouteGroupRepo struct {
 	groups map[int64]*Group
 }
 
+func (r *smartRouteGroupRepo) GetByID(_ context.Context, id int64) (*Group, error) {
+	group, ok := r.groups[id]
+	if !ok {
+		return nil, ErrGroupNotFound
+	}
+	return group, nil
+}
+
 func (r *smartRouteGroupRepo) GetByIDLite(_ context.Context, id int64) (*Group, error) {
 	group, ok := r.groups[id]
 	if !ok {
@@ -155,4 +163,20 @@ func TestNormalizeSmartRouteGroupIDs(t *testing.T) {
 	require.Error(t, err)
 	_, err = normalizeSmartRouteGroupIDs(make([]int64, MaxSmartRouteGroups+1))
 	require.Error(t, err)
+}
+
+func TestValidateSmartRouteGroupsRejectsCrossPlatform(t *testing.T) {
+	groups := map[int64]*Group{
+		10: smartRouteGroup(10, PlatformOpenAI),
+		11: smartRouteGroup(11, PlatformAnthropic),
+		12: smartRouteGroup(12, PlatformOpenAI),
+	}
+	svc := smartRouteService(groups, nil)
+	user := &User{ID: 2, Status: StatusActive}
+
+	err := svc.validateSmartRouteGroups(context.Background(), user, []int64{10, 11})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "same platform")
+
+	require.NoError(t, svc.validateSmartRouteGroups(context.Background(), user, []int64{10, 12}))
 }

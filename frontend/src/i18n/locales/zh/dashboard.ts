@@ -130,7 +130,7 @@ export default {
     },
     selectGroup: '选择分组',
     smartRouting: '智能路由',
-    smartRoutingHint: '按顺序尝试候选分组，当前分组无可调度账号时自动切换到下一组',
+    smartRoutingHint: '只能添加同一渠道的分组，按顺序尝试，当前分组无可调度账号时自动切换到下一组',
     primaryRoute: '主路由',
     routeN: '路由 {n}',
     addRouteGroup: '添加候选分组',
