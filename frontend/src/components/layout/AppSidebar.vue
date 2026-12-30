@@ -860,7 +860,7 @@ function channelNavItems(): NavItem[] {
 // 可用渠道紧挨渠道状态之上，让用户"先看自己能用什么、再看对应状态"。
 function resellerNav(): NavItem {
   return {
-    path: '/reseller', label: '我的店铺', icon: GlobeIcon, expandOnly: true,
+    path: '/reseller', label: tenant.value ? '我的店铺' : '开通分站', icon: GlobeIcon, expandOnly: true,
     children: tenant.value ? [
       { path: '/reseller/overview', label: '总览', icon: DashboardIcon },
       { path: '/reseller/customers', label: '用户管理', icon: UsersIcon },
@@ -1083,8 +1083,7 @@ const personalSections = computed(() => groupNavigation(isAdmin.value ? personal
   { id: 'overview', label: dockText.value.overview, paths: ['/dashboard'] },
   { id: 'work', label: dockText.value.work, paths: ['/model-plaza', '/agent', '/connect', '/keys', '/usage', '/available-channels', '/monitor'] },
   { id: 'image', label: dockText.value.image, paths: ['/image-playground', '/image-studio', '/batch-image'] },
-  { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile'] },
-  { id: 'reseller', label: '代理', paths: ['/reseller'] }
+  { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile', '/reseller'] }
 ], 'personal'))
 
 const visibleNavSections = computed((): NavigationSection[] => {
