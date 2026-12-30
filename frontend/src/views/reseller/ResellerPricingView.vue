@@ -1,18 +1,24 @@
 <template>
   <template v-if="tenant">
-    <header class="rp-page-head"><div><h1>分组定价</h1></div></header>
-    <form @submit.prevent="save">
-      <RatesEditor :groups="tenant.groups" @changed="update" />
-      <div v-if="tenant.groups.length" class="rp-save-row">
-        <button class="rp-button rp-primary" :disabled="busy || !valid || !Object.keys(rates).length">保存定价</button>
-        <span v-if="saved" role="status" class="rp-ok">已保存</span>
-        <span v-if="error" role="alert" class="rp-error">{{ error }}</span>
+    <div class="space-y-4">
+      <form class="card" @submit.prevent="save">
+        <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+          <h2 class="font-semibold text-gray-900 dark:text-white">分组定价</h2>
+        </div>
+        <RatesEditor :groups="tenant.groups" @changed="update" />
+        <div v-if="tenant.groups.length" class="flex flex-wrap items-center gap-3 border-t border-gray-100 px-6 py-4 dark:border-dark-700">
+          <button class="btn btn-primary" :disabled="busy || !valid || !Object.keys(rates).length">保存定价</button>
+          <span v-if="saved" role="status" class="text-sm text-green-600 dark:text-green-400">已保存</span>
+          <span v-if="error" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ error }}</span>
+        </div>
+      </form>
+      <div v-if="tenant.changes.length" class="card">
+        <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+          <h2 class="font-semibold text-gray-900 dark:text-white">拿货倍率变更</h2>
+        </div>
+        <ResellerTable label="拿货倍率变更" :rows="tenant.changes" :columns="changes" />
       </div>
-    </form>
-    <section v-if="tenant.changes.length" class="rp-section">
-      <div class="rp-section-head"><h2>拿货倍率变更</h2></div>
-      <ResellerTable label="拿货倍率变更" :rows="tenant.changes" :columns="changes" />
-    </section>
+    </div>
   </template>
 </template>
 <script setup lang="ts">

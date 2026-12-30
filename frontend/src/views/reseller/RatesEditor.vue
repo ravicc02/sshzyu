@@ -1,29 +1,32 @@
 <template>
   <div>
     <ResellerTable :rows="groups" :columns="columns" label="拿货与零售倍率" :row-key="r => r.id" empty="暂无可售分组，请联系平台管理员。">
-      <template #cell-name="{row}">
-        <span>{{ row.name }}</span>
-        <span v-if="!row.available" class="rp-hint rp-danger block">低于拿货倍率，暂停调用</span>
-        <span v-else-if="!row.priced" class="rp-hint block">未定价，默认无差价</span>
+      <template #cell-name="{ row }">
+        <p class="text-gray-900 dark:text-white">{{ row.name }}</p>
+        <p v-if="!row.available" class="text-xs text-red-600 dark:text-red-400">低于拿货倍率，暂停调用</p>
+        <p v-else-if="!row.priced" class="text-xs text-gray-500 dark:text-gray-400">未定价，默认无差价</p>
       </template>
-      <template #cell-take="{row}">
-        <input v-if="wholesale" v-model="draft[row.id]" class="rp-rate" type="number" step="0.0001" min="0.0001" inputmode="decimal" :aria-label="row.name + '拿货倍率'" />
+      <template #cell-take="{ row }">
+        <input v-if="wholesale" v-model="draft[row.id]" class="input w-32 text-right tabular-nums" type="number" step="0.0001" min="0.0001" inputmode="decimal" :aria-label="row.name + '拿货倍率'" />
         <span v-else>{{ rate(row.take) }}</span>
-        <p v-if="wholesale && !valid(row)" class="rp-hint rp-danger" role="alert">须大于 0，最多四位小数</p>
-        <p v-else-if="wholesale && row.priced && Number(draft[row.id]) > row.retail" class="rp-hint rp-warn">保存后该组将暂停调用</p>
+        <p v-if="wholesale && !valid(row)" class="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">须大于 0，最多四位小数</p>
+        <p v-else-if="wholesale && row.priced && Number(draft[row.id]) > row.retail" class="mt-1 text-xs text-amber-600 dark:text-amber-400">保存后该组将暂停调用</p>
       </template>
-      <template #cell-retail="{row}">
+      <template #cell-retail="{ row }">
         <span v-if="wholesale">{{ rate(row.retail) }}</span>
         <template v-else>
-          <input v-model="draft[row.id]" class="rp-rate" type="number" step="0.0001" :min="row.take" inputmode="decimal" :aria-label="row.name + '零售倍率'" :aria-invalid="!valid(row)" />
-          <p v-if="!valid(row)" class="rp-hint rp-danger" role="alert">最低 {{ rate(row.take) }}，最多四位小数</p>
+          <input v-model="draft[row.id]" class="input w-32 text-right tabular-nums" type="number" step="0.0001" :min="row.take" inputmode="decimal" :aria-label="row.name + '零售倍率'" :aria-invalid="!valid(row)" />
+          <p v-if="!valid(row)" class="mt-1 text-xs text-red-600 dark:text-red-400" role="alert">最低 {{ rate(row.take) }}，最多四位小数</p>
         </template>
       </template>
-      <template #cell-margin="{row}"><span :class="{'rp-danger': spread(row) < 0}">{{ valid(row) ? spread(row).toFixed(2) + '%' : '—' }}</span></template>
+      <template #cell-margin="{ row }"><span :class="{ 'text-red-600 dark:text-red-400': spread(row) < 0 }">{{ valid(row) ? spread(row).toFixed(2) + '%' : '—' }}</span></template>
     </ResellerTable>
-    <div v-if="!wholesale && groups.length > 1" class="rp-bulk">
-      <label class="rp-field">统一加价（%）<input v-model="markup" type="number" min="0" step="any" inputmode="decimal" /></label>
-      <button type="button" class="rp-button" :disabled="markup === '' || Number(markup) < 0" @click="generate">应用到草稿</button>
+    <div v-if="!wholesale && groups.length > 1" class="flex flex-wrap items-end gap-3 px-6 py-4">
+      <label class="block">
+        <span class="input-label">统一加价（%）</span>
+        <input v-model="markup" class="input w-44" type="number" min="0" step="any" inputmode="decimal" />
+      </label>
+      <button type="button" class="btn btn-secondary" :disabled="markup === '' || Number(markup) < 0" @click="generate">应用到草稿</button>
     </div>
   </div>
 </template>
@@ -57,7 +60,3 @@ function generate() {
   for (const g of props.groups) draft[g.id] = Number((g.take * (1 + Number(markup.value) / 100)).toFixed(4))
 }
 </script>
-<style scoped>
-.rp-bulk { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 20px; }
-.rp-bulk .rp-field { width: 180px; }
-</style>

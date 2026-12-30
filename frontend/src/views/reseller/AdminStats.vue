@@ -1,47 +1,44 @@
 <template>
-  <header class="rp-page-head">
-    <div><h1>全局统计</h1></div>
-    <button v-if="rows.length" class="rp-link" type="button" @click="download">导出 CSV</button>
-  </header>
-  <form class="rp-stat-range rp-filters" @submit.prevent="load">
-    <label class="rp-field">开始日期<input v-model="from" type="date" /></label>
-    <label class="rp-field">结束日期<input v-model="to" type="date" :min="from || undefined" /></label>
-    <button class="rp-button rp-primary" :disabled="busy" type="submit">应用日期</button>
-    <button v-if="from || to" class="rp-link" type="button" :disabled="busy" @click="reset">全部时间</button>
-  </form>
-  <p v-if="error" class="rp-error mt-3" role="alert">{{ error }} <button class="rp-link" type="button" @click="load">重新读取</button></p>
-  <section class="rp-stat-main rp-split" aria-labelledby="settlement-heading">
-    <div>
-      <h2 id="settlement-heading" class="sr-only">消费结算</h2>
-      <p class="rp-amount-label">主余额零售扣费</p>
-      <p class="rp-amount rp-stat-amount">{{ money(sum(rows, r => r.debit), 8) }}</p>
+  <div class="space-y-4">
+    <div class="card flex flex-wrap items-end gap-3 px-6 py-4">
+      <label class="block"><span class="input-label">开始日期</span><input v-model="from" class="input" type="date" /></label>
+      <label class="block"><span class="input-label">结束日期</span><input v-model="to" class="input" type="date" :min="from || undefined" /></label>
+      <button class="btn btn-primary" :disabled="busy" type="button" @click="load">应用日期</button>
+      <button v-if="from || to" class="btn btn-secondary" type="button" :disabled="busy" @click="reset">全部时间</button>
+      <div class="flex-1"></div>
+      <button v-if="rows.length" class="btn btn-secondary" type="button" @click="download">导出 CSV</button>
     </div>
-    <dl class="rp-facts">
-      <div><dt>分销差价</dt><dd>{{ money(sum(rows, r => r.distributed), 8) }}<span class="rp-hint block">按结算时间统计</span></dd></div>
-      <div><dt>期内发码核销率</dt><dd>{{ issued ? (redeemed / issued * 100).toFixed(1) + '%' : '—' }}<span class="rp-hint block">已兑 {{ money(redeemed) }} / 发放 {{ money(issued) }}</span></dd></div>
-    </dl>
-  </section>
-  <dl class="rp-grid rp-band">
-    <div class="rp-metric"><dt>代理总数</dt><dd>{{ rows.length }}</dd></div>
-    <div class="rp-metric"><dt>期间有调用的租户</dt><dd>{{ rows.filter(r => r.requests > 0).length }}</dd></div>
-    <div class="rp-metric"><dt>客户总数</dt><dd>{{ sum(rows, r => r.customers) }}</dd></div>
-  </dl>
-  <section class="rp-section">
-    <div class="rp-section-head"><h2>代理消耗排行</h2></div>
-    <ResellerTable :rows="ranking" :columns="columns" :row-key="r => r.id" label="代理消耗排行" :empty="busy ? '正在读取统计…' : '暂无代理。开通代理后可查看调用和结算。'">
-      <template #cell-name="{row}">
-        <RouterLink class="rp-link" :to="{path:'/admin/resellers/detail',query:{id:row.id}}">{{ row.name }}</RouterLink>
-        <span class="rp-hint block">{{ row.domain || '未绑定域名' }}</span>
-      </template>
-      <template #empty><RouterLink v-if="!busy" class="rp-link" to="/admin/resellers">查看代理列表</RouterLink></template>
-    </ResellerTable>
-  </section>
+    <p v-if="error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ error }} <button class="underline" type="button" @click="load">重新读取</button></p>
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <StatCard :icon="ChartIcon" title="主余额零售扣费" :value="money(sum(rows, r => r.debit), 8)" />
+      <StatCard :icon="TrendIcon" title="分销差价" :value="money(sum(rows, r => r.distributed), 8)" icon-variant="success" />
+      <StatCard :icon="CheckIcon" title="期内发码核销率" :value="issued ? (redeemed / issued * 100).toFixed(1) + '%' : '—'" icon-variant="warning" />
+      <StatCard :icon="UsersIcon" :title="'代理总数 · ' + rows.filter(r => r.requests > 0).length + ' 家期间有调用'" :value="rows.length" />
+    </div>
+    <div class="grid gap-4 md:grid-cols-2">
+      <StatCard :icon="UsersIcon" title="客户总数" :value="sum(rows, r => r.customers)" />
+      <StatCard :icon="CheckIcon" title="已核销 / 发放面值" :value="money(redeemed) + ' / ' + money(issued)" icon-variant="success" />
+    </div>
+    <div class="card">
+      <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+        <h2 class="font-semibold text-gray-900 dark:text-white">代理消耗排行</h2>
+      </div>
+      <ResellerTable :rows="ranking" :columns="columns" :row-key="r => r.id" label="代理消耗排行" :empty="busy ? '正在读取统计…' : '暂无代理。开通代理后可查看调用和结算。'">
+        <template #cell-name="{ row }">
+          <RouterLink class="font-medium text-primary-600 hover:underline dark:text-primary-400" :to="{ path: '/admin/resellers/detail', query: { id: row.id } }">{{ row.name }}</RouterLink>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ row.domain || '未绑定域名' }}</p>
+        </template>
+        <template #empty><RouterLink v-if="!busy" class="btn btn-secondary" to="/admin/resellers">查看代理列表</RouterLink></template>
+      </ResellerTable>
+    </div>
+  </div>
 </template>
-
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { panel, type Stats } from '@/composables/useReseller'
 import ResellerTable from './ResellerTable.vue'
+import StatCard from '@/components/common/StatCard.vue'
+import { ChartIcon, CheckIcon, TrendIcon, UsersIcon } from './icons'
 import { csv, money, sum } from './format'
 import { useAction } from './useAction'
 
@@ -70,13 +67,3 @@ function download() {
 onMounted(load)
 </script>
 
-<style scoped>
-.rp-stat-range { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
-.rp-stat-range .rp-field { width: min(100%, 190px); }
-.rp-stat-main { padding-block: 34px; }
-.rp-stat-amount { font-size: clamp(30px, 4.7vw, 64px); }
-@media (max-width: 720px) {
-  .rp-stat-range { display: grid; }
-  .rp-stat-range .rp-field { width: 100%; }
-}
-</style>

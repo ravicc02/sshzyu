@@ -2,7 +2,7 @@ import type { Code, Domain, Status, Summary } from '@/composables/useReseller'
 
 export const statusLabel: Record<Status,string> = { active: '正常', paused: '停服', sealed: '封停' }
 export const dnsLabel: Record<Domain['status'],string> = { active: '已生效', pending: '待解析', issuing: '签发中' }
-export const codeLabel: Record<Code['state'],string> = { stock: '库存', sold: '已售未兑', redeemed: '已兑', void: '作废' }
+export const codeLabel: Record<Code['state'],string> = { stock: '库存', redeemed: '已兑换', void: '作废' }
 export const low = (t: Summary) => t.balance < t.minimum
 export const money = (v: number, precision = 8) => v.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: precision })
 export const time = (v: string) => v ? new Date(v).toLocaleString('sv-SE', {timeZone: 'Asia/Shanghai'}) : '—'
@@ -16,7 +16,7 @@ export function stockByFace(codes: Code[]) {
   const faces = [...new Set(codes.map(c => c.face))].sort((a,b) => a-b)
   return faces.map(face => {
     const count = (state: Code['state']) => codes.filter(c => c.face === face && c.state === state).length
-    return {face, stock: count('stock'), sold: count('sold'), redeemed: count('redeemed'), void: count('void')}
+    return {face, stock: count('stock'), redeemed: count('redeemed'), void: count('void')}
   })
 }
 
@@ -36,6 +36,6 @@ export function csv(name: string, columns: string[], rows: (string|number)[][]) 
 
 export function exportCodes(codes: Code[], stockOnly = false) {
   const items = stockOnly ? codes.filter(c => c.state === 'stock') : codes
-  csv(stockOnly ? '未售兑换码' : '兑换码明细', ['批次','发放去向','发放时间','兑换码','面值','状态','兑换客户','兑换时间'],
+  csv(stockOnly ? '库存兑换码' : '兑换码明细', ['批次','发放去向','发放时间','兑换码','面值','状态','兑换客户','兑换时间'],
     items.map(c => [c.batch,c.allocated,time(c.issued),c.code,c.face,codeLabel[c.state],c.customer,time(c.used)]))
 }

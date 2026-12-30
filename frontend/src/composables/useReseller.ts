@@ -7,10 +7,10 @@ import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharg
 
 export interface Brand { name: string; logo: string; announcement: string; qq: string; wechat: string; email: string; rechargeUrl?: string }
 export type Status = 'active' | 'paused' | 'sealed'
-export interface Site { mode: 'main' | 'tenant' | 'unbound' | 'unavailable'; target?: string; brand?: Brand; owner?: string; tenant?: number; status?: Status }
+export interface Site { mode: 'main' | 'tenant' | 'unbound' | 'unavailable'; enabled?: boolean; target?: string; brand?: Brand; owner?: string; tenant?: number; status?: Status }
 export interface Domain { host: string; status: 'pending' | 'issuing' | 'active'; bound: string; expires: string; token: string }
 export interface Price { id: number; name: string; platform: string; take: number; retail: number; weekly: number; available: boolean; priced: boolean }
-export interface Code { id: number; code: string; face: number; batch: string; issued: string; allocated: number; state: 'stock' | 'sold' | 'redeemed' | 'void'; customer: string; used: string }
+export interface Code { id: number; code: string; face: number; batch: string; issued: string; allocated: number; state: 'stock' | 'redeemed' | 'void'; customer: string; used: string }
 export interface Debit { id: number; time: string; request: string; user: number; customer: string; official: number; model: string; take: number; retail: number; debit: number; cost: number; margin: number }
 export interface Redemption { id: number; time: string; user: number; customer: string; value: number; code: string }
 export interface Fund { id: number; time: string; action: 'open' | 'transfer' | 'withdraw'; amount: number; method: string; status: 'completed' | 'paid' | 'pending' | 'rejected'; handled: string | null; remark: string }
@@ -30,7 +30,7 @@ export interface Account { balance: number; fee: number; minimum: number; groups
 export const site = reactive<Site>({ mode: 'unavailable' })
 export const isStorefront = computed(() => site.mode === 'tenant')
 export const storefrontRechargeUrl = computed(() => isStorefront.value ? resellerRechargeUrl(site.brand?.rechargeUrl ?? '') : '')
-export const hasPanel = computed(() => site.mode === 'main')
+export const hasPanel = computed(() => site.mode === 'main' && site.enabled === true)
 
 export async function initResellerSite() {
   try {

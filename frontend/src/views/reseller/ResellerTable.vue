@@ -1,29 +1,42 @@
 <template>
-  <div v-if="rows.length" class="rp-table-wrap">
-    <table class="rp-table" :aria-label="label">
-      <thead><tr>
-        <th v-for="col in columns" :key="col.key" :class="{ 'rp-num': col.numeric }" scope="col">{{ col.label }}</th>
-        <th v-if="$slots.actions" scope="col"><span class="sr-only">操作</span></th>
-      </tr></thead>
-      <tbody>
-        <tr v-for="(row, index) in rows" :key="rowKey ? rowKey(row) : index">
-          <td v-for="(col, i) in columns" :key="col.key" :data-label="col.label" :class="{ 'rp-cell-first': i === 0, 'rp-num': col.numeric }">
-            <div class="min-w-0"><slot :name="'cell-' + col.key" :row="row">{{ col.format ? col.format(row) : (row as Record<string, unknown>)[col.key] ?? '—' }}</slot></div>
-          </td>
-          <td v-if="$slots.actions" class="rp-cell-actions"><slot name="actions" :row="row" /></td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-  <div v-else class="rp-empty"><p>{{ empty }}</p><slot name="empty" /></div>
+  <DataTable :columns="tableColumns" :data="rows as Record<string, unknown>[]"
+    :row-key="rowKey ? (row: Record<string, unknown>) => rowKey!(row as T) : undefined">
+    <template v-for="name in cellSlots" :key="name" #[name]="slotProps">
+      <slot :name="name" v-bind="slotProps" />
+    </template>
+    <template v-if="$slots.actions" #cell-actions="{ row }">
+      <slot name="actions" :row="row" />
+    </template>
+    <template #empty>
+      <div class="py-10 text-center">
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ empty }}</p>
+        <div v-if="$slots.empty" class="mt-3"><slot name="empty" /></div>
+      </div>
+    </template>
+  </DataTable>
 </template>
 
 <script setup lang="ts" generic="T extends object">
-withDefaults(defineProps<{
+import { computed, useSlots } from 'vue'
+import DataTable from '@/components/common/DataTable.vue'
+import type { Column } from '@/components/common/types'
+
+const props = withDefaults(defineProps<{
   label: string
   rows: T[]
   columns: { key: string; label: string; numeric?: boolean; format?: (row: T) => string | number }[]
   rowKey?: (row: T) => string | number
   empty?: string
 }>(), { empty: '暂无记录。' })
+const slots = useSlots()
+const cellSlots = computed(() => Object.keys(slots).filter(name => name.startsWith('cell-')))
+const tableColumns = computed<Column[]>(() => [
+  ...props.columns.map(col => ({
+    key: col.key,
+    label: col.label,
+    class: col.numeric ? 'text-right tabular-nums' : undefined,
+    formatter: col.format ? (_value: unknown, row: T) => String(col.format!(row)) : undefined
+  })),
+  ...(slots.actions ? [{ key: 'actions', label: '操作', class: 'text-right' }] : [])
+])
 </script>

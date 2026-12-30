@@ -82,6 +82,7 @@ type Site struct {
 	Status string `json:"status,omitempty"`
 	Brand  Brand  `json:"brand"`
 	Target string `json:"target,omitempty"`
+	Enabled bool `json:"enabled"`
 }
 type Store struct {
 	DB         *sql.DB

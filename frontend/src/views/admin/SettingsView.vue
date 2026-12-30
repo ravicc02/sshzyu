@@ -7245,6 +7245,22 @@
           </div>
         </div>
 
+        <!-- Reseller (代理分售) feature card -->
+        <div class="card">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">代理分售</h2>
+          </div>
+          <div class="space-y-5 p-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">启用代理分售</label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">关闭时代理入口与代理管理接口一并关闭，已绑定域名子站的客户访问不受影响。</p>
+              </div>
+              <Toggle v-model="form.reseller_enabled" />
+            </div>
+          </div>
+        </div>
+
         <!-- Affiliate (邀请返利) feature card -->
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -9792,6 +9808,7 @@ const form = reactive<SettingsForm>({
   plugin_management_enabled: false,
   // Affiliate (邀请返利) feature switch
   affiliate_enabled: false,
+  reseller_enabled: false,
   // Allow user view error requests
   allow_user_view_error_requests: false,
 });
@@ -11485,6 +11502,7 @@ async function saveSettings() {
       plugin_management_enabled: form.plugin_management_enabled,
       // Affiliate (邀请返利) feature switch
       affiliate_enabled: form.affiliate_enabled,
+      reseller_enabled: form.reseller_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,
     };
 

@@ -1,45 +1,72 @@
 <template>
-  <header class="rp-page-head">
-    <div><h1>代理列表</h1><p class="rp-context">{{ rows.length }} 家店铺 · {{ rows.filter(t=>t.status==='active').length }} 家正常服务</p></div>
-    <button class="rp-button rp-primary" type="button" @click="open">开通代理</button>
-  </header>
-  <div class="rp-row-form rp-filters">
-    <label class="rp-field">查找代理<input v-model.trim="search" type="search" placeholder="名称、邮箱或域名" /></label>
-    <label class="rp-field">状态<select v-model="state"><option value="">全部状态</option><option v-for="(label,key) in statusLabel" :key="key" :value="key">{{ label }}</option></select></label>
-    <label class="rp-field">待处理<select v-model="risk"><option value="">全部</option><option value="balance">主余额低于 50</option><option value="inventory">库存不足</option><option value="withdraw">待处理提现</option></select></label>
-    <button v-if="search || state || risk" class="rp-link" type="button" @click="reset">清空筛选</button>
+  <div class="space-y-4">
+    <div class="grid gap-4 md:grid-cols-3">
+      <StatCard :icon="UsersIcon" title="代理总数" :value="rows.length" />
+      <StatCard :icon="CheckIcon" title="正常服务" :value="rows.filter(t => t.status === 'active').length" icon-variant="success" />
+      <StatCard :icon="DollarIcon" title="待处理提现" :value="money(sum(rows, t => t.pending))" icon-variant="warning" />
+    </div>
+    <div class="card">
+      <div class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+        <div class="w-full sm:w-64"><SearchInput v-model="search" placeholder="名称、邮箱或域名" /></div>
+        <Select v-model="state" :options="stateOptions" class="w-36" aria-label="状态" />
+        <Select v-model="risk" :options="riskOptions" class="w-44" aria-label="待处理" />
+        <button v-if="search || state || risk" class="btn btn-secondary" type="button" @click="reset">清空筛选</button>
+        <div class="flex-1"></div>
+        <button class="btn btn-primary" type="button" @click="open">开通代理</button>
+      </div>
+      <p v-if="error" role="alert" class="px-6 pt-4 text-sm text-red-600 dark:text-red-400">{{ error }} <button type="button" class="underline" @click="load">重试</button></p>
+      <ResellerTable :rows="shown" :columns="columns" :row-key="r => r.id" label="代理列表" :empty="busy ? '正在读取代理…' : rows.length ? '没有符合条件的代理。' : '暂无代理。'">
+        <template #cell-name="{ row }">
+          <RouterLink class="font-medium text-primary-600 hover:underline dark:text-primary-400" :to="{ path: '/admin/resellers/detail', query: { id: row.id } }">{{ row.name }}</RouterLink>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ row.email }}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ row.domain || '未绑定域名' }}</p>
+        </template>
+        <template #cell-status="{ row }">
+          <StatusBadge :status="row.status === 'active' ? 'active' : 'error'" :label="statusLabel[row.status as Status]" />
+          <p v-if="low(row)" class="mt-1 text-xs text-amber-600 dark:text-amber-400">低于预存</p>
+        </template>
+        <template #cell-balance="{ row }"><span :class="{ 'text-red-600 dark:text-red-400': low(row) }">{{ money(row.balance) }}</span></template>
+        <template #cell-distribution="{ row }">
+          {{ money(row.distribution) }}
+          <RouterLink v-if="row.pending" class="block text-xs text-primary-600 hover:underline dark:text-primary-400" :to="{ path: '/admin/resellers/detail', query: { id: row.id }, hash: '#tickets' }">待提现 {{ money(row.pending) }}</RouterLink>
+        </template>
+        <template #cell-stock="{ row }"><span :class="{ 'text-amber-600 dark:text-amber-400': row.lowStock }">{{ row.lowStock ? row.lowStock + ' 种面额不足' : '充足' }}</span></template>
+        <template #empty><button v-if="!busy" class="btn btn-secondary" @click="rows.length ? reset() : open()">{{ rows.length ? '清空筛选' : '开通代理' }}</button></template>
+      </ResellerTable>
+    </div>
+    <BaseDialog :show="creating" title="为主站账号开通代理" @close="close">
+      <form id="reseller-open" class="space-y-4" @submit.prevent="create">
+        <label class="block"><span class="input-label">查找主站账号</span><input v-model.trim="query" class="input" type="search" placeholder="姓名或邮箱" @input="queueSearch" /></label>
+        <label class="block">
+          <span class="input-label">开通账号</span>
+          <Select v-model="owner" :options="ownerOptions" class="w-full" aria-label="开通账号" />
+        </label>
+        <p v-if="!choices.length && !searching" class="text-xs text-gray-500 dark:text-gray-400">暂无匹配的未开通账号，请更换关键词。</p>
+        <p v-if="selected" class="break-all text-sm text-gray-700 dark:text-gray-200">{{ selected.email }}</p>
+        <p class="text-sm text-gray-600 dark:text-gray-300">从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。</p>
+        <p v-if="selected && selected.balance < 100" role="alert" class="text-sm text-red-600 dark:text-red-400">账号主余额不足 100，请先充值。</p>
+        <p v-if="formError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ formError }}</p>
+      </form>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <button type="button" class="btn btn-secondary" @click="close">取消</button>
+          <button class="btn btn-primary" form="reseller-open" :disabled="!selected || searching || saving || selected.balance < 100">确认扣费并开通</button>
+        </div>
+      </template>
+    </BaseDialog>
   </div>
-  <p v-if="error" role="alert" class="rp-error">{{ error }} <button type="button" class="rp-link" @click="load">重试</button></p>
-  <ResellerTable :rows="shown" :columns="columns" :row-key="r=>r.id" label="代理列表" :empty="busy ? '正在读取代理…' : rows.length ? '没有符合条件的代理。' : '暂无代理。'">
-    <template #cell-name="{row}">
-      <RouterLink class="rp-link" :to="{path:'/admin/resellers/detail',query:{id:row.id}}">{{ row.name }}</RouterLink>
-      <p class="rp-hint">{{ row.email }}</p><p class="rp-hint">{{ row.domain || '未绑定域名' }}</p>
-    </template>
-    <template #cell-status="{row}"><span class="rp-status" :class="row.status==='active'?'rp-ok':'rp-danger'">{{ statusLabel[row.status] }}</span><span v-if="low(row)" class="rp-hint block">低于预存</span></template>
-    <template #cell-balance="{row}"><span :class="{'rp-danger':low(row)}">{{ money(row.balance) }}</span></template>
-    <template #cell-distribution="{row}">{{ money(row.distribution) }}<RouterLink v-if="row.pending" class="rp-link block" :to="{path:'/admin/resellers/detail',query:{id:row.id},hash:'#tickets'}">待提现 {{ money(row.pending) }}</RouterLink></template>
-    <template #cell-stock="{row}"><span :class="{'rp-warn':row.lowStock}">{{ row.lowStock ? row.lowStock+' 种面额不足' : '充足' }}</span></template>
-    <template #empty><button v-if="!busy" class="rp-link" @click="rows.length ? reset() : open()">{{ rows.length ? '清空筛选' : '开通代理' }}</button></template>
-  </ResellerTable>
-  <BaseDialog :show="creating" title="为主站账号开通代理" @close="close">
-    <form id="rp-open" class="rp-dialog rp-form" @submit.prevent="create">
-      <label class="rp-field">查找主站账号<input v-model.trim="query" type="search" placeholder="姓名或邮箱" @input="queueSearch" /></label>
-      <label class="rp-field">开通账号<select v-model="owner" required><option value="">选择账号</option><option v-for="u in choices" :key="u.id" :value="u.id">{{ u.name }} · {{ money(u.balance) }}</option></select></label>
-      <p v-if="!choices.length && !searching" class="rp-hint">暂无匹配的未开通账号，请更换关键词。</p>
-      <p v-if="selected" class="rp-wrap">{{ selected.email }}</p>
-      <p>从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。</p>
-      <p v-if="selected && selected.balance < 100" role="alert" class="rp-error">账号主余额不足 100，请先充值。</p>
-      <p v-if="formError" role="alert" class="rp-error">{{ formError }}</p>
-    </form>
-    <template #footer><div class="rp-actions justify-end"><button type="button" class="rp-button" @click="close">取消</button><button class="rp-button rp-primary" form="rp-open" :disabled="!selected || searching || saving || selected.balance < 100">确认扣费并开通</button></div></template>
-  </BaseDialog>
 </template>
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import BaseDialog from '@/components/common/BaseDialog.vue'
-import { panel, type Summary, type Tenant } from '@/composables/useReseller'
-import { low, money, statusLabel } from './format'
+import SearchInput from '@/components/common/SearchInput.vue'
+import Select from '@/components/common/Select.vue'
+import StatCard from '@/components/common/StatCard.vue'
+import { CheckIcon, DollarIcon, UsersIcon } from './icons'
+import StatusBadge from '@/components/common/StatusBadge.vue'
+import { panel, type Status, type Summary, type Tenant } from '@/composables/useReseller'
+import { low, money, statusLabel, sum } from './format'
 import ResellerTable from './ResellerTable.vue'
 import { useAction } from './useAction'
 interface Candidate { id:number; name:string; email:string; balance:number }
@@ -53,11 +80,14 @@ const shown=computed(()=>rows.value.filter(t=>(!state.value || t.status===state.
   [t.email,t.name,t.domain,t.brandName].join(' ').toLowerCase().includes(search.value.toLowerCase())))
 const columns=[{key:'name',label:'代理'},{key:'status',label:'状态'},{key:'balance',label:'主余额',numeric:true},
   {key:'distribution',label:'分销余额',numeric:true},{key:'customers',label:'客户数',numeric:true},{key:'stock',label:'库存预警'}]
+const stateOptions=[{value:'',label:'全部状态'},...Object.entries(statusLabel).map(([value,label])=>({value,label}))]
+const riskOptions=[{value:'',label:'全部待处理'},{value:'balance',label:'主余额低于 50'},{value:'inventory',label:'库存不足'},{value:'withdraw',label:'待处理提现'}]
 const load=()=>run(async()=>{rows.value=await panel<Summary[]>('/admin/tenants')})
 onMounted(load)
 const creating=ref(false),searching=ref(false),query=ref(''),owner=ref<number|''>('')
 const choices=ref<Candidate[]>([])
 const selected=computed(()=>choices.value.find(u=>u.id===owner.value))
+const ownerOptions=computed(()=>[{value:'',label:'选择账号'},...choices.value.map(u=>({value:u.id,label:u.name+' · '+money(u.balance)}))])
 let timer: ReturnType<typeof setTimeout>|undefined, ticket=0
 function reset(){search.value='';state.value='';risk.value=''}
 async function candidates(){

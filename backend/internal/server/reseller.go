@@ -66,10 +66,20 @@ func customerRoute(path string) bool {
 func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware.JWTAuthMiddleware, admin middleware.AdminAuthMiddleware, audit middleware.AuditLogMiddleware, step middleware.StepUpAuthMiddleware, settings *service.SettingService, limit *middleware.PanelRateLimiter) {
 	v1.GET("/reseller/site", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
-		response.Success(c, reseller.From(c.Request.Context()).Site)
+		site := reseller.From(c.Request.Context()).Site
+		site.Enabled = settings.IsResellerEnabled(c.Request.Context())
+		response.Success(c, site)
 	})
-	owner := v1.Group("/reseller", gin.HandlerFunc(jwt), middleware.BackendModeUserGuard(settings), limit.Global(), gin.HandlerFunc(audit))
-	console := v1.Group("/admin/resellers", gin.HandlerFunc(admin), limit.Global(), gin.HandlerFunc(audit), middleware.AdminComplianceGuard(settings), func(c *gin.Context) {
+	resellerGate := func(c *gin.Context) {
+		if !settings.IsResellerEnabled(c.Request.Context()) {
+			response.NotFound(c, "当前站点没有此功能。")
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+	owner := v1.Group("/reseller", resellerGate, gin.HandlerFunc(jwt), middleware.BackendModeUserGuard(settings), limit.Global(), gin.HandlerFunc(audit))
+	console := v1.Group("/admin/resellers", resellerGate, gin.HandlerFunc(admin), limit.Global(), gin.HandlerFunc(audit), middleware.AdminComplianceGuard(settings), func(c *gin.Context) {
 		if c.GetString("auth_method") != "jwt" {
 			response.Forbidden(c, "请用管理员账号登录。")
 			c.Abort()

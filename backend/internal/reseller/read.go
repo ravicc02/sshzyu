@@ -45,7 +45,7 @@ const summarySQL = `SELECT jsonb_build_object(
  FROM reseller_tenants t JOIN users u ON u.id=t.owner_id AND u.tenant_id IS NULL AND u.deleted_at IS NULL
  CROSS JOIN LATERAL (SELECT count(*) n,coalesce(sum(c.balance),0) prepaid,count(*) FILTER(WHERE c.created_at>=date_trunc('day',now(),'Asia/Shanghai')) added FROM users c WHERE c.tenant_id=t.id AND c.deleted_at IS NULL) cust
  CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE available<20) low FROM
-  (SELECT f,count(rc.id) available FROM unnest(ARRAY[1,5,10,50,100]) f LEFT JOIN redeem_codes rc ON rc.tenant_id=t.id AND rc.value=f AND rc.status='unused' AND rc.sold_at IS NULL GROUP BY f) inv) stock
+  (SELECT f,count(rc.id) available FROM unnest(ARRAY[1,5,10,50,100]) f LEFT JOIN redeem_codes rc ON rc.tenant_id=t.id AND rc.value=f AND rc.status='unused' GROUP BY f) inv) stock
  CROSS JOIN LATERAL (SELECT coalesce(sum(debit) FILTER(WHERE created_at>=date_trunc('day',now(),'Asia/Shanghai')),0) today_debit,
  coalesce(sum(official) FILTER(WHERE created_at>=date_trunc('day',now(),'Asia/Shanghai')),0) today_official,
  coalesce(sum(debit) FILTER(WHERE created_at>=date_trunc('day',now(),'Asia/Shanghai')-interval '6 days'),0)/7 daily,
@@ -93,7 +93,7 @@ const customersSQL = `SELECT jsonb_build_object('id',c.id,'email',c.email,'name'
 const redemptionsSQL = `SELECT jsonb_build_object('id',rc.id,'time',rc.used_at,'user',u.id,'customer',u.email,'code',right(rc.code,6),'value',rc.value) FROM redeem_codes rc JOIN users u ON u.id=rc.used_by AND u.tenant_id=rc.tenant_id WHERE rc.tenant_id=$1 AND rc.status='used' ORDER BY rc.used_at DESC`
 const changesSQL = `SELECT jsonb_build_object('time',r.created_at,'group',g.name,'before',r.old_rate,'after',r.new_rate) FROM reseller_rate_changes r JOIN groups g ON r.group_id=g.id WHERE r.tenant_id=$1 ORDER BY r.id DESC`
 const fundsSQL = `SELECT jsonb_build_object('id',f.id,'time',f.created_at,'action',f.action,'amount',f.amount,'method',f.method,'status',f.status,'handled',f.handled_at,'remark',f.remark) FROM reseller_funds f WHERE f.tenant_id=$1 ORDER BY f.id DESC`
-const codesSQL = `SELECT jsonb_build_object('id',c.id,'code',CASE WHEN $3::boolean AND c.status='unused' AND c.sold_at IS NULL THEN c.code ELSE '•••• '||right(c.code,6) END,'state',CASE WHEN c.status='used' THEN 'redeemed' WHEN c.status<>'unused' THEN 'void' WHEN c.sold_at IS NOT NULL THEN 'sold' ELSE 'stock' END,'batch',c.reseller_batch,'issued',c.created_at,'allocated',c.tenant_id,'face',c.value,'customer',coalesce(u.email,''),'used',c.used_at) FROM redeem_codes c LEFT JOIN users u ON u.id=c.used_by AND u.tenant_id=c.tenant_id WHERE c.tenant_id IS NOT NULL AND ($1::bigint=0 OR c.tenant_id=$1) AND ($2::text='' OR c.reseller_batch=$2) ORDER BY c.id DESC`
+const codesSQL = `SELECT jsonb_build_object('id',c.id,'code',CASE WHEN $3::boolean AND c.status='unused' THEN c.code ELSE '•••• '||right(c.code,6) END,'state',CASE WHEN c.status='used' THEN 'redeemed' WHEN c.status<>'unused' THEN 'void' ELSE 'stock' END,'batch',c.reseller_batch,'issued',c.created_at,'allocated',c.tenant_id,'face',c.value,'customer',coalesce(u.email,''),'used',c.used_at) FROM redeem_codes c LEFT JOIN users u ON u.id=c.used_by AND u.tenant_id=c.tenant_id WHERE c.tenant_id IS NOT NULL AND ($1::bigint=0 OR c.tenant_id=$1) AND ($2::text='' OR c.reseller_batch=$2) ORDER BY c.id DESC`
 
 func (s *Store) Codes(ctx context.Context, tid int64, batch string, full bool) ([]Row, error) {
 	return query(ctx, s.DB, codesSQL, tid, batch, full)

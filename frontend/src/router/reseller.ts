@@ -4,6 +4,8 @@ const shell = () => import('@/views/reseller/ResellerShell.vue')
 const pages = [
   ['/reseller', '开通代理', 'ResellerView'],
   ['/reseller/overview', '代理总览', 'ResellerView'],
+  ['/reseller/customers', '用户管理', 'ResellerCustomersView'],
+  ['/reseller/codes', '兑换码管理', 'ResellerCodesView'],
   ['/reseller/finance', '财务', 'ResellerFinanceView'],
   ['/reseller/domain', '自定义域名', 'ResellerDomainView'],
   ['/reseller/pricing', '分组定价', 'ResellerPricingView'],

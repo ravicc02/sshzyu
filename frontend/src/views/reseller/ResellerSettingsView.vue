@@ -1,54 +1,87 @@
 <template>
   <template v-if="tenant">
-  <header class="rp-page-head"><div><h1>店铺设置</h1></div>
-    <div class="rp-actions"><a v-if="url(tenant.domain)" class="rp-button rp-primary" :href="url(tenant.domain)" target="_blank" rel="noopener">访问店铺 ↗</a></div></header>
-  <div class="rp-tabs" role="tablist" aria-label="店铺设置分组">
-    <button v-for="t in tabs" :key="t.key" type="button" role="tab" class="rp-tab" :aria-selected="tab===t.key" @click="tab=t.key">{{ t.label }}</button>
-  </div>
-  <div class="rp-split rp-store-edit">
-    <form class="rp-form rp-card" @submit.prevent="save" @input="saved = false">
-      <div><h2>{{ tab==='basic' ? '品牌信息' : tab==='notice' ? '网站公告' : '联系方式' }}</h2></div>
-      <label v-if="tab==='basic'" class="rp-field">站名<input v-model.trim="form.name" placeholder="代理店铺" maxlength="60" /></label>
-      <div v-if="tab==='basic'" class="rp-field"><label for="store-logo">店铺 Logo</label><input id="store-logo" ref="file" type="file" accept="image/png,image/jpeg,image/webp" @change="readLogo" />
-        <div class="rp-actions"><span class="rp-hint">PNG、JPEG、WebP，最大 450 KB。</span><button v-if="form.logo" class="rp-link" type="button" @click="clearLogo">移除 Logo</button></div>
-      </div>
-      <label v-if="tab==='notice'" class="rp-field">公告内容<textarea v-model.trim="form.announcement" rows="4" maxlength="600" placeholder="显示在客户总览" /></label>
-      <div v-if="tab==='basic'" class="rp-recharge-settings">
-        <label class="rp-field">
-          充值网页地址
-          <input v-model.trim="form.rechargeUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false"
-            :maxlength="RECHARGE_URL_MAX_LENGTH" placeholder="https://shop.example.com/recharge"
-            aria-describedby="rp-recharge-hint rp-recharge-error" :aria-invalid="!!rechargeError" @input="rechargeError = ''" />
-        </label>
-        <p id="rp-recharge-hint" class="rp-hint mt-2">HTTPS 网址，留空隐藏充值页。</p>
-        <p id="rp-recharge-error" class="rp-error mt-2" :role="rechargeError ? 'alert' : undefined">{{ rechargeError }}</p>
-      </div>
-      <fieldset v-if="tab==='contact'" class="rp-form rp-contacts">
-        <label class="rp-field">QQ<input v-model.trim="form.qq" maxlength="60" /></label>
-        <label class="rp-field">微信<input v-model.trim="form.wechat" maxlength="60" /></label>
-        <label class="rp-field">邮箱<input v-model.trim="form.email" type="email" maxlength="120" /></label>
-      </fieldset>
-      <div class="rp-save-bar"><button class="rp-button rp-primary" :disabled="busy || uploading" type="submit">保存更改</button><span v-if="saved" class="rp-ok" role="status">已保存，客户刷新子站后可见。</span></div>
-      <p v-if="logoError || error" class="rp-error" role="alert">{{ logoError || error }}</p>
-    </form>
-    <section class="rp-store-preview">
-      <div class="rp-section-head"><h2>子站预览</h2><a v-if="url(tenant.domain)" :href="url(tenant.domain)" target="_blank" class="rp-link" rel="noopener">打开子站</a><RouterLink v-else-if="!tenant.domain" to="/reseller/domain" class="rp-link">去绑定域名</RouterLink></div>
-      <div class="rp-store-card">
-        <div class="rp-store-bar rp-wrap">{{ tenant.domain || '尚未绑定域名' }}</div>
-        <div class="rp-store-content">
-          <div class="rp-brand-line"><img v-if="form.logo" :src="form.logo" alt="店铺 Logo" /><span v-else class="rp-brand-mark" aria-hidden="true">{{ initial }}</span><h3 class="rp-wrap">{{ form.name || '代理店铺' }}</h3></div>
-          <div v-if="form.announcement" class="rp-store-note"><h3>公告</h3><p>{{ form.announcement }}</p></div>
-          <dl class="rp-facts rp-store-contact">
-            <div><dt>充值入口</dt><dd>{{ rechargeStatus }}</dd></div>
-            <div v-if="form.qq"><dt>QQ</dt><dd>{{ form.qq }}</dd></div>
-            <div v-if="form.wechat"><dt>微信</dt><dd>{{ form.wechat }}</dd></div>
-            <div v-if="form.email"><dt>邮箱</dt><dd>{{ form.email }}</dd></div>
-          </dl>
+    <div class="space-y-4">
+      <div class="card flex flex-wrap items-center justify-between gap-3 px-6 py-3">
+        <div class="flex gap-1" role="tablist" aria-label="店铺设置分组">
+          <button v-for="t in tabs" :key="t.key" type="button" role="tab" :aria-selected="tab === t.key"
+            class="rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+            :class="tab === t.key ? 'bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-400' : 'text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-dark-800'"
+            @click="tab = t.key">{{ t.label }}</button>
         </div>
-        <footer class="rp-store-footer rp-wrap">运营主体　{{ tenant.name }}</footer>
+        <a v-if="url(tenant.domain)" class="btn btn-secondary" :href="url(tenant.domain)" target="_blank" rel="noopener">访问店铺 ↗</a>
       </div>
-    </section>
-  </div>
+      <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <form class="card" @submit.prevent="save" @input="saved = false">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="font-semibold text-gray-900 dark:text-white">{{ tab === 'basic' ? '品牌信息' : tab === 'notice' ? '网站公告' : '联系方式' }}</h2>
+          </div>
+          <div class="space-y-5 px-6 py-5">
+            <label v-if="tab === 'basic'" class="block">
+              <span class="input-label">站名</span>
+              <input v-model.trim="form.name" class="input" placeholder="代理店铺" maxlength="60" />
+            </label>
+            <div v-if="tab === 'basic'">
+              <label class="input-label" for="store-logo">店铺 Logo</label>
+              <input id="store-logo" ref="file" class="input" type="file" accept="image/png,image/jpeg,image/webp" @change="readLogo" />
+              <div class="mt-2 flex items-center gap-3">
+                <span class="text-xs text-gray-500 dark:text-gray-400">PNG、JPEG、WebP，最大 450 KB。</span>
+                <button v-if="form.logo" class="text-sm text-red-600 hover:underline dark:text-red-400" type="button" @click="clearLogo">移除 Logo</button>
+              </div>
+            </div>
+            <div v-if="tab === 'basic'" class="border-t border-gray-100 pt-5 dark:border-dark-700">
+              <label class="block">
+                <span class="input-label">充值网页地址</span>
+                <input v-model.trim="form.rechargeUrl" class="input" type="text" inputmode="url" autocomplete="off" spellcheck="false"
+                  :maxlength="RECHARGE_URL_MAX_LENGTH" placeholder="https://shop.example.com/recharge"
+                  aria-describedby="reseller-recharge-hint reseller-recharge-error" :aria-invalid="!!rechargeError" @input="rechargeError = ''" />
+              </label>
+              <p id="reseller-recharge-hint" class="mt-2 text-xs text-gray-500 dark:text-gray-400">HTTPS 网址，留空隐藏充值页。</p>
+              <p id="reseller-recharge-error" class="mt-2 text-sm text-red-600 dark:text-red-400" :role="rechargeError ? 'alert' : undefined">{{ rechargeError }}</p>
+            </div>
+            <label v-if="tab === 'notice'" class="block">
+              <span class="input-label">公告内容</span>
+              <textarea v-model.trim="form.announcement" class="input" rows="4" maxlength="600" placeholder="显示在客户总览"></textarea>
+            </label>
+            <div v-if="tab === 'contact'" class="grid gap-5 md:grid-cols-2">
+              <label class="block"><span class="input-label">QQ</span><input v-model.trim="form.qq" class="input" maxlength="60" /></label>
+              <label class="block"><span class="input-label">微信</span><input v-model.trim="form.wechat" class="input" maxlength="60" /></label>
+              <label class="block md:col-span-2"><span class="input-label">邮箱</span><input v-model.trim="form.email" class="input" type="email" maxlength="120" /></label>
+            </div>
+            <p v-if="logoError || error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ logoError || error }}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 border-t border-gray-100 px-6 py-4 dark:border-dark-700">
+            <button class="btn btn-primary" :disabled="busy || uploading" type="submit">保存更改</button>
+            <span v-if="saved" class="text-sm text-green-600 dark:text-green-400" role="status">已保存，客户刷新子站后可见。</span>
+          </div>
+        </form>
+        <div class="card">
+          <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="font-semibold text-gray-900 dark:text-white">子站预览</h2>
+            <a v-if="url(tenant.domain)" :href="url(tenant.domain)" target="_blank" class="text-sm text-primary-600 hover:underline dark:text-primary-400" rel="noopener">打开子站</a>
+            <RouterLink v-else to="/reseller/domain" class="text-sm text-primary-600 hover:underline dark:text-primary-400">去绑定域名</RouterLink>
+          </div>
+          <div class="px-6 py-3 font-mono text-xs text-gray-500 dark:text-gray-400">{{ tenant.domain || '尚未绑定域名' }}</div>
+          <div class="border-t border-gray-100 px-6 py-5 dark:border-dark-700">
+            <div class="flex items-center gap-3">
+              <img v-if="form.logo" :src="form.logo" alt="店铺 Logo" class="h-11 w-11 flex-none rounded-lg object-contain" />
+              <span v-else class="flex h-11 w-11 flex-none items-center justify-center rounded-lg bg-primary-50 text-lg font-semibold text-primary-600 dark:bg-primary-500/10 dark:text-primary-400" aria-hidden="true">{{ initial }}</span>
+              <h3 class="break-all text-lg font-semibold text-gray-900 dark:text-white">{{ form.name || '代理店铺' }}</h3>
+            </div>
+            <div v-if="form.announcement" class="mt-4 rounded-lg bg-gray-50 p-3 dark:bg-dark-800">
+              <p class="text-sm font-medium text-gray-900 dark:text-white">公告</p>
+              <p class="mt-1 whitespace-pre-wrap break-words text-sm text-gray-600 dark:text-gray-300">{{ form.announcement }}</p>
+            </div>
+            <dl class="mt-4 space-y-2 text-sm">
+              <div class="flex justify-between gap-4"><dt class="text-gray-500 dark:text-gray-400">充值入口</dt><dd class="text-gray-900 dark:text-white">{{ rechargeStatus }}</dd></div>
+              <div v-if="form.qq" class="flex justify-between gap-4"><dt class="text-gray-500 dark:text-gray-400">QQ</dt><dd class="break-all text-gray-900 dark:text-white">{{ form.qq }}</dd></div>
+              <div v-if="form.wechat" class="flex justify-between gap-4"><dt class="text-gray-500 dark:text-gray-400">微信</dt><dd class="break-all text-gray-900 dark:text-white">{{ form.wechat }}</dd></div>
+              <div v-if="form.email" class="flex justify-between gap-4"><dt class="text-gray-500 dark:text-gray-400">邮箱</dt><dd class="break-all text-gray-900 dark:text-white">{{ form.email }}</dd></div>
+            </dl>
+          </div>
+          <div class="border-t border-gray-100 px-6 py-3 text-xs text-gray-500 dark:border-dark-700 dark:text-gray-400">运营主体　{{ tenant.name }}</div>
+        </div>
+      </div>
+    </div>
   </template>
 </template>
 
@@ -100,25 +133,3 @@ function save() {
 }
 </script>
 
-<style scoped>
-.rp-store-edit { gap:clamp(20px,4vw,48px); }
-.rp-store-edit form > h2 { margin-bottom: 3px; }
-.rp-recharge-settings { border-top: 1px solid var(--rp-line); padding-top: 14px; }
-.rp-recharge-settings .rp-error:empty { display: none; }
-.rp-contacts { margin: 0; padding: 8px 0 0; border-top: 1px solid var(--rp-line); grid-template-columns:repeat(2,minmax(0,1fr)); }
-.rp-contacts legend { padding-right:8px; font-weight: 620; }
-.rp-contacts > label:last-child { grid-column:1/-1; }
-.rp-store-card { background:var(--rp-bg); border:1px solid var(--rp-line); border-radius:8px; overflow:hidden; }
-.rp-store-bar,.rp-store-footer { padding:10px 15px; color:var(--rp-muted); font:12px/1.6 ui-monospace,monospace; }
-.rp-store-bar { border-bottom:1px solid var(--rp-line); }
-.rp-store-footer { border-top:1px solid var(--rp-line); }
-.rp-store-content { padding:24px 18px; }
-.rp-store-preview h3.rp-wrap { font-size: 22px; }
-.rp-brand-line { display:flex; align-items:center; gap:12px; }
-.rp-brand-line > :is(img,span) { width:44px; height:44px; border-radius:8px; object-fit:contain; flex:none; }
-.rp-brand-mark { display:grid; place-items:center; color:var(--rp-accent); background:var(--rp-soft); font-size:21px; font-weight:600; }
-.rp-store-note { margin-top:17px; padding:12px; background:var(--rp-soft); border-radius:9px; }
-.rp-store-note p { color:var(--rp-muted); white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; margin-top:5px; }
-.rp-store-contact { margin-top:16px; }
-@media (max-width:720px) { .rp-contacts { grid-template-columns:1fr; } }
-</style>

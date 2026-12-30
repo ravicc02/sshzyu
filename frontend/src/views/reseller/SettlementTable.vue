@@ -1,9 +1,12 @@
 <template>
   <ResellerTable label="消耗与差价记录" :rows="rows" :columns="columns" :row-key="r => r.id" :empty="empty || '暂无记录。'">
-    <template #cell-customer="{row}">{{ row.customer }}<span class="rp-hint block">{{ row.model }}</span></template>
-    <template #cell-debit="{row}">{{ money(row.debit) }}<span class="rp-hint block">零售 {{ rate(row.retail) }}</span></template>
-    <template #cell-cost="{row}">{{ money(row.cost) }}<span class="rp-hint block">拿货 {{ rate(row.take) }}</span></template>
-    <template #cell-margin="{row}"><strong>{{ money(row.margin) }}</strong></template>
+    <template #cell-customer="{ row }">
+      <p class="text-gray-900 dark:text-white">{{ row.customer }}</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400">{{ row.model }}</p>
+    </template>
+    <template #cell-debit="{ row }">{{ money(row.debit) }}<p class="text-xs text-gray-500 dark:text-gray-400">零售 {{ rate(row.retail) }}</p></template>
+    <template #cell-cost="{ row }">{{ money(row.cost) }}<p class="text-xs text-gray-500 dark:text-gray-400">拿货 {{ rate(row.take) }}</p></template>
+    <template #cell-margin="{ row }"><strong>{{ money(row.margin) }}</strong></template>
   </ResellerTable>
 </template>
 <script setup lang="ts">

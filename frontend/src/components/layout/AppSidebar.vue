@@ -856,13 +856,15 @@ function channelNavItems(): NavItem[] {
 // 可用渠道紧挨渠道状态之上，让用户"先看自己能用什么、再看对应状态"。
 function resellerNav(): NavItem {
   return {
-    path: '/reseller', label: '代理', icon: GlobeIcon, expandOnly: true,
+    path: '/reseller', label: '我的店铺', icon: GlobeIcon, expandOnly: true,
     children: tenant.value ? [
-      { path: '/reseller/overview', label: '总览' },
-      { path: '/reseller/finance', label: '财务' },
-      { path: '/reseller/domain', label: '域名' },
-      { path: '/reseller/pricing', label: '定价' },
-      { path: '/reseller/settings', label: '店铺设置' }
+      { path: '/reseller/overview', label: '总览', icon: DashboardIcon },
+      { path: '/reseller/customers', label: '用户管理', icon: UsersIcon },
+      { path: '/reseller/codes', label: '兑换码', icon: TicketIcon },
+      { path: '/reseller/pricing', label: '定价', icon: CreditCardIcon },
+      { path: '/reseller/finance', label: '财务', icon: ChartIcon },
+      { path: '/reseller/domain', label: '域名', icon: GlobeIcon },
+      { path: '/reseller/settings', label: '店铺设置', icon: CogIcon }
     ] : undefined
   }
 }
@@ -870,10 +872,9 @@ function resellerNav(): NavItem {
 const resellerAdminNav: NavItem = {
   path: '/admin/resellers', label: '代理管理', icon: UsersIcon, expandOnly: true,
   children: [
-    { path: '/admin/resellers', label: '代理列表' },
-    { path: '/admin/resellers/detail', label: '代理详情' },
-    { path: '/admin/resellers/codes', label: '发码' },
-    { path: '/admin/resellers/stats', label: '全局统计' }
+    { path: '/admin/resellers', label: '代理列表', icon: UsersIcon },
+    { path: '/admin/resellers/codes', label: '发码', icon: TicketIcon },
+    { path: '/admin/resellers/stats', label: '全局统计', icon: ChartIcon }
   ]
 }
 
@@ -1058,7 +1059,8 @@ function groupNavigation(
 const managementSections = computed(() => groupNavigation(adminNavItems.value, [
   { id: 'overview', label: dockText.value.overview, paths: ['/admin/dashboard', '/admin/ops', '/admin/usage'] },
   { id: 'resources', label: dockText.value.resources, paths: ['/admin/users', '/admin/groups', '/admin/model-prices', '/admin/accounts', '/admin/hosted-accounts', '/admin/account-scheduler', '/admin/upstream-monitor', '/admin/channels', '/keys'] },
-  { id: 'operations', label: dockText.value.operations, paths: ['/admin/subscriptions', '/admin/orders', '/admin/redeem', '/admin/promo-codes', '/admin/lottery', '/admin/affiliates', '/admin/resellers'] },
+  { id: 'operations', label: dockText.value.operations, paths: ['/admin/subscriptions', '/admin/orders', '/admin/redeem', '/admin/promo-codes', '/admin/lottery', '/admin/affiliates'] },
+  { id: 'reseller', label: '代理', paths: ['/admin/resellers'] },
   { id: 'system', label: dockText.value.system, paths: ['/admin/announcements', '/admin/proxies', '/admin/plugins', '/admin/risk-control', '/admin/audit-logs', '/admin/settings'] }
 ], 'admin'))
 
@@ -1066,7 +1068,8 @@ const personalSections = computed(() => groupNavigation(isAdmin.value ? personal
   { id: 'overview', label: dockText.value.overview, paths: ['/dashboard'] },
   { id: 'work', label: dockText.value.work, paths: ['/model-plaza', '/agent', '/keys', '/usage', '/available-channels', '/monitor'] },
   { id: 'image', label: dockText.value.image, paths: ['/image-playground', '/image-studio', '/batch-image'] },
-  { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile', '/reseller'] }
+  { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile'] },
+  { id: 'reseller', label: '代理', paths: ['/reseller'] }
 ], 'personal'))
 
 const visibleNavSections = computed((): NavigationSection[] => {

@@ -1,47 +1,91 @@
 <template>
-  <header class="rp-page-head">
-    <div><h1>发放兑换码</h1></div>
-  </header>
-  <section>
-    <form class="rp-issue" @submit.prevent="issue">
-      <label class="rp-field">发放给<select v-model="recipient" required><option value="">选择代理</option><option v-for="t in agents" :key="t.id" :value="t.id" :disabled="t.status === 'sealed'">{{ t.name }} · {{ t.id }}</option></select></label>
-      <label class="rp-field">单张面值<select v-model="face" required><option v-for="value in [1,5,10,50,100]" :key="value" :value="value">{{ money(value) }}</option></select></label>
-      <label class="rp-field">数量<input v-model="count" type="number" min="1" max="100" step="1" required /></label>
-      <button class="rp-button rp-primary" type="submit" :disabled="!recipient || busy || !Number(face)">生成兑换码</button>
-    </form>
-    <p v-if="error" class="rp-error mt-3" role="alert">{{ error }}</p>
-    <div v-if="issued.length" class="rp-actions mt-3" role="status"><span>已发放 {{ issued.length }} 张，批次 {{ issued[0].batch }}。</span><button class="rp-link" type="button" @click="exportCodes(issued)">导出本批</button></div>
-  </section>
-  <section class="rp-section">
-    <div class="rp-section-head"><h2>各代理库存</h2></div>
-    <ResellerTable :rows="summary" :columns="summaryCols" label="各代理库存" empty="暂无代理。">
-      <template #actions="{row}"><a class="rp-link" href="#code-register" @click="agent = row.id">查看明细</a></template>
-      <template #empty><RouterLink class="rp-link" to="/admin/resellers">开通代理</RouterLink></template>
-    </ResellerTable>
-  </section>
-  <section id="code-register" class="rp-section rp-anchor">
-    <div class="rp-section-head"><h2>兑换码明细</h2><button type="button" class="rp-link" v-if="filtered.length" @click="exportCodes(filtered)">导出明细</button></div>
-    <div class="rp-row-form rp-filters">
-      <label class="rp-field">代理<select v-model="agent"><option value="">全部代理</option><option v-for="t in agents" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
-      <label class="rp-field">面值<select v-model="amount"><option value="">全部面值</option><option v-for="v in faces" :key="v" :value="v">{{ money(v) }}</option></select></label>
-      <label class="rp-field">状态<select v-model="state"><option value="">全部状态</option><option v-for="(label,key) in codeLabel" :key="key" :value="key">{{ label }}</option></select></label>
-      <label class="rp-field">批次或尾号<input v-model.trim="search" type="search" /></label><button v-if="agent || amount || state || search" class="rp-link" type="button" @click="agent = ''; amount = ''; state = ''; search = ''">清空筛选</button>
+  <div class="space-y-4">
+    <div class="grid gap-4 md:grid-cols-3">
+      <StatCard :icon="TicketIcon" title="库存" :value="codes.filter(c => c.state === 'stock').length" />
+      <StatCard :icon="CheckIcon" title="已兑换" :value="codes.filter(c => c.state === 'redeemed').length" icon-variant="success" />
+      <StatCard :icon="BanIcon" title="作废" :value="codes.filter(c => c.state === 'void').length" icon-variant="danger" />
     </div>
-    <ResellerTable :rows="pageRows" :columns="columns" :row-key="r=>r.id" label="兑换码明细" :empty="busy?'正在读取…':'暂无符合条件的兑换码。请调整筛选或在上方发码。'">
-      <template #cell-batch="{row}"><span>{{ row.batch }}</span><span class="rp-hint block">{{ names[row.allocated] }}</span></template>
-      <template #cell-customer="{row}"><span>{{ row.customer || '—' }}</span><span v-if="row.used" class="rp-hint block">{{ time(row.used) }}</span></template>
-      <template #cell-code="{row}"><code class="rp-mono">{{ row.code }}</code></template>
-      <template #actions="{row}"><div v-if="['sold','stock'].includes(row.state)" class="rp-actions rp-code-operations"><button class="rp-link" type="button" @click="ask(row, false)">作废</button><button class="rp-link rp-danger" type="button" @click="ask(row, true)">作废整批</button></div></template>
-    </ResellerTable>
-    <ListPager v-model="page" :total="filtered.length" />
-  </section>
-  <ConfirmDialog :show="!!pending" :title="batch ? '确认作废整批未兑码' : '确认作废兑换码'" :message="'将作废 ' + (batch ? pending?.batch + ' 批次内的所有未兑码' : pending?.code) + '，已兑换记录保留。'" danger confirm-text="确认作废" @cancel="pending = undefined" @confirm="voidCodes" />
+    <div class="card">
+      <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+        <h2 class="font-semibold text-gray-900 dark:text-white">发放兑换码</h2>
+      </div>
+      <form class="flex flex-wrap items-end gap-3 px-6 py-4" @submit.prevent="issue">
+        <label class="block min-w-52 flex-1">
+          <span class="input-label">发放给</span>
+          <Select v-model="recipient" :options="recipientOptions" class="w-full" aria-label="发放给" />
+        </label>
+        <label class="block">
+          <span class="input-label">单张面值</span>
+          <Select v-model="face" :options="faceOptions" class="w-32" aria-label="单张面值" />
+        </label>
+        <label class="block">
+          <span class="input-label">数量</span>
+          <input v-model="count" class="input w-28" type="number" min="1" max="100" step="1" required />
+        </label>
+        <button class="btn btn-primary" type="submit" :disabled="!recipient || busy || !Number(face)">生成兑换码</button>
+      </form>
+      <p v-if="error" class="px-6 pb-4 text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</p>
+      <div v-if="issued.length" class="flex flex-wrap items-center gap-3 px-6 pb-4 text-sm text-gray-700 dark:text-gray-200" role="status">
+        <span>已发放 {{ issued.length }} 张，批次 {{ issued[0].batch }}。</span>
+        <button class="btn btn-secondary" type="button" @click="exportCodes(issued)">导出本批</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+        <h2 class="font-semibold text-gray-900 dark:text-white">各代理库存</h2>
+      </div>
+      <ResellerTable :rows="summary" :columns="summaryCols" label="各代理库存" empty="暂无代理。">
+        <template #actions="{ row }"><a class="btn btn-secondary btn-sm" href="#code-register" @click="agent = row.id">查看明细</a></template>
+        <template #empty><RouterLink class="btn btn-secondary" to="/admin/resellers">开通代理</RouterLink></template>
+      </ResellerTable>
+    </div>
+    <div id="code-register" class="card scroll-mt-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+        <h2 class="font-semibold text-gray-900 dark:text-white">兑换码明细</h2>
+        <button type="button" class="btn btn-secondary" v-if="filtered.length" @click="exportCodes(filtered)">导出明细</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 px-6 py-4">
+        <Select v-model="agent" :options="agentOptions" class="w-44" aria-label="代理" />
+        <Select v-model="amount" :options="amountOptions" class="w-36" aria-label="面值" />
+        <Select v-model="state" :options="stateOptions" class="w-36" aria-label="状态" />
+        <div class="w-full sm:w-64"><SearchInput v-model="search" placeholder="批次或尾号" /></div>
+        <button v-if="agent || amount || state || search" class="btn btn-secondary" type="button" @click="agent = ''; amount = ''; state = ''; search = ''">清空筛选</button>
+      </div>
+      <ResellerTable :rows="pageRows" :columns="columns" :row-key="r => r.id" label="兑换码明细" :empty="busy ? '正在读取…' : '暂无符合条件的兑换码。请调整筛选或在上方发码。'">
+        <template #cell-batch="{ row }">
+          <p class="text-gray-900 dark:text-white">{{ row.batch }}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">{{ names[row.allocated] }}</p>
+        </template>
+        <template #cell-customer="{ row }">
+          <p>{{ row.customer || '—' }}</p>
+          <p v-if="row.used" class="text-xs text-gray-500 dark:text-gray-400">{{ time(row.used) }}</p>
+        </template>
+        <template #cell-code="{ row }"><code class="font-mono text-xs">{{ row.code }}</code></template>
+        <template #cell-state="{ row }">
+          <StatusBadge :status="row.state === 'stock' ? 'active' : row.state === 'redeemed' ? 'inactive' : 'error'" :label="codeLabel[row.state as Code['state']]" />
+        </template>
+        <template #actions="{ row }">
+          <div v-if="row.state === 'stock'" class="flex gap-2">
+            <button class="btn btn-secondary btn-sm" type="button" @click="ask(row, false)">作废</button>
+            <button class="btn btn-secondary btn-sm text-red-600 dark:text-red-400" type="button" @click="ask(row, true)">作废整批</button>
+          </div>
+        </template>
+      </ResellerTable>
+      <div class="px-6 py-4"><ListPager v-model="page" :total="filtered.length" /></div>
+    </div>
+    <ConfirmDialog :show="!!pending" :title="batch ? '确认作废整批库存码' : '确认作废兑换码'" :message="'将作废 ' + (batch ? pending?.batch + ' 批次内的所有库存码' : pending?.code) + '，已兑换记录保留。'" danger confirm-text="确认作废" @cancel="pending = undefined" @confirm="voidCodes" />
+  </div>
 </template>
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { type Code, type Summary, panel } from '@/composables/useReseller'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import SearchInput from '@/components/common/SearchInput.vue'
+import Select from '@/components/common/Select.vue'
+import StatCard from '@/components/common/StatCard.vue'
+import { BanIcon, CheckIcon, TicketIcon } from './icons'
+import StatusBadge from '@/components/common/StatusBadge.vue'
 import ResellerTable from './ResellerTable.vue'
 import ListPager, {pageSize} from './ListPager.vue'
 import { codeLabel, exportCodes, money, time } from './format'
@@ -61,11 +105,16 @@ watch([agent,amount,state,search],()=>{page.value=1})
 const summary=computed(()=>agents.value.map(t=>{
   const items=codes.value.filter(c=>c.allocated===t.id)
   const count=(s:Code['state'])=>items.filter(c=>c.state===s).length
-  return {id:t.id,name:t.name,stock:count('stock'),sold:count('sold'),redeemed:count('redeemed'),void:count('void')}
+  return {id:t.id,name:t.name,stock:count('stock'),redeemed:count('redeemed'),void:count('void')}
 }))
-const summaryCols=[{key:'name',label:'代理'},{key:'stock',label:'未售'},{key:'sold',label:'已售未兑'},{key:'redeemed',label:'已兑'},{key:'void',label:'作废'}]
+const summaryCols=[{key:'name',label:'代理'},{key:'stock',label:'库存',numeric:true},{key:'redeemed',label:'已兑换',numeric:true},{key:'void',label:'作废',numeric:true}]
+const recipientOptions=computed(()=>[{value:'',label:'选择代理'},...agents.value.map(t=>({value:t.id,label:t.name+' · '+t.id,disabled:t.status==='sealed'}))])
+const faceOptions=[1,5,10,50,100].map(value=>({value,label:money(value)}))
+const agentOptions=computed(()=>[{value:'',label:'全部代理'},...agents.value.map(t=>({value:t.id,label:t.name}))])
+const amountOptions=computed(()=>[{value:'',label:'全部面值'},...faces.value.map(v=>({value:v,label:money(v)}))])
+const stateOptions=[{value:'',label:'全部状态'},...Object.entries(codeLabel).map(([value,label])=>({value,label}))]
 const columns=[{key:'batch',label:'批次 / 代理'},{key:'code',label:'兑换码尾号'},{key:'face',label:'面值',format:(r:Code)=>money(r.face)},
-  {key:'state',label:'状态',format:(r:Code)=>codeLabel[r.state]}, {key:'customer',label:'兑换客户与时间'}]
+  {key:'state',label:'状态'}, {key:'customer',label:'兑换客户与时间'}]
 async function load(){
   const [list,items]=await Promise.all([panel<Summary[]>('/admin/tenants'),panel<Code[]>('/admin/codes')])
   agents.value=list; codes.value=items
@@ -86,8 +135,3 @@ function voidCodes(){void run(async()=>{
 })}
 </script>
 
-<style scoped>
-.rp-issue { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr) minmax(0,.7fr) auto; gap: 16px; align-items: end; padding-bottom: 24px; border-bottom: 1px solid var(--rp-line); }
-.rp-code-operations { min-width: 116px; }
-@media (max-width: 720px) { .rp-issue { grid-template-columns: minmax(0,1fr); } }
-</style>
