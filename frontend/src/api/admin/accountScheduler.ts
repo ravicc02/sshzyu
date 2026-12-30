@@ -8,6 +8,8 @@ export interface AccountSchedulerRow {
   platform: string
   credential_type: string
   oauth: boolean
+  status: string
+  schedulable: boolean
   available: boolean
   availability_reason: string
   testable: boolean

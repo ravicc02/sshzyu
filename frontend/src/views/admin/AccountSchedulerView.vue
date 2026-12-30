@@ -64,9 +64,9 @@
             </strong>
           </div>
           <div>
-            <span>当前分组账号</span>
+            <span>当前分组可调度</span>
             <strong>
-              {{ currentGroupAccounts.length }}
+              {{ schedulableCount }}
               <small>个</small>
             </strong>
             <p class="overview-context" :title="selectedGroup?.name">
@@ -102,8 +102,9 @@
                 </h2>
               </div>
               <div class="actions">
+                <button v-if="supportsDegradation" type="button" class="btn btn-secondary" :aria-expanded="showTestSettings" @click="showTestSettings = !showTestSettings">测试设置</button>
                 <div
-                  v-if="selectedGroup"
+                  v-if="selectedGroup && showTestSettings"
                   class="test-progress"
                   :class="{ running: selectedProgress?.running }"
                   aria-live="polite"
@@ -129,7 +130,7 @@
                   </div>
                 </div>
                 <label
-                  v-if="supportsDegradation && selectedGroup"
+                  v-if="supportsDegradation && selectedGroup && showTestSettings"
                   class="test-model-select"
                 >
                   <span>测试模型</span>
@@ -168,7 +169,7 @@
                   />
                 </label>
                 <label
-                  v-if="supportsDegradation && selectedGroup"
+                  v-if="supportsDegradation && selectedGroup && showTestSettings"
                   class="test-model-select"
                 >
                   <span>推理强度</span>
@@ -238,9 +239,13 @@
                 </option>
                 <option value="oauth">仅 OAuth 账号</option>
               </select>
+              <label class="show-all-toggle">
+                <span>显示全部</span>
+                <button type="button" class="switch" :class="{ on: showAllAccounts }" :aria-pressed="showAllAccounts" @click="showAllAccounts = !showAllAccounts"><span /></button>
+              </label>
             </div>
 
-            <div v-if="supportsDegradation" class="config-band">
+            <div v-if="supportsDegradation && showTestSettings" class="config-band">
               <div class="config-intro">
                 <span>测试策略</span>
                 <strong :class="{ enabled: draft.degradationFactorEnabled }">{{
@@ -308,11 +313,9 @@
               >
                 <thead>
                   <tr>
-                    <th class="rank-column">排名</th>
                     <th>账号</th>
                     <th>可用性</th>
-                    <th>调度次数</th>
-                    <th v-if="showDegradationMetrics">通过率 / 降智率</th>
+                    <th>调度 / 通过率</th>
                     <th v-if="supportsDegradation">调度分</th>
                     <th v-if="showDegradationMetrics">最近探测</th>
                   </tr>
@@ -324,13 +327,12 @@
                     :class="{
                       lowest:
                         showDegradationMetrics && account.lowest_degradation,
+                      muted: !(account.status === 'active' && account.schedulable),
                     }"
                   >
-                    <td class="rank-column">
-                      <span class="rank-number">{{ account.rank }}</span>
-                    </td>
                     <td class="account-column">
                       <div class="account-line">
+                        <span class="rank-number">{{ account.rank }}</span>
                         <strong :title="account.name">{{
                           account.name
                         }}</strong>
@@ -375,9 +377,7 @@
                         <i />
                         正在调度
                       </span>
-                    </td>
-                    <td v-if="showDegradationMetrics">
-                      <div class="value-stack">
+                      <div v-if="showDegradationMetrics" class="value-stack">
                         <strong
                           :class="
                             passRateClass(
@@ -432,7 +432,7 @@
                   <tr v-if="filteredAccounts.length === 0">
                     <td
                       :colspan="
-                        showDegradationMetrics ? 7 : supportsDegradation ? 5 : 4
+                        showDegradationMetrics ? 5 : supportsDegradation ? 4 : 3
                       "
                       class="table-empty"
                     >
@@ -443,10 +443,7 @@
               </table>
             </div>
             <footer class="table-caption">
-              <span
-                >显示 {{ filteredAccounts.length }} /
-                {{ currentGroupAccounts.length }} 个账号</span
-              >
+              <span>显示 {{ filteredAccounts.length }} 个账号 · 可调度 {{ schedulableCount }} 个{{ showAllAccounts ? "" : " · 已隐藏归档/不可用" }}</span>
             </footer>
           </section>
 
@@ -595,6 +592,8 @@ const overview = ref<AccountSchedulerOverview | null>(null);
 const selectedGroupID = ref<number | null>(null);
 const accountQuery = ref("");
 const availabilityFilter = ref("");
+const showAllAccounts = ref(false);
+const showTestSettings = ref(false);
 const probeStatusFilter = ref("");
 const probePage = ref(1);
 const probePageSize = 10;
@@ -644,9 +643,17 @@ const runProgressPercent = computed(() => {
   return Math.min(100, Math.round((progress.completed / progress.total) * 100));
 });
 
+const schedulableCount = computed(
+  () =>
+    currentGroupAccounts.value.filter(
+      (a) => a.status === "active" && a.schedulable,
+    ).length,
+);
 const filteredAccounts = computed(() => {
-  // 只显示当前分组账号（currentGroupAccounts 已按 group_id 过滤）。
-  const accounts = currentGroupAccounts.value;
+  // 默认隐藏已归档/非 active 账号；已关闭调度的 active 账号沉底弱化。
+  const accounts = currentGroupAccounts.value.filter(
+    (a) => showAllAccounts.value || a.status === "active",
+  );
   const query = accountQuery.value.toLowerCase();
   return accounts.filter((account) => {
     const matchesQuery =
@@ -666,7 +673,11 @@ const filteredAccounts = computed(() => {
               ? account.oauth
               : true;
     return matchesQuery && matchesAvailability;
-  });
+  }).sort(
+    (a, b) =>
+      Number(b.status === "active" && b.schedulable) -
+      Number(a.status === "active" && a.schedulable),
+  );
 });
 
 const selectedProbes = computed(() => {
@@ -1798,6 +1809,11 @@ select:focus {
     transition: none;
   }
 }
+
+.show-all-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.ranking-table tr.muted { opacity: .45; }
+.account-line strong { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.config-band { padding-top: 10px; padding-bottom: 10px; }
 </style>
 
 <style>

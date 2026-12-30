@@ -203,6 +203,8 @@ type AccountSchedulerRow struct {
 	Platform           string     `json:"platform"`
 	CredentialType     string     `json:"credential_type"`
 	OAuth              bool       `json:"oauth"`
+	Status             string     `json:"status"`
+	Schedulable        bool       `json:"schedulable"`
 	Available          bool       `json:"available"`
 	AvailabilityReason string     `json:"availability_reason"`
 	Testable           bool       `json:"testable"`
@@ -489,6 +491,8 @@ func (s *AccountSchedulerService) Overview(ctx context.Context) (*AccountSchedul
 				Platform:           account.Platform,
 				CredentialType:     account.Type,
 				OAuth:              isOAuth,
+				Status:             account.Status,
+				Schedulable:        account.Schedulable,
 				Available:          available,
 				AvailabilityReason: reason,
 				Testable:           accountSchedulerAccountTestable(account),
