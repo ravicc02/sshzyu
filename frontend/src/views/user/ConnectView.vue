@@ -160,8 +160,6 @@ const guide = computed(() => AGENT_GUIDES.find((a) => a.slug === slug.value))
 const title = computed(() => overview.value?.name || guide.value?.name || '接入指南')
 const intro = computed(() => overview.value?.intro || guide.value?.intro || '')
 const homepage = computed(() => overview.value?.homepage || guide.value?.homepage)
-const accent = computed(() => overview.value?.accent || guide.value?.accent || '#111827')
-const initial = computed(() => title.value.charAt(0))
 
 const installTab = ref(0)
 const apiKey = ref<string | null>(null)

@@ -9,19 +9,13 @@
       <KeyPicker ref="picker" @update:key="ownKey = $event" />
     </div>
 
-    <div class="mt-5 flex flex-wrap items-center gap-3">
+    <div class="mt-5">
       <button
         class="rounded-full bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
         @click="importWithKey"
       >
-        解锁密钥并导入
+        导入到 {{ toolName }}
       </button>
-      <a
-        :href="deeplinkWithoutKey"
-        class="rounded-full px-5 py-2.5 text-sm font-medium text-gray-700 ring-1 ring-gray-300 transition hover:bg-gray-50 dark:text-gray-200 dark:ring-gray-600 dark:hover:bg-gray-800"
-      >
-        先导入（稍后贴 Key）
-      </a>
     </div>
     <p v-if="hint" class="mt-3 text-sm text-amber-600 dark:text-amber-400">{{ hint }}</p>
     <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
@@ -50,18 +44,10 @@ const ownKey = ref<string | null>(null)
 const apiKey = computed(() => props.externalKey ?? ownKey.value)
 const hint = ref('')
 
-const deeplinkWithoutKey = computed(() =>
-  props.tool === 'magpie' ? buildMagpieDeeplink() : buildCcSwitchDeeplink(props.ccApp)
-)
-
 function importWithKey() {
   if (!apiKey.value) {
-    picker.value?.unlock()
-    // unlock 同步 emit，apiKey 已更新；仍为空说明无密钥
-    if (!apiKey.value) {
-      hint.value = props.hidePicker ? '先在上方解锁密钥，再点导入。' : '先在上方创建或选择一把密钥，再点导入。'
-      return
-    }
+    hint.value = '先在上方选择一把密钥，没有就去创建，再点导入。'
+    return
   }
   hint.value = ''
   const url =
