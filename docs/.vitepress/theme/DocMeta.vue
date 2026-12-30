@@ -17,28 +17,120 @@ const group = computed(() => {
   return '文档'
 })
 const copied = ref(false)
-const prompt = '请帮我接入时雨API：Base URL https://sshzyu.com/v1（Anthropic 原生用 https://sshzyu.com），密钥在 https://sshzyu.com/keys 创建后用环境变量 SSHZYU_API_KEY 注入，不要写死在代码里。文档 https://sshzyu.com/docs/'
+const failed = ref(false)
+const apiKey = ref('')
+const showKey = ref(false)
+let timer
+const prompt = computed(() => {
+  const key = apiKey.value.trim()
+  const keyPart = key
+    ? `API 密钥是 ${key}，用环境变量 SSHZYU_API_KEY 注入，不要写死在代码里，也不要提交到仓库。`
+    : '密钥在 https://sshzyu.com/keys 创建后用环境变量 SSHZYU_API_KEY 注入，不要写死在代码里。'
+  return `请帮我接入时雨API：Base URL https://sshzyu.com/v1（Anthropic 原生用 https://sshzyu.com）。${keyPart}文档 https://sshzyu.com/docs/ ，先按文档验证 /v1/models 能通，再改我的项目配置。`
+})
 async function copyPrompt() {
-  try { await navigator.clipboard.writeText(prompt); copied.value = true; setTimeout(() => copied.value = false, 2000) } catch {}
+  try {
+    await navigator.clipboard.writeText(prompt.value)
+    copied.value = true; failed.value = false
+  } catch {
+    // clipboard API 不可用时降级
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = prompt.value; ta.style.position = 'fixed'; ta.style.opacity = '0'
+      document.body.appendChild(ta); ta.select()
+      document.execCommand('copy'); ta.remove()
+      copied.value = true; failed.value = false
+    } catch { failed.value = true }
+  }
+  clearTimeout(timer)
+  timer = setTimeout(() => { copied.value = false; failed.value = false }, 2400)
 }
 </script>
 <template>
   <div class="doc-meta">
     <span>文档 / {{ group }} / {{ page.title }}</span>
   </div>
-  <div class="agent-card">
-    <div>
-      <strong>让 Agent 一键接入</strong>
-      <p>复制这段提示词发给你的编程 Agent，它会按时雨API文档完成配置。</p>
+  <div class="agent-card" :class="{ copied, failed }" role="button" tabindex="0"
+       :aria-label="copied ? '已复制接入指令' : '复制接入指令给编程 Agent'"
+       @click="copyPrompt" @keydown.enter.prevent="copyPrompt" @keydown.space.prevent="copyPrompt">
+    <div class="agent-main">
+      <span class="agent-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1" fill="currentColor"/>
+          <circle cx="9" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="14" r="1" fill="currentColor" stroke="none"/>
+          <path d="M9.5 17.5h5"/>
+        </svg>
+      </span>
+      <div class="agent-text">
+        <strong>让 Agent 一键接入</strong>
+        <p>{{ copied ? '接入指令已复制，粘贴给你的编程 Agent 即可。' : failed ? '复制失败，请长按或手动复制下方指令。' : '点这里复制一段指令发给编程 Agent，它会按时雨API文档完成配置。' }}</p>
+      </div>
+      <button class="copy-pill" type="button" @click.stop="copyPrompt">
+        <svg v-if="copied" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        <svg v-else viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+        {{ copied ? '已复制' : '复制' }}
+      </button>
     </div>
-    <button @click="copyPrompt">{{ copied ? '已复制' : '复制提示词' }}</button>
+    <div class="agent-key" @click.stop>
+      <button class="key-toggle" type="button" @click="showKey = !showKey">
+        {{ apiKey.trim() ? '密钥已填入指令' : '填入我的密钥（可选）' }} {{ showKey ? '▴' : '▾' }}
+      </button>
+      <input v-if="showKey" v-model="apiKey" type="password" autocomplete="off" spellcheck="false"
+             placeholder="粘贴 sk-… 密钥，指令里自动替换（只在本页内存，不上传不保存）" />
+    </div>
   </div>
 </template>
 <style scoped>
 .doc-meta { font-size: 13px; color: var(--vp-c-text-3); margin-bottom: 16px; }
-.agent-card { display: flex; justify-content: space-between; gap: 16px; align-items: center; border: 1px solid #f0d9a8; background: #fffaf0; border-radius: 12px; padding: 14px 18px; margin-bottom: 28px; }
-.dark .agent-card { border-color: #5a4a22; background: #2a2415; }
-.agent-card p { margin: 4px 0 0; font-size: 13px; color: var(--vp-c-text-2); }
-.agent-card button { flex: none; border: 1px solid var(--vp-c-divider); background: var(--vp-c-bg); color: var(--vp-c-text-1); border-radius: 999px; padding: 8px 16px; cursor: pointer; font-size: 13px; min-height: 36px; }
-@media (max-width: 640px) { .agent-card { flex-direction: column; align-items: flex-start; } }
+.agent-card {
+  border: 1px solid #f0d9a8; background: linear-gradient(180deg, #fffdf6, #fffaf0);
+  border-radius: 14px; padding: 14px 18px; margin-bottom: 28px; cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, transform .12s ease, box-shadow .18s ease;
+  outline: none;
+}
+.agent-card:hover { border-color: #e3c078; box-shadow: 0 4px 18px rgba(180, 130, 30, .10); }
+.agent-card:active { transform: scale(.995); }
+.agent-card:focus-visible { box-shadow: 0 0 0 3px rgba(217, 164, 65, .35); }
+.agent-card.copied { border-color: #7fc98f; background: linear-gradient(180deg, #f6fff8, #eefaf1); }
+.agent-card.failed { border-color: #e0a3a3; }
+.dark .agent-card { border-color: #5a4a22; background: linear-gradient(180deg, #2e2716, #2a2415); }
+.dark .agent-card:hover { border-color: #8a6f2e; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.dark .agent-card.copied { border-color: #3f7a4d; background: linear-gradient(180deg, #16281a, #122016); }
+.agent-main { display: flex; align-items: center; gap: 14px; }
+.agent-icon {
+  flex: none; width: 42px; height: 42px; display: grid; place-items: center;
+  border-radius: 12px; background: #fdf0d3; color: #9a6b12; border: 1px solid #f0d9a8;
+}
+.dark .agent-icon { background: #3a2f16; color: #e8c877; border-color: #5a4a22; }
+.agent-text { flex: 1; min-width: 0; }
+.agent-text strong { font-size: 15px; color: var(--vp-c-text-1); }
+.agent-text p { margin: 3px 0 0; font-size: 13px; line-height: 1.55; color: var(--vp-c-text-2); }
+.copy-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid #e3c078; background: #fff; color: #7a5608;
+  border-radius: 999px; padding: 8px 16px; cursor: pointer; font-size: 13px; font-weight: 600;
+  min-height: 36px; transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.copy-pill:hover { background: #fdf0d3; }
+.copied .copy-pill { border-color: #7fc98f; color: #1e6b34; background: #eefaf1; }
+.dark .copy-pill { background: #241d0f; color: #e8c877; border-color: #8a6f2e; }
+.dark .copy-pill:hover { background: #332a14; }
+.dark .copied .copy-pill { color: #8fd8a4; border-color: #3f7a4d; background: #122016; }
+.agent-key { margin-top: 10px; }
+.key-toggle {
+  border: 0; background: none; padding: 2px 0; cursor: pointer;
+  font-size: 12.5px; color: #9a6b12;
+}
+.dark .key-toggle { color: #c9a44e; }
+.agent-key input {
+  display: block; width: 100%; margin-top: 8px; box-sizing: border-box;
+  border: 1px solid #e8d5a8; border-radius: 10px; padding: 9px 12px;
+  background: #fff; color: var(--vp-c-text-1); font-size: 13px; font-family: var(--vp-font-family-mono);
+}
+.dark .agent-key input { background: #1c170c; border-color: #5a4a22; }
+.agent-key input:focus { outline: 2px solid rgba(217, 164, 65, .4); outline-offset: 0; }
+@media (max-width: 640px) {
+  .agent-main { flex-wrap: wrap; }
+  .copy-pill { margin-left: 56px; }
+}
 </style>
