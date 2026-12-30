@@ -527,6 +527,31 @@
       @close="closeModals"
     >
       <form id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
+        <ol v-if="!isStorefront" class="flex items-center gap-1" aria-label="steps">
+          <li v-for="(step, i) in keyFormSteps" :key="step.key" class="flex min-w-0 flex-1 items-center gap-1 last:flex-none">
+            <span
+              class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors"
+              :class="step.state === 'done'
+                ? 'bg-primary-600 text-white'
+                : step.state === 'current'
+                  ? 'border-2 border-primary-500 text-primary-600 dark:text-primary-400'
+                  : 'border border-gray-300 text-gray-400 dark:border-dark-600 dark:text-gray-500'"
+              :aria-current="step.state === 'current' ? 'step' : undefined"
+            >
+              <Icon v-if="step.state === 'done'" name="check" size="xs" :stroke-width="3" />
+              <template v-else>{{ i + 1 }}</template>
+            </span>
+            <span
+              class="truncate text-xs"
+              :class="step.state === 'current'
+                ? 'font-semibold text-gray-900 dark:text-white'
+                : step.state === 'done'
+                  ? 'font-medium text-gray-700 dark:text-gray-200'
+                  : 'text-gray-400 dark:text-gray-500'"
+            >{{ step.label }}</span>
+            <span v-if="i < keyFormSteps.length - 1" class="mx-1 h-px min-w-2 flex-1" :class="step.state === 'done' ? 'bg-primary-500' : 'bg-gray-200 dark:bg-dark-600'" />
+          </li>
+        </ol>
         <div>
           <label class="input-label">{{ t('keys.nameLabel') }}</label>
           <input
@@ -758,6 +783,22 @@
           </div>
         </div>
 
+        <!-- More settings: optional limits, collapsed by default -->
+        <div v-if="!isStorefront" class="border-t border-gray-100 pt-4 dark:border-dark-700">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-3 text-left"
+            :aria-expanded="showMoreSettings"
+            @click="showMoreSettings = !showMoreSettings"
+          >
+            <span class="min-w-0">
+              <span class="input-label mb-0">{{ t('keys.moreSettings') }}</span>
+              <span class="ml-2 truncate text-xs text-gray-400 dark:text-gray-500">{{ moreSettingsSummary }}</span>
+            </span>
+            <svg class="h-4 w-4 flex-shrink-0 text-gray-400 transition-transform" :class="showMoreSettings ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
+          </button>
+        </div>
+        <div v-if="!isStorefront && showMoreSettings" class="space-y-5">
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal && !isStorefront" class="space-y-3">
           <div class="flex items-center justify-between">
@@ -848,7 +889,28 @@
 
         <!-- Quota Limit Section -->
         <div v-if="!isStorefront" class="space-y-3">
-          <label class="input-label">{{ t('keys.quotaLimit') }}</label>
+          <div class="flex items-center justify-between">
+            <label class="input-label mb-0">{{ t('keys.quotaLimit') }}</label>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="formData.enable_quota"
+              :aria-label="t('keys.quotaLimit')"
+              @click="formData.enable_quota = !formData.enable_quota"
+              :class="[
+                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
+                formData.enable_quota ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
+              ]"
+            >
+              <span
+                :class="[
+                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
+                  formData.enable_quota ? 'translate-x-4' : 'translate-x-0'
+                ]"
+              />
+            </button>
+          </div>
+          <template v-if="formData.enable_quota">
           <QuotaUnitSelector v-model="formData.quota_mode" name="key-quota-unit" />
 
           <div class="space-y-4">
@@ -909,6 +971,7 @@
               </div>
             </div>
           </div>
+          </template>
         </div>
 
         <!-- Rate Limit Section -->
@@ -1177,6 +1240,7 @@
               </span>
             </div>
           </div>
+        </div>
         </div>
       </form>
       <template #footer>
@@ -1686,6 +1750,33 @@ const formData = ref({
   expiration_date: ''
 })
 
+const showMoreSettings = ref(false)
+
+const keyFormSteps = computed(() => {
+  const nameDone = formData.value.name.trim().length > 0
+  const groupDone = formData.value.smart_routing
+    ? formData.value.route_group_ids.length > 0
+    : formData.value.group_id !== null
+  const done = [nameDone, true, groupDone, false]
+  const current = done.findIndex((d) => !d)
+  const labels = [t('keys.nameLabel'), t('keys.providerLabel'), t('keys.groupLabel'), t('keys.moreSettings')]
+  return labels.map((label, i) => ({
+    key: label,
+    label,
+    state: done[i] ? 'done' : i === current ? 'current' : 'todo'
+  }))
+})
+
+const moreSettingsSummary = computed(() => {
+  const enabled: string[] = []
+  if (formData.value.use_custom_key) enabled.push(t('keys.customKeyLabel'))
+  if (formData.value.enable_ip_restriction) enabled.push(t('keys.ipRestriction'))
+  if (formData.value.enable_quota) enabled.push(t('keys.quotaLimit'))
+  if (formData.value.enable_rate_limit) enabled.push(t('keys.rateLimitSection'))
+  if (formData.value.enable_expiration) enabled.push(t('keys.expiration'))
+  return enabled.length ? enabled.join(' · ') : t('keys.moreSettingsHint')
+})
+
 // 自定义Key验证
 const customKeyError = computed(() => {
   if (!formData.value.use_custom_key || !formData.value.custom_key) {
@@ -2065,7 +2156,7 @@ const editKey = (key: ApiKey) => {
     enable_ip_restriction: hasIPRestriction,
     ip_whitelist: (key.ip_whitelist || []).join('\n'),
     ip_blacklist: (key.ip_blacklist || []).join('\n'),
-    enable_quota: key.quota > 0,
+    enable_quota: key.quota > 0 || key.quota_tokens > 0,
     quota: key.quota > 0 ? key.quota : null,
     quota_mode: key.quota_tokens > 0 && key.quota <= 0 ? 'tokens' : 'usd',
     quota_token_amount: tokenBaseToAmount(key.quota_tokens, inferTokenQuotaUnit(key.quota_tokens)),
@@ -2090,6 +2181,9 @@ const editKey = (key: ApiKey) => {
     expiration_preset: 'custom',
     expiration_date: key.expires_at ? formatDateTimeLocal(key.expires_at) : ''
   }
+  showMoreSettings.value =
+    hasIPRestriction || hasExpiration || key.quota > 0 || key.quota_tokens > 0 ||
+    formData.value.enable_rate_limit
   showEditModal.value = true
 }
 
@@ -2197,8 +2291,8 @@ const handleSubmit = async () => {
   const ipBlacklist = formData.value.enable_ip_restriction ? parseIPList(formData.value.ip_blacklist) : []
 
   // Calculate quota value (null/empty/0 = unlimited, stored as 0)
-  const quota = formData.value.quota_mode === 'usd' && formData.value.quota && formData.value.quota > 0 ? formData.value.quota : 0
-  const quotaTokens = formData.value.quota_mode === 'tokens' ? tokenAmountToBase(formData.value.quota_token_amount, formData.value.quota_token_unit) : 0
+  const quota = formData.value.enable_quota && formData.value.quota_mode === 'usd' && formData.value.quota && formData.value.quota > 0 ? formData.value.quota : 0
+  const quotaTokens = formData.value.enable_quota && formData.value.quota_mode === 'tokens' ? tokenAmountToBase(formData.value.quota_token_amount, formData.value.quota_token_unit) : 0
 
   // Calculate expiration
   let expiresInDays: number | undefined
@@ -2317,6 +2411,7 @@ const handleDelete = async () => {
 }
 
 const closeModals = () => {
+  showMoreSettings.value = false
   showCreateModal.value = false
   showEditModal.value = false
   selectedKey.value = null

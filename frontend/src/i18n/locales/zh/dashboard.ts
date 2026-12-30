@@ -129,6 +129,8 @@ export default {
       other: '包含 Gemini、Grok、Antigravity、OpenCode 和混合分组'
     },
     selectGroup: '选择分组',
+    moreSettings: '更多设置',
+    moreSettingsHint: '自定义密钥、IP 限制、额度、速率、有效期',
     smartRouting: '智能路由',
     smartRoutingHint: '只能添加同一渠道的分组，按顺序尝试，当前分组无可调度账号时自动切换到下一组',
     primaryRoute: '主路由',

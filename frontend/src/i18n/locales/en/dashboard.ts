@@ -129,6 +129,8 @@ export default {
       other: 'Includes Gemini, Grok, Antigravity, OpenCode and mixed groups'
     },
     selectGroup: 'Select a group',
+    moreSettings: 'More settings',
+    moreSettingsHint: 'Custom key, IP, quota, rate limit, expiry',
     smartRouting: 'Smart routing',
     smartRoutingHint: 'Same-channel groups only; tries candidates in order and switches when the current group has no schedulable account',
     primaryRoute: 'Primary',
