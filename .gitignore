@@ -113,6 +113,10 @@ docs/*
 !docs/codex-credits.md
 !docs/legal/
 !docs/legal/*.md
+!docs/api/
+!docs/api/**
+!docs/skills/
+!docs/skills/**
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/mobile-account-actions-menu.png
