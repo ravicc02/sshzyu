@@ -1,8 +1,14 @@
 package service
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func TestWrapOpenAIImagesJSONAsSSE(t *testing.T) {
@@ -43,5 +49,35 @@ func TestWrapOpenAIImagesJSONAsSSENoData(t *testing.T) {
 	out := string(wrapOpenAIImagesJSONAsSSE([]byte(`{"created":1}`), false))
 	if !strings.Contains(out, "event: image_generation.completed") || !strings.Contains(out, "data: [DONE]") {
 		t.Fatalf("want passthrough completed event, got:\n%s", out)
+	}
+}
+
+// 客户端 stream=true、上游返回普通 JSON 时，下发的是 SSE 事件流，
+// Content-Type 必须是 text/event-stream，不能透传上游的 application/json。
+func TestHandleOpenAIImagesNonStreamingResponseStreamWrapContentType(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", nil)
+	resp := &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"created":123,"data":[{"b64_json":"AAA"}]}`)),
+	}
+	svc := &OpenAIGatewayService{}
+	_, count, _, err := svc.handleOpenAIImagesNonStreamingResponse(
+		context.Background(), resp, c, &Account{}, &OpenAIImagesRequest{Stream: true})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("want image count 1, got %d", count)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("want Content-Type text/event-stream, got %q", ct)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "event: image_generation.completed") || !strings.Contains(body, "data: [DONE]") {
+		t.Fatalf("want SSE completed + [DONE], got:\n%s", body)
 	}
 }

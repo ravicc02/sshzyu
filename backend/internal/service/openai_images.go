@@ -1126,7 +1126,10 @@ func (s *OpenAIGatewayService) handleOpenAIImagesNonStreamingResponse(
 	responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 	if parsed.Stream {
 		// 客户端要求流式但上游返回完整 JSON：包装成 SSE 下发，
-		// 否则客户端解析不到 data: 事件。
+		// 否则客户端解析不到 data: 事件。WriteFilteredHeaders 已把上游
+		// Content-Type(application/json) 写进响应头，须显式覆盖，
+		// 否则严格校验 Content-Type 的 SSE 客户端会拒绝解析。
+		c.Header("Content-Type", "text/event-stream")
 		c.Header("Cache-Control", "no-cache")
 		c.Header("X-Accel-Buffering", "no")
 		c.Data(resp.StatusCode, "text/event-stream", wrapOpenAIImagesJSONAsSSE(body, parsed.IsEdits()))
