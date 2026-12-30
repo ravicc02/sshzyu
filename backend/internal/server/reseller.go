@@ -130,6 +130,7 @@ type resellerInput struct {
 	Method    string
 	Amount    decimal.Decimal
 	Remark    string
+	Reason    string
 }
 
 func resellerHandler(s *reseller.Store, admin bool, route string) gin.HandlerFunc {
@@ -179,7 +180,10 @@ func dispatchReseller(ctx context.Context, c *gin.Context, s *reseller.Store, ui
 		return s.Account(ctx, uid)
 	}
 	if route == "/unlock" {
-		if _, err := s.Open(ctx, uid, uid, b.Rates); err != nil {
+		if strings.TrimSpace(b.Name) == "" || strings.TrimSpace(b.Reason) == "" {
+			return nil, &reseller.Error{Status: 400, Message: "请填写分站名称和申请理由。"}
+		}
+		if _, err := s.OpenApplication(ctx, uid, uid, b.Rates, b.Name, b.Reason); err != nil {
 			return nil, err
 		}
 		return s.Account(ctx, uid)

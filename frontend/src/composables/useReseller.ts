@@ -5,7 +5,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharge'
 
-export interface Brand { name: string; logo: string; announcement: string; qq: string; wechat: string; email: string; rechargeUrl?: string }
+export interface Brand { name: string; logo: string; announcement: string; qq: string; wechat: string; email: string; rechargeUrl?: string; applicationReason?: string }
 export type Status = 'active' | 'paused' | 'sealed'
 export interface Site { mode: 'main' | 'tenant' | 'unbound' | 'unavailable'; enabled?: boolean; target?: string; brand?: Brand; owner?: string; tenant?: number; status?: Status }
 export interface Domain { host: string; status: 'pending' | 'issuing' | 'active'; bound: string; expires: string; token: string }

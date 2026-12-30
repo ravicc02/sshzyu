@@ -27,7 +27,7 @@ func (s *Store) Brand(ctx context.Context, tid int64, b Brand) error {
 	for _, field := range []struct {
 		text  string
 		limit int
-	}{{b.Name, 60}, {b.Email, 120}, {b.QQ, 60}, {b.Wechat, 60}, {b.Announcement, 600}} {
+	}{{b.Name, 120}, {b.Email, 120}, {b.QQ, 60}, {b.Wechat, 60}, {b.Announcement, 600}, {b.ApplicationReason, 1000}} {
 		if utf8.RuneCountInString(field.text) > field.limit {
 			return invalid("店铺资料超过长度限制。")
 		}

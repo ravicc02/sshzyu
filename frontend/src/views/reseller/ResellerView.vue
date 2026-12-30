@@ -1,24 +1,83 @@
 <template>
   <template v-if="account && !tenant">
-    <div class="grid gap-4 lg:grid-cols-2">
-      <div class="card p-6">
-        <p class="text-sm text-gray-500 dark:text-gray-400">当前主余额</p>
-        <p class="mt-1 text-3xl font-semibold tabular-nums text-gray-900 dark:text-white">{{ money(account.balance) }}</p>
-        <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">开通需要 {{ money(account.fee + account.minimum) }}，含一次性解锁费 {{ money(account.fee) }} 和预存 {{ money(account.minimum) }}。</p>
-        <p v-if="!canUnlock" class="mt-2 text-sm text-amber-600 dark:text-amber-400" role="status">还差 {{ money(account.fee + account.minimum - account.balance) }}。</p>
-        <div class="mt-5 flex flex-wrap items-center gap-3">
-          <button class="btn btn-primary" type="button" :disabled="!canUnlock || busy" @click="confirm = true">支付 50 并开通</button>
-          <RouterLink v-if="!canUnlock" :to="recharge" class="btn btn-secondary">去充值</RouterLink>
-          <span v-if="error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</span>
+    <div class="space-y-4">
+      <section class="card p-6">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">开通资格与费用说明（二选一）</h2>
+              <span class="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-xs text-emerald-600 dark:text-emerald-400">自动审核 · 立即开通</span>
+            </div>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">主余额达标后提交申请，系统自动审核，无需人工等待，立即开通分站工作台。</p>
+          </div>
+          <div class="rounded-lg border border-gray-200 px-4 py-2 text-sm dark:border-dark-600">
+            <span class="text-gray-500 dark:text-gray-400">当前可用余额</span>
+            <span class="ml-2 font-semibold tabular-nums text-gray-900 dark:text-white">{{ money(account.balance) }}</span>
+          </div>
         </div>
-      </div>
-      <div class="card divide-y divide-gray-100 p-6 dark:divide-dark-700">
-        <div class="pb-4"><p class="font-medium text-gray-900 dark:text-white">解锁费</p><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">仅扣一次，不退还。一个账号一个店铺，不可转让。</p></div>
-        <div class="py-4"><p class="font-medium text-gray-900 dark:text-white">首批库存</p><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">自动发放 500 张码，总面值 16,600，发码不扣费。</p></div>
-        <div class="pt-4"><p class="font-medium text-gray-900 dark:text-white">消费结算</p><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">主余额按零售价扣费，差价进入分销余额。主余额低于 50 暂停服务。</p></div>
-      </div>
+        <div class="mt-5 grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border p-5" :class="canUnlock ? 'border-emerald-500/50' : 'border-gray-200 dark:border-dark-600'">
+            <div class="flex items-center justify-between gap-3">
+              <p class="font-semibold text-gray-900 dark:text-white"><span class="mr-1 text-emerald-500">✓</span>主余额达标开通</p>
+              <span class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 dark:bg-dark-700 dark:text-gray-400">{{ canUnlock ? '已达标' : '未达标' }}</span>
+            </div>
+            <p class="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">主余额达到 {{ money(required) }} 即可开通，其中 {{ money(account.fee) }} 为一次性解锁费，{{ money(account.minimum) }} 为预存保留。</p>
+            <div class="mt-5 flex items-end justify-between gap-3 text-sm">
+              <span class="text-gray-500 dark:text-gray-400">当前主余额</span>
+              <span class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ money(account.balance) }} / {{ money(required) }}</span>
+            </div>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-dark-700" role="progressbar" :aria-valuenow="Math.round(progress)" aria-valuemin="0" aria-valuemax="100">
+              <div class="h-full rounded-full bg-gray-900 transition-all dark:bg-white" :style="{ width: progress + '%' }" />
+            </div>
+          </div>
+          <div class="rounded-xl border p-5" :class="canUnlock ? 'border-gray-300 dark:border-dark-500' : 'border-gray-200 dark:border-dark-600'">
+            <div class="flex items-center justify-between gap-3">
+              <p class="font-semibold text-gray-900 dark:text-white">扣除解锁费 {{ money(account.fee) }}</p>
+              <span class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 dark:bg-dark-700 dark:text-gray-400">本次适用</span>
+            </div>
+            <p class="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">提交申请时将原子扣除解锁费 {{ money(account.fee) }}，开通后主余额保留预存 {{ money(account.minimum) }}，低于 {{ money(account.minimum) }} 暂停服务。</p>
+            <div class="mt-5 flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3 text-sm dark:bg-dark-800">
+              <span class="text-gray-500 dark:text-gray-400">本次提交需扣除余额</span>
+              <span class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ money(account.fee) }}</span>
+            </div>
+          </div>
+        </div>
+        <div v-if="!canUnlock" class="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4" role="alert">
+          <p class="text-sm text-amber-700 dark:text-amber-300">⚠ 当前可用余额为 {{ money(account.balance) }}，不足以开通（需 {{ money(required) }}，还差 {{ money(required - account.balance) }}），请先充值后再提交。</p>
+          <RouterLink :to="recharge" class="mt-3 inline-block rounded-md bg-amber-500/20 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-500/30 dark:text-amber-200">前往充值</RouterLink>
+        </div>
+      </section>
+      <section class="card p-6">
+        <h2 class="text-lg font-semibold text-gray-900 dark:text-white">填写分站申请信息</h2>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">请填写清晰的分站名称与开通说明，提交后将自动审核并立即开通分站工作台。开通后自动发放 500 张兑换码，总面值 16,600，发码不扣费。</p>
+        <form class="mt-6 space-y-5" novalidate @submit.prevent="submit">
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label for="apply-name" class="text-sm font-medium text-gray-700 dark:text-gray-200">分站名称 <span class="text-red-500">*</span></label>
+              <span class="text-xs tabular-nums text-gray-400">{{ name.length }}/120</span>
+            </div>
+            <input id="apply-name" v-model="name" class="input w-full" type="text" maxlength="120" placeholder="例如：星河 AI 开放平台（最多 120 字）" />
+            <p v-if="tried && !name.trim()" class="mt-1.5 text-sm text-red-600 dark:text-red-400" role="alert">请填写分站名称。</p>
+          </div>
+          <div>
+            <div class="mb-1.5 flex items-center justify-between">
+              <label for="apply-reason" class="text-sm font-medium text-gray-700 dark:text-gray-200">申请理由 <span class="text-red-500">*</span></label>
+              <span class="text-xs tabular-nums text-gray-400">{{ reason.length }}/1000</span>
+            </div>
+            <textarea id="apply-reason" v-model="reason" class="input w-full" rows="4" maxlength="1000" placeholder="请简要说明您的业务场景、预计用户规模或运营计划（最多 1000 字）" />
+            <p v-if="tried && !reason.trim()" class="mt-1.5 text-sm text-red-600 dark:text-red-400" role="alert">请填写申请理由。</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-5 dark:border-dark-700">
+            <p class="text-sm text-gray-500 dark:text-gray-400">点击提交将从可用余额扣除 {{ money(account.fee) }} 解锁费，并自动审核立即开通分站工作台。</p>
+            <div class="flex items-center gap-3">
+              <span v-if="error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</span>
+              <button class="btn btn-primary" type="submit" :disabled="busy">支付 {{ money(account.fee) }} 并立即开通</button>
+            </div>
+          </div>
+        </form>
+      </section>
     </div>
-    <ConfirmDialog :show="confirm" title="确认开通代理" :message="'本次从主余额扣除 50，开通后预计剩余 ' + money(account.balance - account.fee) + '。此费用不退还。'" confirm-text="确认扣费并开通" @cancel="confirm = false" @confirm="openTenant" />
+    <ConfirmDialog :show="confirm" title="确认开通代理" :message="'本次从主余额扣除 ' + money(account.fee) + '，开通后预计剩余 ' + money(account.balance - account.fee) + '。此费用不退还。'" confirm-text="确认扣费并开通" @cancel="confirm = false" @confirm="openTenant" />
   </template>
   <template v-else-if="tenant">
     <div class="space-y-4">
@@ -76,14 +135,24 @@ const router = useRouter()
 const { account, tenant, recharge, change } = useReseller()
 const { busy, error, run } = useAction()
 const confirm = ref(false)
-const canUnlock = computed(() => !!account.value && account.value.balance >= account.value.fee + account.value.minimum)
+const name = ref('')
+const reason = ref('')
+const tried = ref(false)
+const required = computed(() => account.value ? account.value.fee + account.value.minimum : 0)
+const canUnlock = computed(() => !!account.value && account.value.balance >= required.value)
+const progress = computed(() => required.value > 0 && account.value ? Math.min(100, account.value.balance / required.value * 100) : 0)
 const unpriced = computed(() => tenant.value?.groups.filter(g => !g.priced).length || 0)
 const unavailable = computed(() => tenant.value?.groups.filter(g => !g.available).length || 0)
+function submit() {
+  tried.value = true
+  if (!name.value.trim() || !reason.value.trim() || !canUnlock.value) return
+  confirm.value = true
+}
 async function openTenant() {
   confirm.value = false
   if (!canUnlock.value) return
   await run(async () => {
-    await change('/unlock', 'POST', { rates: {} })
+    await change('/unlock', 'POST', { rates: {}, name: name.value.trim(), reason: reason.value.trim() })
     await router.replace('/reseller/overview')
   })
 }

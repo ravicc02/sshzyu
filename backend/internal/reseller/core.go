@@ -58,6 +58,8 @@ type Brand struct {
 	Wechat       string `json:"wechat"`
 	Email        string `json:"email"`
 	RechargeURL  string `json:"rechargeUrl"`
+	// ApplicationReason is the reason given when the storefront was opened.
+	ApplicationReason string `json:"applicationReason,omitempty"`
 }
 
 func (b Brand) Contact() string {

@@ -3,6 +3,7 @@ package reseller
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -48,6 +49,20 @@ func restock(ctx context.Context, tx *sql.Tx, tid int64, face int) error {
 	return err
 }
 func (s *Store) Open(ctx context.Context, uid, actor int64, prices map[int64]decimal.Decimal) (int64, error) {
+	return s.OpenApplication(ctx, uid, actor, prices, "", "")
+}
+
+// OpenApplication opens a storefront, recording the application name and
+// reason in the tenant brand when the owner applies themselves.
+func (s *Store) OpenApplication(ctx context.Context, uid, actor int64, prices map[int64]decimal.Decimal, name, reason string) (int64, error) {
+	name = strings.TrimSpace(name)
+	reason = strings.TrimSpace(reason)
+	if (name == "") != (reason == "") {
+		return 0, invalid("请填写分站名称和申请理由。")
+	}
+	if len([]rune(name)) > 120 || len([]rune(reason)) > 1000 {
+		return 0, invalid("分站名称最多 120 字，申请理由最多 1000 字。")
+	}
 	var tid int64
 	err := transaction(ctx, s.DB, func(tx *sql.Tx) error {
 		var balance decimal.Decimal
@@ -70,7 +85,11 @@ func (s *Store) Open(ctx context.Context, uid, actor int64, prices map[int64]dec
 		if _, err = tx.ExecContext(ctx, `UPDATE users SET balance=balance-50,updated_at=now() WHERE id=$1`, uid); err != nil {
 			return err
 		}
-		if err = tx.QueryRowContext(ctx, `INSERT INTO reseller_tenants(owner_id,opened_by) VALUES($1,$2) RETURNING id`, uid, actor).Scan(&tid); err != nil {
+		brand, err := json.Marshal(Brand{Name: name, ApplicationReason: reason})
+		if err != nil {
+			return err
+		}
+		if err = tx.QueryRowContext(ctx, `INSERT INTO reseller_tenants(owner_id,opened_by,brand) VALUES($1,$2,$3) RETURNING id`, uid, actor, string(brand)).Scan(&tid); err != nil {
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_funds(tenant_id,action,amount,status,actor_id,operation_id) VALUES($1,'open',50,'completed',$2,'open')`, tid, actor); err != nil {
