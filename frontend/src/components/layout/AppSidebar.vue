@@ -839,6 +839,7 @@ const purchaseNavLabel = computed(() => {
 
 const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
 const flagAgent = makeSidebarFlag(FeatureFlags.agent)
+const flagLottery = makeSidebarFlag(FeatureFlags.lottery)
 const flagRiskControl = makeSidebarFlag(FeatureFlags.riskControl)
 const flagPluginManagement = makeSidebarFlag(FeatureFlags.pluginManagement)
 const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
@@ -848,7 +849,6 @@ const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 // 简易模式不显示管理员的个人区，两种布局仍使用相同的渠道入口和开关。
 function channelNavItems(): NavItem[] {
   return [
-    { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, featureFlag: flagAvailableChannels },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
   ]
 }
@@ -890,7 +890,6 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     { path: '/hosted-accounts', label: t('nav.hostedAccounts'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagHostedAccounts },
-    { path: '/model-plaza', query: { embedded: '1' }, label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: flagModelPlaza },
     // A canvas is useful before a user has an eligible key: they can organize
     // prompts and references, then create or enable a key when ready to run it.
     { path: '/agent', label: 'Agent', icon: AgentIcon, featureFlag: flagAgent },
@@ -907,7 +906,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     },
     { path: '/image-playground', label: t('nav.imagePlayground'), icon: ImagePlaygroundIcon, hideInSimpleMode: true },
     { path: '/image-studio', label: dockText.value.imageStudio, icon: ImageStudioIcon },
-    { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon },
+    ...(canUseBatchImage.value ? [{ path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon }] : []),
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon, hideInSimpleMode: true },
     ...channelNavItems(),
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
@@ -916,7 +915,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true },
     // Lottery must stay visible in both standard and simple run modes: it is a
     // primary engagement entry, filtered out otherwise (user-reported issue).
-    { path: '/lottery', label: t('nav.lottery'), icon: TrophyIcon },
+    { path: '/lottery', label: t('nav.lottery'), icon: TrophyIcon, featureFlag: flagLottery },
     { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate },
     { path: '/profile', label: t('nav.profile'), icon: UserIcon },
     ...(hasPanel.value ? [resellerNav()] : []),
@@ -1061,12 +1060,6 @@ function groupNavigation(
     if (grouped.length) sections.push({ id: `${space}-${definition.id}`, label: definition.label, items: grouped })
   }
   const remaining = items.filter((item) => !claimed.has(item.path))
-  remaining.push({
-    path: 'https://status.openai.com/',
-    label: dockText.value.officialStatus,
-    icon: SignalIcon,
-    external: true
-  })
   if (remaining.length) sections.push({ id: `${space}-shortcuts`, label: dockText.value.shortcuts, items: remaining })
   return sections
 }
@@ -1081,7 +1074,7 @@ const managementSections = computed(() => groupNavigation(adminNavItems.value, [
 
 const personalSections = computed(() => groupNavigation(isAdmin.value ? personalNavItems.value : userNavItems.value, [
   { id: 'overview', label: dockText.value.overview, paths: ['/dashboard'] },
-  { id: 'work', label: dockText.value.work, paths: ['/model-plaza', '/agent', '/connect', '/keys', '/usage', '/available-channels', '/monitor'] },
+  { id: 'work', label: dockText.value.work, paths: ['/agent', '/keys', '/usage', '/monitor', '/connect'] },
   { id: 'image', label: dockText.value.image, paths: ['/image-playground', '/image-studio', '/batch-image'] },
   { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile', '/reseller'] }
 ], 'personal'))

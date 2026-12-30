@@ -19,9 +19,6 @@
           <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="home-nav-link" :title="t('home.viewDocs')" :aria-label="t('home.viewDocs')">
             <Icon name="book" size="md" class="sm:hidden" /><span class="hidden sm:inline">{{ t('home.docs') }}</span>
           </a>
-          <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="home-nav-link" :title="t('nav.modelPlaza')">
-            <Icon name="grid" size="md" class="sm:hidden" /><span class="hidden sm:inline">{{ t('nav.modelPlaza') }}</span>
-          </router-link>
           <button type="button" class="home-icon-link" :title="isDark ? t('home.switchToLight') : t('home.switchToDark')" :aria-label="isDark ? t('home.switchToLight') : t('home.switchToDark')" @click="toggleTheme">
             <Icon v-if="isDark" name="sun" size="md" /><Icon v-else name="moon" size="md" />
           </button>
