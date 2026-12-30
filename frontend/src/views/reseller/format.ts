@@ -1,6 +1,6 @@
 import type { Code, Domain, Status, Summary } from '@/composables/useReseller'
 
-export const statusLabel: Record<Status,string> = { active: '正常', paused: '停服', sealed: '封停' }
+export const statusLabel: Record<Status,string> = { active: '正常', paused: '已冻结', sealed: '已取消' }
 export const dnsLabel: Record<Domain['status'],string> = { active: '已生效', pending: '待解析', issuing: '签发中' }
 export const codeLabel: Record<Code['state'],string> = { stock: '库存', redeemed: '已兑换', void: '作废' }
 export const low = (t: Summary) => t.balance < t.minimum

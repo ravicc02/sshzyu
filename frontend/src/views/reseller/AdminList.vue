@@ -22,9 +22,9 @@
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ row.domain || '未绑定域名' }}</p>
         </template>
         <template #cell-status="{ row }">
-          <StatusBadge :status="row.status === 'active' ? 'active' : 'error'" :label="statusLabel[row.status as Status]" />
-          <p v-if="low(row)" class="mt-1 text-xs text-amber-600 dark:text-amber-400">低于预存</p>
+          <StatusBadge :status="badge(row).kind" :label="badge(row).label" />
         </template>
+        <template #actions="{ row }"><AdminStatus :row="row" @changed="load" /></template>
         <template #cell-balance="{ row }"><span :class="{ 'text-red-600 dark:text-red-400': low(row) }">{{ money(row.balance) }}</span></template>
         <template #cell-distribution="{ row }">
           {{ money(row.distribution) }}
@@ -65,9 +65,10 @@ import Select from '@/components/common/Select.vue'
 import StatCard from '@/components/common/StatCard.vue'
 import { CheckIcon, DollarIcon, UsersIcon } from './icons'
 import StatusBadge from '@/components/common/StatusBadge.vue'
-import { panel, type Status, type Summary, type Tenant } from '@/composables/useReseller'
+import { panel, type Summary, type Tenant } from '@/composables/useReseller'
 import { low, money, statusLabel, sum } from './format'
 import ResellerTable from './ResellerTable.vue'
+import AdminStatus from './AdminStatus.vue'
 import { useAction } from './useAction'
 interface Candidate { id:number; name:string; email:string; balance:number }
 const router=useRouter()
@@ -83,6 +84,12 @@ const columns=[{key:'name',label:'代理'},{key:'status',label:'状态'},{key:'b
 const stateOptions=[{value:'',label:'全部状态'},...Object.entries(statusLabel).map(([value,label])=>({value,label}))]
 const riskOptions=[{value:'',label:'全部待处理'},{value:'balance',label:'主余额低于 50'},{value:'inventory',label:'库存不足'},{value:'withdraw',label:'待处理提现'}]
 const load=()=>run(async()=>{rows.value=await panel<Summary[]>('/admin/tenants')})
+function badge(row: Summary): { kind: string; label: string } {
+  if (row.manualStatus === 'sealed') return { kind: 'error', label: '已取消' }
+  if (row.manualStatus === 'paused') return { kind: 'warning', label: '已冻结' }
+  if (low(row)) return { kind: 'warning', label: '余额不足停服' }
+  return { kind: 'active', label: '正常' }
+}
 onMounted(load)
 const creating=ref(false),searching=ref(false),query=ref(''),owner=ref<number|''>('')
 const choices=ref<Candidate[]>([])
