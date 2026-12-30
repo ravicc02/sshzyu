@@ -243,6 +243,16 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/connect',
+    redirect: '/connect/magpie'
+  },
+  {
+    path: '/connect/:slug',
+    name: 'Connect',
+    component: () => import('@/views/user/ConnectView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: '接入指南' }
+  },
+  {
     path: '/agent',
     name: 'Agent',
     component: () => import('@/views/user/AgentView.vue'),

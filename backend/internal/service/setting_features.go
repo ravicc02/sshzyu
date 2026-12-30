@@ -90,6 +90,15 @@ func (s *SettingService) IsAffiliateEnabled(ctx context.Context) bool {
 	return value == "true"
 }
 
+// IsAgentEnabled 检查是否启用平台 Agent 功能（总开关，默认开启保持现有行为）
+func (s *SettingService) IsAgentEnabled(ctx context.Context) bool {
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyAgentEnabled)
+	if err != nil {
+		return true // 默认开启
+	}
+	return value != "false"
+}
+
 // IsResellerEnabled 检查是否启用代理分售功能（总开关）
 func (s *SettingService) IsResellerEnabled(ctx context.Context) bool {
 	value, err := s.settingRepo.GetValue(ctx, SettingKeyResellerEnabled)

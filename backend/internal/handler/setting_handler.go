@@ -140,6 +140,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		PluginManagementEnabled: settings.PluginManagementEnabled,
 
 		AffiliateEnabled: settings.AffiliateEnabled,
+		AgentEnabled:     settings.AgentEnabled,
 
 		RiskControlEnabled: settings.RiskControlEnabled,
 

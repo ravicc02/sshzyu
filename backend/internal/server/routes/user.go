@@ -83,6 +83,14 @@ func RegisterUserRoutes(
 		// Platform-owned Agent routes use JWT; key secrets never reach the client.
 		if h.Agent != nil {
 			a := authenticated.Group("/agent")
+			a.Use(func(c *gin.Context) {
+				if settingService != nil && !settingService.IsAgentEnabled(c.Request.Context()) {
+					response.NotFound(c, "not found")
+					c.Abort()
+					return
+				}
+				c.Next()
+			})
 			a.GET("/info", h.Agent.Info)
 			a.GET("/usage", panelRateLimiter.Heavy(), h.Agent.Usage)
 			a.GET("/key-options", h.Agent.Options)

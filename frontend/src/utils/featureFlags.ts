@@ -139,6 +139,11 @@ export const FeatureFlags = {
     mode: 'opt-in',
     label: 'Affiliate',
   }),
+  agent: defineFlag({
+    key: 'agent_enabled',
+    mode: 'opt-out',
+    label: 'Agent',
+  }),
   // Read-only: enabled by the deployment's MCP_PUBLIC_URL, not an admin toggle.
   mcp: defineFlag({
     key: 'mcp_enabled',

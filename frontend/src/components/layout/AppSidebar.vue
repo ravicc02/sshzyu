@@ -890,6 +890,20 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     // A canvas is useful before a user has an eligible key: they can organize
     // prompts and references, then create or enable a key when ready to run it.
     { path: '/agent', label: 'Agent', icon: AgentIcon },
+    {
+      path: '/connect', label: '接入指南', icon: AgentIcon, expandOnly: true,
+      children: [
+        { path: '/connect/cc-switch', label: 'CC Switch', icon: AgentIcon },
+        { path: '/connect/magpie', label: 'magpie', icon: AgentIcon },
+        { path: '/connect/claude-code', label: 'Claude Code', icon: AgentIcon },
+        { path: '/connect/claude-desktop', label: 'Claude Desktop', icon: AgentIcon },
+        { path: '/connect/codex', label: 'Codex', icon: AgentIcon },
+        { path: '/connect/deepseek-harness', label: 'DeepSeek Harness', icon: AgentIcon },
+        { path: '/connect/pi', label: 'pi', icon: AgentIcon },
+        { path: '/connect/gemini-cli', label: 'Gemini CLI', icon: AgentIcon },
+        { path: '/connect/opencode', label: 'OpenCode', icon: AgentIcon }
+      ]
+    },
     { path: '/image-playground', label: t('nav.imagePlayground'), icon: ImagePlaygroundIcon, hideInSimpleMode: true },
     { path: '/image-studio', label: dockText.value.imageStudio, icon: ImageStudioIcon },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon },

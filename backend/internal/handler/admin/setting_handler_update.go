@@ -365,6 +365,7 @@ type UpdateSettingsRequest struct {
 	// Affiliate (邀请返利) feature switch
 	AffiliateEnabled *bool `json:"affiliate_enabled"`
 	ResellerEnabled  *bool `json:"reseller_enabled"`
+	AgentEnabled     *bool `json:"agent_enabled"`
 
 	// 风控中心功能开关
 	RiskControlEnabled *bool `json:"risk_control_enabled"`
@@ -2034,6 +2035,12 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.ResellerEnabled
 		}(),
+		AgentEnabled: func() bool {
+			if req.AgentEnabled != nil {
+				return *req.AgentEnabled
+			}
+			return previousSettings.AgentEnabled
+		}(),
 		RiskControlEnabled: func() bool {
 			if req.RiskControlEnabled != nil {
 				return *req.RiskControlEnabled
@@ -2472,6 +2479,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 
 		AffiliateEnabled: updatedSettings.AffiliateEnabled,
 		ResellerEnabled:  updatedSettings.ResellerEnabled,
+		AgentEnabled:     updatedSettings.AgentEnabled,
 
 		RiskControlEnabled:          updatedSettings.RiskControlEnabled,
 		CyberSessionBlockEnabled:    updatedSettings.CyberSessionBlockEnabled,
