@@ -835,6 +835,7 @@ const purchaseNavLabel = computed(() => {
 })
 
 const flagAffiliate = makeSidebarFlag(FeatureFlags.affiliate)
+const flagAgent = makeSidebarFlag(FeatureFlags.agent)
 const flagRiskControl = makeSidebarFlag(FeatureFlags.riskControl)
 const flagPluginManagement = makeSidebarFlag(FeatureFlags.pluginManagement)
 const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
@@ -889,7 +890,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/model-plaza', query: { embedded: '1' }, label: t('nav.modelPlaza'), icon: ModelPlazaIcon, featureFlag: flagModelPlaza },
     // A canvas is useful before a user has an eligible key: they can organize
     // prompts and references, then create or enable a key when ready to run it.
-    { path: '/agent', label: 'Agent', icon: AgentIcon },
+    { path: '/agent', label: 'Agent', icon: AgentIcon, featureFlag: flagAgent },
     {
       path: '/connect', label: '接入指南', icon: AgentIcon, expandOnly: true,
       children: [

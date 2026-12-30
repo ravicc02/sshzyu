@@ -994,6 +994,7 @@ router.beforeEach(async (to, _from, next) => {
   const requiresAdmin = to.meta.requiresAdmin === true
 
   if (to.meta.reseller && !hasPanel.value) return next('/dashboard')
+  if (to.path === '/agent' && appStore.cachedPublicSettings?.agent_enabled === false) return next('/dashboard')
   if (to.name === 'ResellerRecharge' && !storefrontRechargeUrl.value) return next(isStorefront.value ? '/redeem' : '/dashboard')
   if (isStorefront.value && !['/login','/register','/email-verify','/dashboard','/keys','/usage','/profile','/redeem','/recharge'].includes(to.path)) {
     return next('/dashboard')
