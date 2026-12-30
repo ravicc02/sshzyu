@@ -22,6 +22,9 @@ export interface AgentGuide {
   manualTitle: string
   manualCode: string
   manualNote?: string
+  installNote?: string
+  launchNote: string
+  launchCode: string
   /** CC Switch 导入 app 参数 */
   ccApp?: string
   defaultModel?: string
@@ -65,9 +68,13 @@ export const AGENT_GUIDES: AgentGuide[] = [
     ccApp: 'claude',
     defaultModel: 'claude-sonnet-4-5',
     install: [
+      { label: '官方脚本', code: 'curl -fsSL https://claude.ai/install.sh | bash' },
       { label: 'npm', code: 'npm install -g @anthropic-ai/claude-code' },
-      { label: '官方脚本', code: 'curl -fsSL https://claude.ai/install.sh | bash' }
+      { label: 'Homebrew', code: 'brew install --cask claude-code' }
     ],
+    installNote: '任选一种方式安装，装完运行 claude --version 能看到版本号即可。',
+    launchNote: '新开终端，在项目目录里运行：',
+    launchCode: 'claude',
     manualTitle: '环境变量（写入 ~/.zshrc 或 ~/.bashrc）',
     manualCode: claudeEnv('{{KEY}}'),
     manualNote: '也可以写进 ~/.claude/settings.json 的 env 字段，效果相同。改完新开终端运行 claude。'
@@ -84,6 +91,9 @@ export const AGENT_GUIDES: AgentGuide[] = [
     install: [
       { label: '下载', downloadUrl: 'https://claude.ai/download', downloadLabel: '前往官网下载 Claude Desktop' }
     ],
+    installNote: '下载对应系统的安装包，装好后打开客户端。',
+    launchNote: '打开 Claude Desktop，在模型列表里选择时雨API 即可开始对话。',
+    launchCode: 'open -a Claude',
     manualTitle: '服务商参数（在客户端设置里逐项填写）',
     manualCode: `服务商名称    ${PROVIDER_NAME}
 接口地址      ${SITE_ORIGIN}
@@ -104,6 +114,9 @@ API 密钥      {{KEY}}
       { label: 'npm', code: 'npm install -g @openai/codex' },
       { label: 'Homebrew', code: 'brew install --cask codex' }
     ],
+    installNote: '任选一种方式安装，装完运行 codex --version 验证。',
+    launchNote: '新开终端，在项目目录里运行：',
+    launchCode: 'codex',
     manualTitle: '~/.codex/config.toml',
     manualCode: `model_provider = "shiyu"
 model = "gpt-6.1-sol"
@@ -120,15 +133,21 @@ env_key = "SHIYU_API_KEY"`,
     name: 'DeepSeek Harness',
     tagline: 'DeepSeek 编程外壳',
     intro: '把接口地址换成时雨API，国产模型分组即可直接调用。',
+    homepage: 'https://github.com/deepseek-ai/deepseek-harness',
     accent: '#4d6bfe',
     defaultModel: 'deepseek-chat',
     install: [
-      { label: 'npm', code: 'npm install -g deepseek-harness' }
+      { label: 'npm', code: 'npm install -g @deepseek-ai/dsh' },
+      { label: 'pnpm', code: 'pnpm add -g @deepseek-ai/dsh' },
+      { label: 'npx 直接运行', code: 'npx @deepseek-ai/dsh' }
     ],
+    installNote: '任选一种方式安装，装完运行 dsh --version 验证。',
+    launchNote: '新开终端，在项目目录里运行：',
+    launchCode: 'dsh',
     manualTitle: '环境变量',
-    manualCode: `export DEEPSEEK_BASE_URL="${SITE_ORIGIN}/v1"
-export DEEPSEEK_API_KEY="{{KEY}}"
-export DEEPSEEK_MODEL="deepseek-chat"`,
+    manualCode: `export OPENAI_BASE_URL="${SITE_ORIGIN}/v1"
+export OPENAI_API_KEY="{{KEY}}"
+export OPENAI_MODEL="deepseek-chat"`,
     manualNote: '密钥需绑定含国产模型的分组；改完新开终端运行。'
   },
   {
@@ -136,11 +155,18 @@ export DEEPSEEK_MODEL="deepseek-chat"`,
     name: 'pi',
     tagline: '极简终端 Agent',
     intro: '在 pi 的模型配置里加一个时雨API 服务商即可。',
+    homepage: 'https://pi.dev',
     accent: '#111827',
     defaultModel: 'claude-sonnet-4-5',
     install: [
-      { label: 'npm', code: 'npm install -g @mariozechner/pi-coding-agent' }
+      { label: 'npm', code: 'npm install -g @mariozechner/pi-coding-agent' },
+      { label: 'pnpm', code: 'pnpm add -g @mariozechner/pi-coding-agent' },
+      { label: 'yarn', code: 'yarn global add @mariozechner/pi-coding-agent' },
+      { label: 'bun', code: 'bun add -g @mariozechner/pi-coding-agent' }
     ],
+    installNote: '任选一种方式安装，装完运行 pi --version 验证。',
+    launchNote: '新开终端，在项目目录里运行，再用 /model 选择时雨API 的模型：',
+    launchCode: 'pi',
     manualTitle: '~/.pi/agent/models.json',
     manualCode: `{
   "providers": {
@@ -167,6 +193,9 @@ export DEEPSEEK_MODEL="deepseek-chat"`,
       { label: 'npm', code: 'npm install -g @google/gemini-cli' },
       { label: 'npx 直接运行', code: 'npx @google/gemini-cli' }
     ],
+    installNote: '任选一种方式安装，装完运行 gemini --version 验证。',
+    launchNote: '新开终端，在项目目录里运行：',
+    launchCode: 'gemini',
     manualTitle: '环境变量',
     manualCode: `export GOOGLE_GEMINI_BASE_URL="${SITE_ORIGIN}"
 export GEMINI_API_KEY="{{KEY}}"
@@ -185,6 +214,9 @@ export GEMINI_MODEL="gemini-2.5-pro"`,
       { label: '官方脚本', code: 'curl -fsSL https://opencode.ai/install | bash' },
       { label: 'npm', code: 'npm install -g opencode-ai' }
     ],
+    installNote: '任选一种方式安装，装完运行 opencode --version 验证。',
+    launchNote: '新开终端，在项目目录里运行，在模型列表里选择时雨API：',
+    launchCode: 'opencode',
     manualTitle: '~/.config/opencode/opencode.json',
     manualCode: `{
   "$schema": "https://opencode.ai/config.json",

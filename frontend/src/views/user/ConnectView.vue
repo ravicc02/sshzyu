@@ -59,7 +59,8 @@
             <span class="flex h-6 w-6 items-center justify-center rounded-full bg-gray-900 text-xs font-bold text-white dark:bg-white dark:text-gray-900">1</span>
             安装 {{ guide.name }}
           </h2>
-          <div v-if="guide.install.length > 1" class="mt-4 flex gap-2" role="tablist" aria-label="安装方式">
+          <div class="card mt-4 p-5 sm:p-6">
+          <div v-if="guide.install.length > 1" class="flex gap-2" role="tablist" aria-label="安装方式">
             <button
               v-for="(m, i) in guide.install"
               :key="m.label"
@@ -86,16 +87,25 @@
               class="btn btn-primary inline-flex"
             >{{ guide.install[installTab].downloadLabel || '下载' }}</a>
           </div>
+          <p v-if="guide.installNote" class="mt-3 text-sm leading-6 text-gray-500 dark:text-gray-400">{{ guide.installNote }}</p>
+          </div>
         </section>
 
         <!-- 第 2 步：配置密钥 -->
         <section class="mt-10">
           <h2 class="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-white">
             <span class="flex h-6 w-6 items-center justify-center rounded-full bg-gray-900 text-xs font-bold text-white dark:bg-white dark:text-gray-900">2</span>
-            配置密钥
+            接入时雨API
           </h2>
           <div class="card mt-4 p-5 sm:p-6">
-            <KeyPicker @update:key="apiKey = $event" />
+            <p class="text-sm leading-6 text-gray-500 dark:text-gray-400">
+              选择一把已创建的密钥导入，下方配置会自动填入。密钥在
+              <RouterLink to="/keys" class="font-medium text-gray-900 underline-offset-2 hover:underline dark:text-white">API 密钥</RouterLink>
+              中管理。
+            </p>
+            <div class="mt-4">
+              <KeyPicker @update:key="apiKey = $event" />
+            </div>
           </div>
 
           <div class="mt-4 flex gap-2" role="tablist" aria-label="配置方式">
@@ -125,11 +135,31 @@
               :external-key="apiKey"
             />
             <template v-else>
-              <CodeBlock :title="guide.manualTitle" :code="fillKey(guide.manualCode, apiKey)" />
+              <div v-if="isEnvManual" class="mb-3 flex gap-2" role="tablist" aria-label="手动配置终端">
+                <button v-for="t in ['Shell', 'PowerShell']" :key="t" role="tab" :aria-selected="manualShell === t"
+                  class="rounded-full px-3.5 py-1.5 text-sm font-medium transition"
+                  :class="manualShell === t ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'text-gray-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-gray-800'"
+                  @click="manualShell = t as 'Shell' | 'PowerShell'">{{ t }}</button>
+              </div>
+              <CodeBlock :title="guide.manualTitle" :code="fillKey(manualCode, apiKey)" />
               <p v-if="guide.manualNote" class="mt-3 text-sm leading-6 text-gray-500 dark:text-gray-400">
                 {{ fillKey(guide.manualNote, apiKey) }}
               </p>
             </template>
+          </div>
+        </section>
+
+        <!-- 第 3 步：启动 -->
+        <section class="mt-10">
+          <h2 class="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-white">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full bg-gray-900 text-xs font-bold text-white dark:bg-white dark:text-gray-900">3</span>
+            启动 {{ guide.name }}
+          </h2>
+          <div class="card mt-4 p-5 sm:p-6">
+            <p class="text-sm leading-6 text-gray-500 dark:text-gray-400">{{ guide.launchNote }}</p>
+            <div class="mt-3">
+              <CodeBlock :title="`${guide.name} 启动命令`" :code="guide.launchCode" />
+            </div>
           </div>
         </section>
       </template>
@@ -162,6 +192,13 @@ const intro = computed(() => overview.value?.intro || guide.value?.intro || '')
 const homepage = computed(() => overview.value?.homepage || guide.value?.homepage)
 
 const installTab = ref(0)
+const manualShell = ref<'Shell' | 'PowerShell'>('Shell')
+const isEnvManual = computed(() => !!guide.value && guide.value.manualCode.includes('export '))
+const manualCode = computed(() => {
+  const code = guide.value?.manualCode || ''
+  if (manualShell.value !== 'PowerShell') return code
+  return code.replace(/^export ([A-Z_]+)="?([^"]*)"?$/gm, '$env:$1="$2"')
+})
 const apiKey = ref<string | null>(null)
 const configTabs = [
   { id: 'cc-switch', label: 'CC Switch 导入' },
@@ -172,6 +209,7 @@ const configTab = ref<(typeof configTabs)[number]['id']>('cc-switch')
 
 watch(slug, () => {
   installTab.value = 0
+  manualShell.value = 'Shell'
   configTab.value = 'cc-switch'
   apiKey.value = null
 })
