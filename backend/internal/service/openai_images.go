@@ -1124,6 +1124,15 @@ func (s *OpenAIGatewayService) handleOpenAIImagesNonStreamingResponse(
 	}
 	body = s.backfillOpenAIImagesB64JSON(ctx, account, parsed, body)
 	responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
+	if parsed.Stream {
+		// 客户端要求流式但上游返回完整 JSON：包装成 SSE 下发，
+		// 否则客户端解析不到 data: 事件。
+		c.Header("Cache-Control", "no-cache")
+		c.Header("X-Accel-Buffering", "no")
+		c.Data(resp.StatusCode, "text/event-stream", wrapOpenAIImagesJSONAsSSE(body, parsed.IsEdits()))
+		usage, _ := extractOpenAIUsageFromJSONBytes(body)
+		return usage, extractOpenAIImageCountFromJSONBytes(body), collectOpenAIResponseImageOutputSizesFromJSONBytes(body), nil
+	}
 	contentType := "application/json"
 	if s.cfg != nil && !s.cfg.Security.ResponseHeaders.Enabled {
 		if upstreamType := resp.Header.Get("Content-Type"); upstreamType != "" {
@@ -2021,4 +2030,56 @@ func (s *OpenAIGatewayService) openAIImageDrainTimeout() time.Duration {
 		return timeout
 	}
 	return 900 * time.Second
+}
+
+// wrapOpenAIImagesJSONAsSSE 把上游非流式完整 JSON 包装成标准 SSE 事件流。
+// 客户端 stream=true 而上游（中转类上游常见）返回普通 JSON 时使用，
+// 否则客户端按 SSE 解析不到 data: 事件会报解析失败。
+func wrapOpenAIImagesJSONAsSSE(body []byte, edits bool) []byte {
+	eventType := "image_generation.completed"
+	if edits {
+		eventType = "image_edit.completed"
+	}
+	var buf bytes.Buffer
+	writeEvent := func(event string, payload []byte) {
+		buf.WriteString("event: " + event + "\n")
+		buf.WriteString("data: ")
+		buf.Write(payload)
+		buf.WriteString("\n\n")
+	}
+	if !gjson.ValidBytes(body) {
+		payload, _ := json.Marshal(map[string]any{"error": map[string]any{
+			"message": "Upstream returned an unparseable response", "type": "upstream_error",
+		}})
+		writeEvent("error", payload)
+		buf.WriteString("data: [DONE]\n\n")
+		return buf.Bytes()
+	}
+	if errObj := gjson.GetBytes(body, "error"); errObj.Exists() && errObj.Type != gjson.Null {
+		payload, _ := json.Marshal(map[string]any{"error": json.RawMessage(errObj.Raw)})
+		writeEvent("error", payload)
+		buf.WriteString("data: [DONE]\n\n")
+		return buf.Bytes()
+	}
+	items := gjson.GetBytes(body, "data").Array()
+	if len(items) == 0 {
+		writeEvent(eventType, body)
+	} else {
+		for _, item := range items {
+			payload := []byte(item.Raw)
+			if !gjson.ValidBytes(payload) {
+				continue
+			}
+			payload, _ = sjson.SetBytes(payload, "type", eventType)
+			if created := gjson.GetBytes(body, "created"); created.Exists() {
+				payload, _ = sjson.SetRawBytes(payload, "created_at", []byte(created.Raw))
+			}
+			if usage := gjson.GetBytes(body, "usage"); usage.Exists() {
+				payload, _ = sjson.SetRawBytes(payload, "usage", []byte(usage.Raw))
+			}
+			writeEvent(eventType, payload)
+		}
+	}
+	buf.WriteString("data: [DONE]\n\n")
+	return buf.Bytes()
 }
