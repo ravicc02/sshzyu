@@ -3,13 +3,6 @@
     <div class="user-dashboard">
       <div v-if="loading" class="flex items-center justify-center py-12"><LoadingSpinner /></div>
       <template v-else-if="stats">
-        <section v-if="isStorefront" class="grid items-start gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-          <div class="space-y-2 text-sm">
-            <h2 class="font-semibold">可用分组与零售倍率</h2>
-            <div v-for="g in groups" :key="g.id" class="flex justify-between gap-4 border-b border-gray-100 py-2 dark:border-dark-700"><span class="break-all">{{ g.name }}</span><span class="tabular-nums">{{ g.rate_multiplier }}×</span></div>
-            <p v-if="!groups.length">暂无可用分组，请联系店铺客服。</p>
-          </div>
-        </section>
         <UserDashboardStats :stats="stats" :balance="user?.balance || 0" :is-simple="authStore.isSimpleMode" :platform-quotas="platformQuotas">
           <UserDashboardCharts v-model:startDate="startDate" v-model:endDate="endDate" v-model:granularity="granularity" :loading="loadingCharts" :trend="trendData" :models="modelStats" @dateRangeChange="loadCharts" @granularityChange="loadCharts" @refresh="refreshAll" />
         </UserDashboardStats>
@@ -29,15 +22,9 @@ import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.v
 import UserDashboardRecentUsage from '@/components/user/dashboard/UserDashboardRecentUsage.vue'; import UserDashboardQuickActions from '@/components/user/dashboard/UserDashboardQuickActions.vue'
 import type { UsageLog, TrendDataPoint, ModelStat, PlatformQuotaItem } from '@/types'
 import { getMyPlatformQuotas } from '@/api/user'
-import { isStorefront } from '@/composables/useReseller'
-import { useAppStore } from '@/stores/app'
-import { userGroupsAPI } from '@/api/groups'
-import type { Group } from '@/types'
 import { formatDateLocalInput } from '@/utils/format'
 
 const authStore = useAuthStore(); const user = computed(() => authStore.user)
-const app = useAppStore()
-const groups = ref<Group[]>([])
 const stats = ref<UserStatsType | null>(null); const loading = ref(false); const loadingUsage = ref(false); const loadingCharts = ref(false)
 const trendData = ref<TrendDataPoint[]>([]); const modelStats = ref<ModelStat[]>([]); const recentUsage = ref<UsageLog[]>([])
 const platformQuotas = ref<PlatformQuotaItem[] | null>(null)
@@ -52,6 +39,5 @@ const refreshAll = () => { loadStats(); loadCharts(); loadRecent(); loadPlatform
 
 onMounted(() => {
   refreshAll()
-  if (isStorefront.value) void userGroupsAPI.getAvailable().then(rows => { groups.value = rows }).catch(() => app.showError('读取分组失败'))
 })
 </script>
