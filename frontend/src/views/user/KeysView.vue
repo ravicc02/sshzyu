@@ -527,31 +527,6 @@
       @close="closeModals"
     >
       <form id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
-        <ol v-if="!isStorefront" class="flex items-center gap-1" aria-label="steps">
-          <li v-for="(step, i) in keyFormSteps" :key="step.key" class="flex min-w-0 flex-1 items-center gap-1 last:flex-none">
-            <span
-              class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors"
-              :class="step.state === 'done'
-                ? 'bg-primary-600 text-white'
-                : step.state === 'current'
-                  ? 'border-2 border-primary-500 text-primary-600 dark:text-primary-400'
-                  : 'border border-gray-300 text-gray-400 dark:border-dark-600 dark:text-gray-500'"
-              :aria-current="step.state === 'current' ? 'step' : undefined"
-            >
-              <Icon v-if="step.state === 'done'" name="check" size="xs" :stroke-width="3" />
-              <template v-else>{{ i + 1 }}</template>
-            </span>
-            <span
-              class="truncate text-xs"
-              :class="step.state === 'current'
-                ? 'font-semibold text-gray-900 dark:text-white'
-                : step.state === 'done'
-                  ? 'font-medium text-gray-700 dark:text-gray-200'
-                  : 'text-gray-400 dark:text-gray-500'"
-            >{{ step.label }}</span>
-            <span v-if="i < keyFormSteps.length - 1" class="mx-1 h-px min-w-2 flex-1" :class="step.state === 'done' ? 'bg-primary-500' : 'bg-gray-200 dark:bg-dark-600'" />
-          </li>
-        </ol>
         <div>
           <label class="input-label">{{ t('keys.nameLabel') }}</label>
           <input
@@ -1751,21 +1726,6 @@ const formData = ref({
 })
 
 const showMoreSettings = ref(false)
-
-const keyFormSteps = computed(() => {
-  const nameDone = formData.value.name.trim().length > 0
-  const groupDone = formData.value.smart_routing
-    ? formData.value.route_group_ids.length > 0
-    : formData.value.group_id !== null
-  const done = [nameDone, true, groupDone, false]
-  const current = done.findIndex((d) => !d)
-  const labels = [t('keys.nameLabel'), t('keys.providerLabel'), t('keys.groupLabel'), t('keys.moreSettings')]
-  return labels.map((label, i) => ({
-    key: label,
-    label,
-    state: done[i] ? 'done' : i === current ? 'current' : 'todo'
-  }))
-})
 
 const moreSettingsSummary = computed(() => {
   const enabled: string[] = []
