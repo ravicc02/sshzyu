@@ -1081,7 +1081,7 @@ const managementSections = computed(() => groupNavigation(adminNavItems.value, [
 
 const personalSections = computed(() => groupNavigation(isAdmin.value ? personalNavItems.value : userNavItems.value, [
   { id: 'overview', label: dockText.value.overview, paths: ['/dashboard'] },
-  { id: 'work', label: dockText.value.work, paths: ['/model-plaza', '/agent', '/keys', '/usage', '/available-channels', '/monitor'] },
+  { id: 'work', label: dockText.value.work, paths: ['/model-plaza', '/agent', '/connect', '/keys', '/usage', '/available-channels', '/monitor'] },
   { id: 'image', label: dockText.value.image, paths: ['/image-playground', '/image-studio', '/batch-image'] },
   { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile'] },
   { id: 'reseller', label: '代理', paths: ['/reseller'] }
