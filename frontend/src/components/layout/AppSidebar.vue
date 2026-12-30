@@ -256,7 +256,8 @@ const appStore = useAppStore()
 const authStore = useAuthStore()
 const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
-const { refreshBatchImageAccess } = useBatchImageAccess()
+const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+void refreshBatchImageAccess()
 const { tenant, load: loadReseller } = useReseller()
 
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
@@ -369,7 +370,6 @@ const BatchImageIcon = {
 
 const AgentIcon = { render: () => h(Icon, { name: 'chat' }) }
 
-const ModelPlazaIcon = { render: () => h(Icon, { name: 'cube' }) }
 
 const ImageStudioIcon = {
   render: () => h('svg', {
@@ -820,9 +820,7 @@ const ChevronDownIcon = {
 // yet. Admin-only flags (not in public settings) stay inline below.
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
 const flagPayment = makeSidebarFlag(FeatureFlags.payment)
-const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
 const flagHostedAccounts = makeSidebarFlag(FeatureFlags.hostedAccounts)
-const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
 
 // 购买入口文案随站点计费模式切换：仅充值 → 「充值」，仅订阅 → 「订阅」，否则「充值/订阅」。

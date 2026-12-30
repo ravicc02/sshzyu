@@ -1005,7 +1005,8 @@ router.beforeEach(async (to, _from, next) => {
       return
     }
     if (to.path === '/batch-image' && authStore.isAuthenticated) {
-      const { refreshBatchImageAccess } = await import('@/composables/useBatchImageAccess')
+      const { useBatchImageAccess } = await import('@/composables/useBatchImageAccess')
+      const { refreshBatchImageAccess } = useBatchImageAccess()
       if (!(await refreshBatchImageAccess())) {
         next('/dashboard')
         return
