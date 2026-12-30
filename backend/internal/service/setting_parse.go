@@ -216,6 +216,7 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyAffiliateEnabled:              "false",
 		SettingKeyResellerEnabled:               "false",
 		SettingKeyAgentEnabled:                  "true",
+		SettingKeyLotteryEnabled:                "true",
 		SettingKeyAffiliateAdminRechargeEnabled: strconv.FormatBool(AdminRechargeRebateEnabledDefault),
 
 		// 风控中心功能（默认关闭，显式启用）
@@ -844,6 +845,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 	result.AffiliateEnabled = settings[SettingKeyAffiliateEnabled] == "true"
 	result.ResellerEnabled = settings[SettingKeyResellerEnabled] == "true"
 	result.AgentEnabled = settings[SettingKeyAgentEnabled] != "false"
+	result.LotteryEnabled = settings[SettingKeyLotteryEnabled] != "false"
 
 	// 风控中心功能（默认关闭，严格 true 才启用）
 	result.RiskControlEnabled = settings[SettingKeyRiskControlEnabled] == "true"

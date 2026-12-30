@@ -249,6 +249,7 @@ const (
 	SettingKeyAffiliateEnabled                    = "affiliate_enabled"                // 邀请返利功能总开关
 	SettingKeyResellerEnabled                     = "reseller_enabled"                 // 代理分售功能总开关
 	SettingKeyAgentEnabled                        = "agent_enabled"                    // 平台 Agent 功能总开关
+	SettingKeyLotteryEnabled                      = "lottery_enabled"                  // 抽奖功能总开关
 	SettingKeyAffiliateRebateRate                 = "affiliate_rebate_rate"            // 邀请返利比例（百分比，0-100）
 	SettingKeyAffiliateRebateFreezeHours          = "affiliate_rebate_freeze_hours"    // 返利冻结期（小时，0=不冻结）
 	SettingKeyAffiliateRebateDurationDays         = "affiliate_rebate_duration_days"   // 返利有效期（天，0=永久）

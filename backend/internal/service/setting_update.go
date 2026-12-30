@@ -446,6 +446,7 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 	updates[SettingKeyAffiliateEnabled] = strconv.FormatBool(settings.AffiliateEnabled)
 	updates[SettingKeyResellerEnabled] = strconv.FormatBool(settings.ResellerEnabled)
 	updates[SettingKeyAgentEnabled] = strconv.FormatBool(settings.AgentEnabled)
+	updates[SettingKeyLotteryEnabled] = strconv.FormatBool(settings.LotteryEnabled)
 
 	// 风控中心功能开关
 	updates[SettingKeyRiskControlEnabled] = strconv.FormatBool(settings.RiskControlEnabled)

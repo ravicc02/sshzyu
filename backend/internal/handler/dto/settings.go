@@ -348,6 +348,7 @@ type SystemSettings struct {
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 	ResellerEnabled  bool `json:"reseller_enabled"`
 	AgentEnabled     bool `json:"agent_enabled"`
+	LotteryEnabled   bool `json:"lottery_enabled"`
 
 	// OpenAI fast/flex policy
 	OpenAIFastPolicySettings *OpenAIFastPolicySettings `json:"openai_fast_policy_settings,omitempty"`
@@ -453,6 +454,7 @@ type PublicSettings struct {
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 	ResellerEnabled  bool `json:"reseller_enabled"`
 	AgentEnabled     bool `json:"agent_enabled"`
+	LotteryEnabled   bool `json:"lottery_enabled"`
 
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 

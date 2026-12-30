@@ -213,6 +213,14 @@ func RegisterUserRoutes(
 
 		// 用户抽奖
 		lottery := authenticated.Group("/lottery")
+		lottery.Use(func(c *gin.Context) {
+			if settingService != nil && !settingService.IsLotteryEnabled(c.Request.Context()) {
+				response.NotFound(c, "not found")
+				c.Abort()
+				return
+			}
+			c.Next()
+		})
 		{
 			lottery.GET("/activity", h.Lottery.GetActivity)
 			lottery.GET("/status", h.Lottery.GetStatus)

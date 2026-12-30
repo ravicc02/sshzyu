@@ -401,6 +401,7 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 		AffiliateEnabled: settings.AffiliateEnabled,
 		ResellerEnabled:  settings.ResellerEnabled,
 		AgentEnabled:     settings.AgentEnabled,
+		LotteryEnabled:   settings.LotteryEnabled,
 
 		AccountSchedulingThresholds: settings.AccountSchedulingThresholds,
 		AllowUserViewErrorRequests:  settings.AllowUserViewErrorRequests,

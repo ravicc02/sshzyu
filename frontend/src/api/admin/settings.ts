@@ -771,6 +771,7 @@ export interface SystemSettings {
   affiliate_enabled: boolean;
   reseller_enabled: boolean;
   agent_enabled: boolean;
+  lottery_enabled: boolean;
 
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;
@@ -1078,6 +1079,7 @@ export interface UpdateSettingsRequest {
   affiliate_enabled?: boolean;
   reseller_enabled?: boolean;
   agent_enabled?: boolean;
+  lottery_enabled?: boolean;
 
   // OpenAI fast/flex policy
   openai_fast_policy_settings?: OpenAIFastPolicySettings;

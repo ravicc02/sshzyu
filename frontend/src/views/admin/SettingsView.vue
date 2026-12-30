@@ -7277,6 +7277,22 @@
           </div>
         </div>
 
+        <!-- Lottery (抽奖) feature card -->
+        <div class="card">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">抽奖</h2>
+          </div>
+          <div class="space-y-5 p-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">启用抽奖</label>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">关闭时抽奖入口、页面与用户接口一并关闭，管理员抽奖管理不受影响。</p>
+              </div>
+              <Toggle v-model="form.lottery_enabled" />
+            </div>
+          </div>
+        </div>
+
         <!-- Affiliate (邀请返利) feature card -->
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -9826,6 +9842,7 @@ const form = reactive<SettingsForm>({
   affiliate_enabled: false,
   reseller_enabled: false,
   agent_enabled: true,
+  lottery_enabled: true,
   // Allow user view error requests
   allow_user_view_error_requests: false,
 });
@@ -11521,6 +11538,7 @@ async function saveSettings() {
       affiliate_enabled: form.affiliate_enabled,
       reseller_enabled: form.reseller_enabled,
       agent_enabled: form.agent_enabled,
+      lottery_enabled: form.lottery_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,
     };
 

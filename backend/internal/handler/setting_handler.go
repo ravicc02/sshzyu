@@ -141,6 +141,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 
 		AffiliateEnabled: settings.AffiliateEnabled,
 		AgentEnabled:     settings.AgentEnabled,
+		LotteryEnabled:   settings.LotteryEnabled,
 
 		RiskControlEnabled: settings.RiskControlEnabled,
 

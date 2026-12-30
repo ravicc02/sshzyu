@@ -144,6 +144,11 @@ export const FeatureFlags = {
     mode: 'opt-out',
     label: 'Agent',
   }),
+  lottery: defineFlag({
+    key: 'lottery_enabled',
+    mode: 'opt-out',
+    label: 'Lottery',
+  }),
   // Read-only: enabled by the deployment's MCP_PUBLIC_URL, not an admin toggle.
   mcp: defineFlag({
     key: 'mcp_enabled',
