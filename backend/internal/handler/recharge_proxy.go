@@ -76,11 +76,17 @@ func RechargeProxy(c *gin.Context) {
 			}
 		}
 	}
-	// 只转发 wzyp 自己种下的 cookie（本站 cookie 绝不外发）。
+	// 只转发 wzyp 自己种下的 cookie（本站 cookie 绝不外发）：
+	// 服务端 Set-Cookie 已改名前缀；WAF 挑战脚本用 document.cookie 自种的
+	// acw_*/cdn_sec* 等名字原样放行，否则挑战过不了、页面一直转圈。
 	var cookies []string
 	for _, ck := range c.Request.Cookies() {
-		if strings.HasPrefix(ck.Name, rechargeProxyCookiePrefix) {
+		switch {
+		case strings.HasPrefix(ck.Name, rechargeProxyCookiePrefix):
 			cookies = append(cookies, strings.TrimPrefix(ck.Name, rechargeProxyCookiePrefix)+"="+ck.Value)
+		case strings.HasPrefix(ck.Name, "acw_"), strings.HasPrefix(ck.Name, "cdn_sec"),
+			strings.HasPrefix(ck.Name, "__acw"), strings.HasPrefix(ck.Name, "esa_"):
+			cookies = append(cookies, ck.Name+"="+ck.Value)
 		}
 	}
 	if len(cookies) > 0 {
