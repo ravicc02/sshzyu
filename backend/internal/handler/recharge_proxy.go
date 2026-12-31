@@ -135,6 +135,15 @@ func RechargeProxy(c *gin.Context) {
 		ck.SameSite = http.SameSiteLaxMode
 		http.SetCookie(c.Writer, ck)
 	}
+	// 本站安全头默认 DENY + frame-ancestors 'none'，代理页要能被本站 iframe 嵌入，
+	// 且店铺页的内联挑战脚本/样式与支付表单需要放行，仅此路径覆盖。
+	c.Header("X-Frame-Options", "SAMEORIGIN")
+	c.Header("Content-Security-Policy", "default-src 'self' https: data: blob:; "+
+		"script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; "+
+		"style-src 'self' 'unsafe-inline' https:; "+
+		"img-src 'self' data: blob: https:; font-src 'self' data: https:; "+
+		"connect-src 'self' https: wss:; frame-src https:; "+
+		"frame-ancestors 'self'; form-action 'self' https:; base-uri 'self'")
 	c.Data(resp.StatusCode, resp.Header.Get("Content-Type"), data)
 }
 

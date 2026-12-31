@@ -50,8 +50,11 @@ func TestRechargeProxyRewritesAndFiltersCookies(t *testing.T) {
 	if !strings.Contains(body, `href="/api/v1/recharge-proxy/wzyp.cn/shop/A"`) {
 		t.Fatalf("absolute link not rewritten: %s", body)
 	}
-	if rec.Header().Get("X-Frame-Options") != "" {
-		t.Fatal("X-Frame-Options not stripped")
+	if rec.Header().Get("X-Frame-Options") != "SAMEORIGIN" {
+		t.Fatalf("X-Frame-Options = %q, want SAMEORIGIN", rec.Header().Get("X-Frame-Options"))
+	}
+	if !strings.Contains(rec.Header().Get("Content-Security-Policy"), "frame-ancestors 'self'") {
+		t.Fatalf("CSP frame-ancestors not self: %q", rec.Header().Get("Content-Security-Policy"))
 	}
 	cookies := rec.Result().Cookies()
 	if len(cookies) != 1 || cookies[0].Name != "__wzyp_acw_tc" || cookies[0].Domain != "" {
