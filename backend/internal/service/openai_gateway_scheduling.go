@@ -1445,7 +1445,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 	// 本站定制：legacy OAuth 优先探测不感知 requiredTransport（其粘性绑定亦然），
 	// 仅在 Any/HTTPSSE 时启用；特定传输要求直接走 pool 的传输感知绑定。
 	if requiredTransport == OpenAIUpstreamTransportAny || requiredTransport == OpenAIUpstreamTransportHTTPSSE {
-		prefetchedCtx, selected, err := s.tryLegacyOAuthPreference(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, requiredCapability, useUpstreamTokenCost)
+		prefetchedCtx, selected, err := s.tryLegacyOAuthPreference(ctx, groupID, platform, sessionHash, requestedModel, excludedIDs, requireCompact, requiredCapability, requiredImageCapability, useUpstreamTokenCost)
 		if selected != nil || err != nil {
 			return selected, err
 		}

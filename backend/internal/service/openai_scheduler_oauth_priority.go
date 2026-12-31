@@ -138,7 +138,7 @@ func (s *defaultOpenAIAccountScheduler) tryOAuthPreferredStickyEscape(ctx contex
 
 // The legacy scheduler uses the same OAuth-first admission contract. Reuse its
 // own eligibility/DB/slot checks; a preferred-pool probe never binds a session.
-func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, group *int64, platform, session, model string, excluded map[int64]struct{}, compact bool, capability OpenAIEndpointCapability, tokenCost bool) (context.Context, *AccountSelectionResult, error) {
+func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, group *int64, platform, session, model string, excluded map[int64]struct{}, compact bool, capability OpenAIEndpointCapability, imageCapability OpenAIImagesCapability, tokenCost bool) (context.Context, *AccountSelectionResult, error) {
 	if NormalizeOpenAICompatiblePlatform(platform) != PlatformOpenAI || preserveOpenAIGuardianParentBinding(ctx, session) {
 		return ctx, nil, nil
 	}
@@ -146,7 +146,7 @@ func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, gro
 	// bypass the other OAuth candidates and jump straight to a mixed score pool.
 	if session != "" && s.cache != nil {
 		if id, err := s.getStickySessionAccountID(ctx, group, session); err == nil && id > 0 {
-			account, _ := s.tryStickySessionHit(ctx, group, platform, session, model, excluded, compact, id, capability, "", OpenAIUpstreamTransportAny)
+			account, _ := s.tryStickySessionHit(ctx, group, platform, session, model, excluded, compact, id, capability, imageCapability, OpenAIUpstreamTransportAny)
 			if account != nil && account.IsOpenAIOAuth() {
 				if slot, slotErr := s.tryAcquireAccountSlot(ctx, account.ID, account.Concurrency); slotErr == nil && slot != nil && slot.Acquired {
 					selected, selectErr := s.newAcquiredSelectionResult(ctx, group, account, slot.ReleaseFunc)
@@ -189,7 +189,7 @@ func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, gro
 		attempts = 1
 	}
 	for i := 0; i < attempts; i++ {
-		selected, err := s.selectAccountWithLoadAwarenessPool(ctx, group, platform, "", model, preferredExclusions, compact, capability, "", tokenCost)
+		selected, err := s.selectAccountWithLoadAwarenessPool(ctx, group, platform, "", model, preferredExclusions, compact, capability, imageCapability, tokenCost)
 		if err != nil {
 			if errors.Is(err, ErrNoAvailableAccounts) || errors.Is(err, ErrNoAvailableCompactAccounts) {
 				return ctx, nil, nil

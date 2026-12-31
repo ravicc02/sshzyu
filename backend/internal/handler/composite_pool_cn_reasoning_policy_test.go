@@ -256,7 +256,7 @@ func TestCompositePoolCNPublicModelPolicySurvivesChannelRewrite(t *testing.T) {
 								ModelMapping: map[string]map[string]string{service.PlatformKimi: {"my-model": "channel-model"}},
 							}},
 							platforms: map[int64]string{h.group.ID: service.PlatformComposite},
-						}, nil, nil, nil, nil)
+						}, nil, nil, nil, nil, nil, nil)
 						handler := configureCNPoolPolicyServices(t, h, accounts, channel)
 						h.openAIUpstream.respond, h.gwUpstream.respond = cnPoolPolicyResponse, cnPoolPolicyResponse
 						h.group.ReasoningEffortMappings = []service.ReasoningEffortMapping{
