@@ -1,3 +1,5 @@
+import { CC_SWITCH_USAGE_SCRIPT } from '@/utils/ccswitchImport'
+
 // 接入指南（/connect）数据驱动配置：总览页与各 Agent 向导共用同一模板渲染。
 export const SITE_ORIGIN = 'https://sshzyu.com'
 export const PROVIDER_NAME = '时雨API'
@@ -307,6 +309,7 @@ $env:GEMINI_MODEL="gemini-2.5-pro"`
     tagline: '开源终端 Agent',
     intro: '开源终端编程智能体，同时支持 OpenAI 与 Anthropic 协议，在配置里声明时雨API 服务商即可。',
     homepage: 'https://opencode.ai',
+    ccApp: 'opencode',
     defaultModel: 'claude-sonnet-4-5',
     importTools: ['cc-switch', 'magpie'],
     install: [
@@ -365,15 +368,26 @@ export function buildMagpieDeeplink(apiKey?: string, agentSlug?: string): string
   return `magpie://import?${params.toString()}`
 }
 
-/** CC Switch 深链：带所选密钥一次导入 */
-export function buildCcSwitchDeeplink(app = 'claude', apiKey?: string): string {
+const CC_SWITCH_MODELS: Record<string, string> = {
+  claude: 'claude-sonnet-4-5',
+  codex: 'gpt-6.3-astra',
+  gemini: 'gemini-2.5-pro',
+  opencode: 'claude-sonnet-4-5'
+}
+
+/** CC Switch 深链：与密钥页已验证的导入格式一致（无 enabled，带 model/configFormat/用量脚本） */
+export function buildCcSwitchDeeplink(app = 'claude', apiKey?: string, model?: string): string {
   const params = new URLSearchParams({
     resource: 'provider',
     app,
     name: PROVIDER_NAME,
     homepage: SITE_ORIGIN,
     endpoint: SITE_ORIGIN,
-    enabled: 'true'
+    model: model || CC_SWITCH_MODELS[app] || CC_SWITCH_MODELS.claude,
+    configFormat: 'json',
+    usageEnabled: 'true',
+    usageScript: btoa(CC_SWITCH_USAGE_SCRIPT),
+    usageAutoInterval: '30'
   })
   if (apiKey) params.set('apiKey', apiKey)
   return `ccswitch://v1/import?${params.toString()}`

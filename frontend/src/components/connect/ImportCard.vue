@@ -51,8 +51,19 @@ function importWithKey() {
     return
   }
   hint.value = ''
-  window.location.href = props.tool === 'magpie'
+  const deeplink = props.tool === 'magpie'
     ? buildMagpieDeeplink(apiKey.value, props.agentSlug)
     : buildCcSwitchDeeplink(props.ccApp, apiKey.value)
+  // 用真实锚点点击唤起协议（与密钥页 window.open(_self) 等价），location.href 在部分浏览器会被吞
+  const a = document.createElement('a')
+  a.href = deeplink
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => {
+    if (document.hasFocus()) {
+      hint.value = `没有唤起 ${props.toolName}，确认已安装并允许浏览器打开外部应用后重试。`
+    }
+  }, 1200)
 }
 </script>
