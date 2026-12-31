@@ -193,13 +193,12 @@ export default {
 
   // Custom Page (iframe embed)
   storefrontRecharge: {
-    disclaimer: 'This store handles its own payments and disputes. The platform is not responsible for recharge disputes.',
-    buyHint: 'Only codes issued for this store can be redeemed here. Check before buying.',
-    contactHint: 'Contact the store to buy a redemption code.',
+    buyHint: 'After purchase, redeem your balance on the redeem page.',
+    contactHint: 'Contact support to buy a redemption code.',
     redeemAction: 'Redeem balance',
-    frameTitle: 'Reseller recharge page',
+    frameTitle: 'Recharge page',
     openAction: 'Open recharge page in a new tab',
-    embedDesc: 'The recharge page cannot be embedded and will open in a new tab. Redeem your balance back here after purchase.',
+    embedDesc: 'The recharge page cannot be embedded and will open in a new tab. Redeem your balance on the redeem page after purchase.',
     needCode: 'Need a redemption code?',
     goRecharge: 'Go to recharge'
   },

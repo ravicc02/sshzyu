@@ -13,21 +13,26 @@ title: Skills
 - 视频：`sshzyu-video`
 - 短剧：11 个 `short-drama-*` 阶段技能
 
-## 一键安装提示词（复制发给你的 AI 工具）
+## 功能
 
-把下面整段复制，发送给 Claude Code、Codex、NewMax 等支持 Skill 的 AI 工具，它会替你完成下载、校验和安装：
+| 入口 | 能做什么 | 对 AI 说 |
+| --- | --- | --- |
+| `sshzyu-media` | 总入口，按需求分发到生图、视频或短剧技能 | 「用 sshzyu-media 帮我做一张图」 |
+| `sshzyu-image` | 文生图、图生图、图片编辑 | 「用 sshzyu-image 生成一张雨夜城市图」 |
+| `sshzyu-video` | 文生视频、图生视频 | 「用 sshzyu-video 把这张图做成 5 秒视频」 |
+| `short-drama-novel-analyze` | 分析小说，提取人物与情节 | 「分析这篇小说，整理人物关系」 |
+| `short-drama-breakdown` | 拆解剧情结构与集数 | 「把故事拆成 12 集大纲」 |
+| `short-drama-develop` | 开发短剧设定与主线 | 「按这个题材开发一部短剧」 |
+| `short-drama-write` | 写分集剧本与台词 | 「写第 1 集剧本」 |
+| `short-drama-storyboard` | 把剧本拆成分镜 | 「把第 1 集拆成分镜表」 |
+| `short-drama-image-prompts` | 生成分镜生图提示词 | 「给每个分镜写生图提示词」 |
+| `short-drama-video-prompts` | 生成分镜视频提示词 | 「给每个分镜写视频提示词」 |
+| `short-drama-assets` | 管理人物、场景等素材 | 「整理人物和场景素材清单」 |
+| `short-drama-produce` | 按分镜批量生产画面与视频 | 「按分镜表开始生产」 |
+| `short-drama-edit` | 剪辑拼接成片 | 「把素材剪成一集」 |
+| `short-drama-review` | 审片检查画面与节奏 | 「审一遍成片，列出问题」 |
 
-```text
-请帮我安装 时雨API 媒体 Skill 套件，严格按以下步骤执行，不要跳步：
-
-1. 下载发行包 https://sshzyu.com/docs/install/sshzyu-media.zip 到临时目录，解压后确认顶层包含 skills/ 目录和 README.md、VERSION 文件；校验失败就停止并告诉我，不要继续。
-2. 确认我的 Skill 安装根目录（例如 ~/.claude/skills、~/.codex/skills，或当前工具的 skills 目录），先问我用哪个，不要自己猜。
-3. 检查安装根下是否已有同名目录（sshzyu-media、sshzyu-image、sshzyu-video、short-drama-*）。如有冲突，停止并让我选择保留原版还是替换，不得静默覆盖。
-4. 无冲突后，把 ZIP 中 skills/ 下的每个技能目录整体复制到同一安装根。sshzyu-media、sshzyu-image、sshzyu-video 三个必须同根安装，缺一不可；short-drama-* 可一并安装。
-5. 验收：逐个确认 <安装根>/<技能名>/SKILL.md 存在，并列出全部 14 个入口。可用 Python 3.9+ 运行 sshzyu-media/scripts/sshzyu_media.py doctor 做本地检查（不联网）。
-6. 凭据配置：图片 Key 写入 sshzyu-image/.env 的 SSHZYU_API_KEY，视频 Key 写入 sshzyu-video/.env 的 SSHZYU_VIDEO_API_KEY，两者必须使用不同分组的 Key。向我索要 Key 前先说明用途；不要把 Key 输出到对话、日志或截图里。sshzyu-media 目录下的 .env 不会被使用，不要往那里写。
-7. 完成后告诉我：装了哪些技能、装在哪个目录、doctor 检查结果，以及如何调用（例如对 AI 说“用 sshzyu-image 生成一张图”）。任何付费生成请求都必须先经我明确同意。
-```
+付费生成前，技能会先向你确认。
 
 ## 手动安装
 

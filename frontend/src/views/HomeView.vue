@@ -92,9 +92,7 @@
       <section v-if="plazaGroups.length" id="pricing" class="home-pricing section-inner" aria-labelledby="pricing-title">
         <div class="pricing-head">
           <div class="section-heading">
-            <p class="home-eyebrow"><span>01</span>{{ copy.pricingLabel }}</p>
             <h2 id="pricing-title">{{ copy.pricingTitle }}</h2>
-            <p>{{ copy.pricingDescription }}</p>
           </div>
           <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="pricing-more">{{ copy.pricingMore }}<Icon name="arrowRight" size="sm" /></router-link>
         </div>
@@ -112,13 +110,11 @@
             :aria-pressed="group.id === selectedGroupId" @click="selectedGroupId = group.id"
           >
             <span class="rate-group"><i aria-hidden="true" />{{ group.name }}</span>
-            <span class="rate-platform"><BrandIcon :brand="group.platform" :size="15" />{{ platformLabel(group.platform) }}</span>
+            <span class="rate-platform"><BrandIcon :brand="platformBrand(group)" :size="15" />{{ platformLabel(platformBrand(group)) }}</span>
             <span class="rate-num rate-value">{{ formatRate(effectiveRate(group)) }}</span>
             <span class="rate-num">{{ group.models.length }}</span>
           </button>
         </div>
-        <p class="pricing-note">{{ copy.pricingNote }}</p>
-
         <div v-if="selectedGroup" class="model-list">
           <div class="model-list-head">
             <h3>{{ selectedGroup.name }}</h3>
@@ -208,10 +204,8 @@ const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   navigation: '主导航', sections: '页面章节', home: '首页', welcome: '欢迎使用',
   description: '连接所需的模型，专注想做的事。', toolsLabel: '支持的工具', compat: '一个 API 入口，连接 Claude、GPT、Gemini、DeepSeek 等主流模型。', importNote: '一键导入到常用工具',
   pauseMotion: '暂停页面动效', resumeMotion: '播放页面动效',
-  pricingLabel: '倍率与模型', pricingTitle: '倍率表', pricingMore: '模型广场',
-  pricingDescription: '倍率是实际扣费比例：官方价 $1 的用量，0.12× 分组扣 $0.12。点选分组查看可用模型。',
+  pricingTitle: '实时倍率', pricingMore: '模型广场',
   groupColumn: '分组', platformColumn: '平台', rateColumn: '倍率', modelsColumn: '模型数',
-  pricingNote: '分组与倍率以控制台创建密钥页和模型广场为准。',
   modelCount: (n: number) => `${n} 个模型`,
   footerDescription: '一个 API 入口，连接 Claude、GPT、Gemini、DeepSeek 等主流模型。',
   footerProduct: '产品', footerConnect: '接入指南', footerStatus: '渠道状态',
@@ -221,10 +215,8 @@ const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   navigation: 'Main navigation', sections: 'Page sections', home: 'Home', welcome: 'WELCOME TO',
   description: 'Connect to the models you need. Focus on what you create.', toolsLabel: 'Supported tools', compat: 'One API gateway for Claude, GPT, Gemini, DeepSeek and more.', importNote: 'Import into your tools in one click',
   pauseMotion: 'Pause page animations', resumeMotion: 'Play page animations',
-  pricingLabel: 'RATES & MODELS', pricingTitle: 'Rate table', pricingMore: 'Model plaza',
-  pricingDescription: 'The multiplier is what you pay: $1 of official usage costs $0.12 in a 0.12x group. Select a group to see its models.',
+  pricingTitle: 'Live rates', pricingMore: 'Model plaza',
   groupColumn: 'Group', platformColumn: 'Platform', rateColumn: 'Rate', modelsColumn: 'Models',
-  pricingNote: 'Groups and rates follow the console key page and model plaza.',
   modelCount: (n: number) => `${n} models`,
   footerDescription: 'One API gateway for Claude, GPT, Gemini, DeepSeek and more.',
   footerProduct: 'Product', footerConnect: 'Connect guide', footerStatus: 'Channel status',
@@ -240,8 +232,11 @@ function effectiveRate(group: HomePricingGroup) {
 function formatRate(value: number) {
   return `${Number(value.toFixed(4))}×`
 }
+function platformBrand(group: HomePricingGroup) {
+  return /seedream|seedance/i.test(group.name) ? 'bytedance' : group.platform
+}
 function platformLabel(platform: string) {
-  return ({ openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', deepseek: 'DeepSeek', zhipu: 'GLM', kimi: 'Kimi', grok: 'Grok', kiro: 'Kiro', composite: 'Composite' } as Record<string, string>)[platform] || platform
+  return ({ openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', deepseek: 'DeepSeek', zhipu: 'GLM', kimi: 'Kimi', grok: 'Grok', kiro: 'Kiro', composite: 'Composite', bytedance: '字节跳动', video: '字节跳动' } as Record<string, string>)[platform] || platform
 }
 function docsLink(path: string) {
   const base = docUrl.value || 'https://sshzyu.com/docs/'
@@ -299,7 +294,7 @@ onMounted(() => {
 
 <style scoped>
 .brand-home { --home-canvas: #fafaf8; --home-soft: #f3f3f1; --home-ink: #1d1d1f; --home-muted: #72726e; --home-line: #e3e3df; --home-grid: rgb(70 70 60 / 3%); --home-accent: #0071e3; min-height: 100vh; overflow: clip; background: var(--home-canvas); color: var(--home-ink); font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; -webkit-font-smoothing: antialiased; }
-:global(.dark .brand-home) { --home-canvas: #18181a; --home-soft: #1e1e20; --home-ink: #f5f5f7; --home-muted: #a1a1a6; --home-line: #343437; --home-grid: rgb(220 220 210 / 3%); --home-accent: #2997ff; }
+:global(.dark .brand-home) { --home-canvas: #09090b; --home-soft: #18181b; --home-ink: #f5f5f7; --home-muted: #a1a1a6; --home-line: #27272a; --home-grid: rgb(220 220 210 / 3%); --home-accent: #2997ff; }
 .home-header { position: relative; z-index: 20; border-bottom: 1px solid var(--home-line); }
 .home-nav { max-width: 1400px; min-height: 68px; margin: 0 auto; padding: 10px 40px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .home-brand { min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; letter-spacing: -.5px; }
@@ -363,8 +358,7 @@ onMounted(() => {
 .section-heading h2 { margin: 0; font-size: clamp(27px, 3vw, 37px); font-weight: 500; line-height: 1.3; letter-spacing: -.05em; }
 .section-heading > p:last-child { margin-top: 21px; color: var(--home-muted); font-size: 14px; line-height: 1.9; }
 .home-pricing { padding-top: 88px; padding-bottom: 96px; scroll-margin-top: 36px; }
-.pricing-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
-.pricing-head .section-heading > p:last-child { max-width: 560px; }
+.pricing-head { display: flex; align-items: center; justify-content: space-between; gap: 32px; }
 .pricing-more { display: inline-flex; flex: none; align-items: center; gap: 6px; padding-bottom: 4px; color: var(--home-muted); font-size: 13px; font-weight: 500; transition: color 160ms; }
 .pricing-more:hover { color: var(--home-ink); }
 .rate-table { margin-top: 48px; border-top: 1px solid var(--home-line); }

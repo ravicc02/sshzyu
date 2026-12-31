@@ -499,7 +499,7 @@
           <template #empty>
             <EmptyState
               :title="t('keys.noKeysYet')"
-              :description="isStorefront ? '创建密钥，复制本站接入地址，再填入客户端。' : t('keys.createFirstKey')"
+              :description="t('keys.createFirstKey')"
               :action-text="t('keys.createKey')"
               @action="showCreateModal = true"
             />
@@ -1300,7 +1300,7 @@
 
     <BaseDialog v-if="isStorefront" :show="!!createdKey" title="API 密钥已创建" @close="createdKey = ''">
       <div class="space-y-4 break-all text-sm text-gray-800 dark:text-gray-100">
-        <p>完整密钥仅显示一次，请立即复制并妥善保管。此密钥仅可用于当前子站。</p>
+        <p>完整密钥仅显示一次，请立即复制并妥善保管。</p>
         <code class="block rounded-lg bg-gray-100 p-3 dark:bg-dark-900">{{ createdKey }}</code>
         <button class="btn btn-primary" type="button" @click="clipboardCopy(createdKey)">复制密钥</button>
         <p>OpenAI　{{ endpoint }}/v1</p><p>Anthropic　{{ endpoint }}</p>

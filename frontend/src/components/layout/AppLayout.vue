@@ -15,7 +15,6 @@
       <main class="workspace-content min-w-0">
         <p v-if="isStorefront && site.status !== 'active'" role="status" class="mb-6 text-sm text-amber-700 dark:text-amber-300">站点维护中，API 密钥暂停服务。账号余额和用量记录保留。</p>
         <slot />
-        <footer v-if="isStorefront" class="mt-10 border-t border-gray-200 pt-5 text-xs text-gray-500 dark:border-dark-700 dark:text-gray-400">运营主体　{{ site.owner }}</footer>
       </main>
     </div>
   </div>

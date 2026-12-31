@@ -7,7 +7,7 @@ const groups = [
   ['开始使用', ['/', '/guide/pricing', '/guide/faq']],
   ['API 指南', ['/guide/auth', '/guide/errors']],
   ['图像与视频', ['/image/', '/video/', '/guide/media']],
-  ['模型接入', ['/api/clients/', '/guide/agents', '/guide/vision', '/skills/']],
+  ['模型接入', ['/guide/connect', '/guide/vision', '/skills/']],
   ['密钥与账号', ['/guide/keys', '/guide/smart-routing', '/guide/billing']],
   ['API 参考', ['/ref/']],
 ]
@@ -21,12 +21,34 @@ const failed = ref(false)
 const apiKey = ref('')
 const showKey = ref(false)
 let timer
+const path = computed(() => route.path.replace(/^\/docs/, ''))
+const isSkills = computed(() => path.value.startsWith('/skills'))
+const cardTitle = computed(() => isSkills.value ? '让 Agent 一键安装' : '让 Agent 一键接入')
+const cardHint = computed(() => isSkills.value
+  ? '点这里复制安装指令发给编程 Agent，它会按本页完成 Skills 安装。'
+  : '点这里复制一段指令发给编程 Agent，它会按时雨API文档完成配置。')
 const prompt = computed(() => {
   const key = apiKey.value.trim()
   const keyPart = key
     ? `API 密钥是 ${key}，用环境变量 SSHZYU_API_KEY 注入，不要写死在代码里，也不要提交到仓库。`
     : '密钥在 https://sshzyu.com/keys 创建后用环境变量 SSHZYU_API_KEY 注入，不要写死在代码里。'
-  return `请帮我接入时雨API：Base URL https://sshzyu.com/v1（Anthropic 原生用 https://sshzyu.com）。${keyPart}文档 https://sshzyu.com/docs/ ，先按文档验证 /v1/models 能通，再改我的项目配置。`
+  const pageUrl = `https://sshzyu.com/docs${path.value}`
+  if (isSkills.value) {
+    return `请帮我安装时雨API媒体 Skill 套件：先打开 ${pageUrl} ，严格按页面的一键安装提示词执行，安装前先确认我的 Skill 安装根目录，有同名冲突先停下来问我，不要静默覆盖；凭据按页面说明配置，不要把 Key 输出到对话或日志里。`
+  }
+  if (path.value.startsWith('/image')) {
+    return `请帮我接入时雨API生图接口：先看 ${pageUrl} ，Base URL https://sshzyu.com/v1。${keyPart}按文档用生图分组的模型发一次最小测试请求验证能通，再改我的项目配置。`
+  }
+  if (path.value.startsWith('/video')) {
+    return `请帮我接入时雨API视频接口：先看 ${pageUrl} ，Base URL https://sshzyu.com/v1。${keyPart}按文档提交一次最小视频任务并轮询到终态验证能通，再改我的项目配置。`
+  }
+  if (path.value === '/guide/connect') {
+    return `请帮我把时雨API导入 CC Switch：先看 ${pageUrl} ，核对供应商名称时雨API、API 请求地址 https://sshzyu.com/v1。${keyPart}导入后启用该配置，并发一条短消息验证能通。`
+  }
+  if (path.value.startsWith('/ref/')) {
+    return `请帮我按时雨API文档接入「${page.value.title}」接口：先看 ${pageUrl} ，Base URL https://sshzyu.com/v1（Anthropic 原生用 https://sshzyu.com）。${keyPart}先按文档发一次最小请求验证能通，再改我的项目配置。`
+  }
+  return `请帮我接入时雨API：先看当前页 ${pageUrl} ，Base URL https://sshzyu.com/v1（Anthropic 原生用 https://sshzyu.com）。${keyPart}先按文档验证 /v1/models 能通，再改我的项目配置。`
 })
 async function copyPrompt() {
   try {
@@ -62,8 +84,8 @@ async function copyPrompt() {
         </svg>
       </span>
       <div class="agent-text">
-        <strong>让 Agent 一键接入</strong>
-        <p>{{ copied ? '接入指令已复制，粘贴给你的编程 Agent 即可。' : failed ? '复制失败，请长按或手动复制下方指令。' : '点这里复制一段指令发给编程 Agent，它会按时雨API文档完成配置。' }}</p>
+        <strong>{{ cardTitle }}</strong>
+        <p>{{ copied ? '接入指令已复制，粘贴给你的编程 Agent 即可。' : failed ? '复制失败，请长按或手动复制下方指令。' : cardHint }}</p>
       </div>
       <button class="copy-pill" type="button" @click.stop="copyPrompt">
         <svg v-if="copied" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
@@ -71,7 +93,7 @@ async function copyPrompt() {
         {{ copied ? '已复制' : '复制' }}
       </button>
     </div>
-    <div class="agent-key" @click.stop>
+    <div v-if="!isSkills" class="agent-key" @click.stop>
       <button class="key-toggle" type="button" @click="showKey = !showKey">
         {{ apiKey.trim() ? '密钥已填入指令' : '填入我的密钥（可选）' }} {{ showKey ? '▴' : '▾' }}
       </button>

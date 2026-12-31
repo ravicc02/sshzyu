@@ -6,11 +6,15 @@ title: 快速开始
 
 时雨API 提供统一的 AI API 接入入口。注册、充值、创建 API 密钥、配置客户端，四步接通。
 
-> 文档更新：2026-12-27。分组、倍率与价格以控制台创建密钥页面和模型广场为准。
+> 文档更新：2026-12-31。分组、倍率与价格以控制台创建密钥页面和模型广场为准。
 
 ## 1. 注册并登录
 
 打开[注册页](https://sshzyu.com/register)完成注册和邮箱验证，再到[登录页](https://sshzyu.com/login)登录。
+
+![注册页](assets/register.png)
+
+![登录页](assets/login.png)
 
 ## 2. 充值
 
@@ -18,7 +22,7 @@ title: 快速开始
 
 ![时雨API 充值中心](assets/recharge-center.png)
 
-*点击侧边栏底部的「充值中心」，选择余额商品。*
+*点击侧边栏的「充值中心」，在充值页选择余额商品；页面没加载出来时点右上角「新窗口打开」。*
 
 支付成功但余额没更新时，保留订单号和支付截图，到 QQ 群 `565037127` 联系管理员。
 
@@ -38,7 +42,7 @@ title: 快速开始
 
 ## 4. 配置客户端并测试
 
-推荐用 [CC Switch](https://ccswitch.io/zh/download) 一键导入：在 API 密钥列表点击「导入到 CC Switch」，核对 API 请求地址为 `https://sshzyu.com/v1`，启用 时雨API 配置。手动配置和其他客户端见[客户端接入](/api/clients/)，代码调用见[调用示例](/api/examples/)。
+推荐用 [CC Switch](https://ccswitch.io/zh/download) 一键导入：在 API 密钥列表点击「导入到 CC Switch」，核对 API 请求地址为 `https://sshzyu.com/v1`，启用 时雨API 配置。其他 Agent 见[CC Switch 接入](/guide/connect/cc-switch)，代码调用见[调用示例](/api/examples/)。
 
 配置后发送一条短消息测试：
 
@@ -46,7 +50,11 @@ title: 快速开始
 你好，请只回复：时雨API 配置成功
 ```
 
+![CC Switch 接入页](assets/connect-cc-switch.png)
+
 然后打开[使用记录](https://sshzyu.com/usage)，能看到请求和扣费即接通。
+
+![使用记录](assets/usage.png)
 
 ## 其他章节
 

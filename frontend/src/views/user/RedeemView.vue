@@ -169,9 +169,8 @@
         </div>
       </transition>
 
-      <p v-if="isStorefront" class="text-sm leading-6 text-gray-600 dark:text-gray-300">仅限兑换由本站发放的兑换码。兑换后余额可用于本站 API 调用。</p>
       <!-- Information Card -->
-      <div v-else
+      <div
         class="card border-primary-200 bg-primary-50 dark:border-primary-800/50 dark:bg-primary-900/20"
       >
         <div class="p-6">

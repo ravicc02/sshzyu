@@ -89,15 +89,24 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 		mode = "tenant"
 	}
 	ctx = reseller.WithScope(ctx, reseller.Scope{Site: reseller.Site{ID: task.TenantID, Mode: mode, Brand: reseller.Brand{Name: task.BrandName}}})
+	// SMTP 偶发失败重试一次，验证码任务不能静默丢
+	send := func(fn func() error) error {
+		err := fn()
+		if err != nil {
+			time.Sleep(3 * time.Second)
+			err = fn()
+		}
+		return err
+	}
 	switch task.TaskType {
 	case TaskTypeVerifyCode:
-		if err := s.emailService.SendVerifyCode(ctx, task.Email, task.SiteName, task.Locale); err != nil {
+		if err := send(func() error { return s.emailService.SendVerifyCode(ctx, task.Email, task.SiteName, task.Locale) }); err != nil {
 			logger.LegacyPrintf("service.email_queue", "[EmailQueue] Worker %d failed to send verify code to %s: %v", workerID, task.Email, err)
 		} else {
 			logger.LegacyPrintf("service.email_queue", "[EmailQueue] Worker %d sent verify code to %s", workerID, task.Email)
 		}
 	case TaskTypePasswordReset:
-		if err := s.emailService.SendPasswordResetEmailWithCooldown(ctx, task.Email, task.SiteName, task.ResetURL, task.Locale); err != nil {
+		if err := send(func() error { return s.emailService.SendPasswordResetEmailWithCooldown(ctx, task.Email, task.SiteName, task.ResetURL, task.Locale) }); err != nil {
 			logger.LegacyPrintf("service.email_queue", "[EmailQueue] Worker %d failed to send password reset to %s: %v", workerID, task.Email, err)
 		} else {
 			logger.LegacyPrintf("service.email_queue", "[EmailQueue] Worker %d sent password reset to %s", workerID, task.Email)

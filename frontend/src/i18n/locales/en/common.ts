@@ -292,7 +292,7 @@ export default {
     clickToResend: 'Click to resend code',
     resendCode: 'Resend verification code',
     sendCodeDesc: "We'll send a verification code to",
-    codeSentSuccess: 'Verification code sent! Please check your inbox.',
+    codeSentSuccess: 'Verification code sent! Check your inbox and spam folder; QQ Mail may delay a few minutes.',
     verifying: 'Verifying...',
     verifyAndCreate: 'Verify & Create Account',
     resendCountdown: 'Resend code in {countdown}s',

@@ -30,7 +30,7 @@ export default defineConfig({
       { text: '开始使用', link: '/' },
       { text: 'API 指南', link: '/guide/auth' },
       { text: '图像与视频', link: '/image/' },
-      { text: '模型接入', link: '/api/clients/' },
+      { text: '模型接入', link: '/guide/connect/cc-switch' },
       { text: '密钥与账号', link: '/guide/keys' },
       { text: 'API 参考', link: '/ref/chat' },
       { text: '控制台', link: 'https://sshzyu.com/keys' }
@@ -47,9 +47,13 @@ export default defineConfig({
         { text: '生图接口', link: '/image/' },
         { text: '视频接口', link: '/video/' },
         { text: '媒体任务', link: '/guide/media' } ] },
-      { text: '模型接入 · 4', collapsed: false, items: [
-        { text: '客户端接入', link: '/api/clients/' },
-        { text: '编程 Agent 接入', link: '/guide/agents' },
+      { text: '模型接入 · 8', collapsed: false, items: [
+        { text: 'CC Switch', link: '/guide/connect/cc-switch' },
+        { text: 'magpie', link: '/guide/connect/magpie' },
+        { text: 'Claude Code / Desktop', link: '/guide/connect/claude-code' },
+        { text: 'Codex', link: '/guide/connect/codex' },
+        { text: 'DeepSeek Harness', link: '/guide/connect/deepseek-harness' },
+        { text: 'pi', link: '/guide/connect/pi' },
         { text: '视觉与长文本', link: '/guide/vision' },
         { text: 'Skills 安装', link: '/skills/' } ] },
       { text: '密钥与账号 · 2', collapsed: false, items: [

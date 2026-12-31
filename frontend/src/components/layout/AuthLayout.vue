@@ -17,7 +17,6 @@
           </template>
         </div>
         <div class="auth-form-surface">
-          <p v-if="isStorefront && $route.path === '/register'" class="mb-4 text-sm text-gray-500 dark:text-gray-400">账号仅属于当前子站，同一邮箱在其他站点的账号互相独立。</p>
           <slot />
         </div>
         <div class="auth-footer-links"><slot name="footer" /></div>

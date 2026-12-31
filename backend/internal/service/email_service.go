@@ -388,6 +388,7 @@ func (s *EmailService) SendVerifyCode(ctx context.Context, email, siteName strin
 			return nil
 		}
 		if !shouldFallbackNotificationEmail(err) {
+			_ = s.cache.DeleteVerificationCode(ctx, email)
 			return err
 		}
 		slog.Warn("failed to send templated verification email, falling back to legacy template", "recipient_hash", notificationEmailHash(email), "error", err)
@@ -399,6 +400,8 @@ func (s *EmailService) SendVerifyCode(ctx context.Context, email, siteName strin
 
 	// 发送邮件
 	if err := s.SendEmail(ctx, email, subject, body); err != nil {
+		// 发送失败删掉已存验证码，队列重试/用户重发不被冷却挡住
+		_ = s.cache.DeleteVerificationCode(ctx, email)
 		return fmt.Errorf("send email: %w", err)
 	}
 
@@ -570,6 +573,7 @@ func (s *EmailService) SendPasswordResetEmail(ctx context.Context, email, siteNa
 			return nil
 		}
 		if !shouldFallbackNotificationEmail(err) {
+			_ = s.cache.DeleteVerificationCode(ctx, email)
 			return err
 		}
 		slog.Warn("failed to send templated password reset email, falling back to legacy template", "recipient_hash", notificationEmailHash(email), "error", err)

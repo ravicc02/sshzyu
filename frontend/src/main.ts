@@ -74,7 +74,7 @@ async function bootstrap() {
     root.className = 'grid min-h-screen place-items-center bg-white text-gray-800 dark:bg-dark-900 dark:text-gray-100'
     const notice = document.createElement('section')
     notice.className = 'max-w-lg p-8 text-center leading-8'
-    notice.textContent = site.mode === 'unbound' ? location.hostname + ' 尚未开通，请联系店铺运营方确认域名绑定状态。' : '暂时无法读取站点信息，请刷新重试。'
+    notice.textContent = site.mode === 'unbound' ? location.hostname + ' 尚未开通，请联系客服确认域名绑定状态。' : '暂时无法读取站点信息，请刷新重试。'
     root.replaceChildren(notice)
     return
   }

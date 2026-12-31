@@ -43,7 +43,7 @@ func conflict(message string) error { return &Error{409, message} }
 
 var (
 	ErrDenied      = &Error{403, "无权访问该站点的数据。"}
-	ErrUnavailable = &Error{402, "子站暂停服务，请联系运营方。"}
+	ErrUnavailable = &Error{402, "站点维护中，请联系客服。"}
 	ErrPrice       = &Error{409, "分组已停用或零售倍率低于拿货倍率。"}
 	ErrBalance     = &Error{402, "账户余额不足。"}
 	ErrMissing     = &Error{404, "记录不存在。"}

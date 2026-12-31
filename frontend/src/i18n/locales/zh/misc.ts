@@ -191,13 +191,12 @@ export default {
 
   // Custom Page (iframe embed)
   storefrontRecharge: {
-    disclaimer: '充值由店铺独立经营，充值纠纷由店铺处理，与平台无关。',
-    buyHint: '购买前请确认兑换码由本站发放，主站和其他子站的码无法在这里兑换。',
-    contactHint: '请联系店铺购买兑换码。',
+    buyHint: '购买后回到兑换页兑换余额。',
+    contactHint: '请联系客服购买兑换码。',
     redeemAction: '兑换余额',
-    frameTitle: '代理店铺充值页面',
+    frameTitle: '充值页面',
     openAction: '在新窗口打开充值页',
-    embedDesc: '充值页不支持站内嵌入，将在新窗口打开。购买后回到本站兑换余额。',
+    embedDesc: '充值页不支持站内嵌入，将在新窗口打开。购买后回到兑换页兑换余额。',
     needCode: '还没有兑换码？',
     goRecharge: '去充值'
   },
@@ -208,7 +207,7 @@ export default {
     notFoundDesc: '该自定义页面不存在或已被删除。',
     notConfiguredTitle: '页面链接未配置',
     notConfiguredDesc: '该自定义页面的 URL 未正确配置。',
-    rechargeDesc: '充值页不支持站内嵌入，将在新窗口打开。购买后回到本站兑换余额。',
+    rechargeDesc: '充值页不支持站内嵌入，将在新窗口打开。购买后回到兑换页兑换余额。',
     rechargeOpen: '新窗口打开充值中心',
     rechargeRedeem: '兑换余额',
     embedBlankHint: '页面长时间空白？对方站点可能禁止嵌入。',

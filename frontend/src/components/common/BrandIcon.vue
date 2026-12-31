@@ -14,6 +14,7 @@ import vscodeLogo from '@/assets/brands/vscode.png'
 import chatboxLogo from '@/assets/brands/chatbox.png'
 import cherryStudioLogo from '@/assets/brands/cherry-studio.png'
 import rikkahubLogo from '@/assets/brands/rikkahub.png'
+import bytedanceLogo from '@/assets/brands/bytedance.svg'
 
 // 官方 logo 统一入口：厂商/Agent 名称处都用它，本地打包不热链。
 // 矢量路径源自 @lobehub/icons（与 ModelIcon/ProviderIcon 同源）；
@@ -41,8 +42,11 @@ const BRANDS: Record<string, BrandInfo> = {
   'openclaw': { color: '#E5484D', viewBox: '0 0 24 24', paths: ['M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.7 6.1-3.2 3.4a5.4 5.4 0 0 1 .4 2 5.5 5.5 0 1 1-5.4-5.4 5.4 5.4 0 0 1 2 .4l3.4-3.2a1.4 1.4 0 0 1 2.8 2.8z'] },
   'kelivo': { color: '#7C5CFC', viewBox: '0 0 24 24', paths: ['M5 3h4v7.2L15.6 3h5L13 11.4 21 21h-5.2L9 13.6V21H5z'] },
 }
-const IMAGES: Record<string, string> = { 'cc-switch': ccSwitchLogo, magpie: magpieLogo, 'vs-code': vscodeLogo, chatbox: chatboxLogo, 'cherry-studio': cherryStudioLogo, rikkahub: rikkahubLogo }
-const key = computed(() => props.brand.toLowerCase().replace(/\s+/g, '-'))
+const IMAGES: Record<string, string> = { 'cc-switch': ccSwitchLogo, magpie: magpieLogo, 'vs-code': vscodeLogo, chatbox: chatboxLogo, 'cherry-studio': cherryStudioLogo, rikkahub: rikkahubLogo, bytedance: bytedanceLogo, seedance: bytedanceLogo, seedream: bytedanceLogo, video: bytedanceLogo }
+// 平台名别名：分组 platform 值与品牌键不一致时映射到官方 logo，避免落到首字母占位。
+const ALIASES: Record<string, string> = { openai: 'gpt', anthropic: 'claude', zhipu: 'glm', composite: 'composite' }
+BRANDS['composite'] = { color: 'currentColor', viewBox: '0 0 24 24', paths: ['M6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm12-6a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM8.2 10.2l7.6-3.4.8 1.8-7.6 3.4Zm0 3.6 7.6 3.4-.8 1.8-7.6-3.4Z'] }
+const key = computed(() => { const k = props.brand.toLowerCase().replace(/\s+/g, '-'); return ALIASES[k] || k })
 const imgSrc = computed(() => IMAGES[key.value])
 const info = computed(() => BRANDS[key.value])
 const NEAR_BLACK = new Set(['#000000', '#16191E', '#003425'])
