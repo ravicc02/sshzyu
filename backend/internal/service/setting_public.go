@@ -243,6 +243,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyAffiliateEnabled,
 		SettingKeyAgentEnabled,
 		SettingKeyLotteryEnabled,
+		SettingKeyResellerEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
 	}
@@ -380,6 +381,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		AffiliateEnabled: settings[SettingKeyAffiliateEnabled] == "true",
 		AgentEnabled:     settings[SettingKeyAgentEnabled] != "false",
 		LotteryEnabled:   settings[SettingKeyLotteryEnabled] != "false",
+		ResellerEnabled:  settings[SettingKeyResellerEnabled] == "true",
 
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
@@ -657,6 +659,7 @@ type PublicSettingsInjectionPayload struct {
 	AffiliateEnabled              bool `json:"affiliate_enabled"`
 	AgentEnabled                  bool `json:"agent_enabled"`
 	LotteryEnabled                bool `json:"lottery_enabled"`
+	ResellerEnabled               bool `json:"reseller_enabled"`
 	RiskControlEnabled            bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests    bool `json:"allow_user_view_error_requests"`
 }
@@ -745,6 +748,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		AffiliateEnabled:                     settings.AffiliateEnabled,
 		AgentEnabled:                         settings.AgentEnabled,
 		LotteryEnabled:                       settings.LotteryEnabled,
+		ResellerEnabled:                      settings.ResellerEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
 	}, nil

@@ -422,6 +422,7 @@ type PublicSettings struct {
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 	AgentEnabled     bool `json:"agent_enabled"`
 	LotteryEnabled   bool `json:"lottery_enabled"`
+	ResellerEnabled  bool `json:"reseller_enabled"`
 
 	// 风控中心功能开关
 	RiskControlEnabled bool `json:"risk_control_enabled"`
