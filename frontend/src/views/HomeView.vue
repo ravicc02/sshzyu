@@ -47,6 +47,19 @@
     <main v-else>
       <section class="home-hero" aria-labelledby="home-title">
         <div class="hero-intro">
+          <div class="hero-emblem" aria-hidden="true">
+            <svg v-if="!siteLogo" viewBox="0 0 380 264" fill="none">
+              <circle class="emblem-orbit" cx="190" cy="132" r="118" />
+              <path class="emblem-orbit" d="M310 55a143 143 0 0 1 0 154M70 209a143 143 0 0 1 0-154" />
+              <g class="emblem-satellite"><path class="emblem-orbit-trail" d="M190 14a118 118 0 0 1 59 15.8" /><circle cx="249" cy="29.8" r="3.5" /></g>
+              <path class="emblem-secondary" d="M240 71h-71a40 40 0 0 0 0 80h37a19 19 0 0 1 0 38h-69" />
+              <path class="emblem-primary" d="M137 189h69a40 40 0 0 0 0-80h-37a19 19 0 0 1 0-38h71" />
+              <circle class="emblem-node" cx="246" cy="71" r="5.5" />
+              <circle class="emblem-node-ring" cx="246" cy="71" r="10" />
+              <path class="emblem-tick" d="M190 7v8M190 249v8M65 132h8M307 132h8" />
+            </svg>
+            <img v-else :src="siteLogo" alt="" class="hero-custom-logo" />
+          </div>
           <p class="hero-welcome">{{ copy.welcome }}</p>
           <h1 id="home-title">{{ siteName }}</h1>
           <p class="hero-subtitle">{{ siteSubtitle }}</p>
@@ -231,9 +244,19 @@ onMounted(() => {
 .home-nav-console { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; margin-left: 5px; padding: 8px 14px; border-radius: 11px; background: var(--home-ink); color: var(--home-canvas); font-size: 12px; font-weight: 500; transition: opacity 160ms; }
 .home-nav-console:hover { opacity: .82; }
 .home-user-initial { display: flex; width: 18px; height: 18px; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; }
-.home-hero { position: relative; width: 100%; padding: 88px 0 72px; text-align: center; background-image: linear-gradient(var(--home-grid) 1px, transparent 1px), linear-gradient(90deg, var(--home-grid) 1px, transparent 1px); background-size: 28px 28px; }
+.home-hero { position: relative; width: 100%; padding: 40px 0 72px; text-align: center; background-image: linear-gradient(var(--home-grid) 1px, transparent 1px), linear-gradient(90deg, var(--home-grid) 1px, transparent 1px); background-size: 28px 28px; }
 :global(.dark .home-hero) { background-color: #09090b; }
 .hero-intro { width: min(1152px, 100%); margin: 0 auto; padding: 0 24px; animation: home-enter 600ms both; }
+.hero-emblem { width: clamp(210px, 24vw, 300px); height: clamp(146px, 16.7vw, 208px); margin: 0 auto 18px; display: flex; align-items: center; justify-content: center; }
+.hero-emblem svg { width: 100%; height: 100%; overflow: visible; }
+.hero-custom-logo { width: 130px; height: 130px; object-fit: contain; animation: brand-breathe 4.8s ease-in-out infinite; }
+.emblem-orbit, .emblem-tick { stroke: var(--home-line); stroke-width: 1; }
+.emblem-primary { stroke: var(--home-ink); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 470; animation: emblem-draw 1000ms 100ms both; }
+.emblem-secondary { stroke: var(--home-ink); stroke-opacity: .28; stroke-width: 2; stroke-linecap: round; }
+.emblem-node { fill: var(--home-accent); }
+.emblem-satellite { fill: var(--home-accent); transform-origin: 190px 132px; animation: emblem-orbit 16s linear infinite; }
+.emblem-orbit-trail { stroke: var(--home-accent); stroke-width: 1.5; stroke-linecap: round; opacity: .38; }
+.emblem-node-ring { fill: none; stroke: var(--home-accent); stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: emblem-signal 4.8s ease-out infinite; }
 .hero-welcome { margin: 0 0 14px; color: var(--home-accent); font-size: 12px; font-weight: 500; letter-spacing: .13em; }
 .hero-description { margin: 12px auto 0; color: var(--home-muted); font-size: 14px; line-height: 1.8; }
 .home-hero h1 { margin: 0; font-size: clamp(34px, 5vw, 60px); line-height: 1.15; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
@@ -335,7 +358,8 @@ onMounted(() => {
   .home-nav-link, .home-icon-link { width: 32px; padding: 0; }
   .home-nav-console { min-height: 34px; padding: 7px 10px; font-size: 11px; gap: 5px; }
   .home-user-initial, .home-nav-console > :deep(svg) { display: none; }
-  .home-hero { padding-top: 48px; padding-bottom: 56px; }
+  .home-hero { padding-top: 32px; padding-bottom: 56px; }
+  .hero-emblem { width: 210px; height: 146px; margin-bottom: 16px; }
   .home-hero h1 { font-size: clamp(28px, 8.4vw, 40px); white-space: normal; }
   .hero-subtitle { font-size: 15px; margin-top: 18px; }
   .hero-actions { margin-top: 28px; }
