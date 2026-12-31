@@ -39,6 +39,8 @@ func validRechargeProxyHost(host string) bool {
 }
 
 var rechargeProxyHeadRe = regexp.MustCompile(`(?i)<head[^>]*>`)
+var rechargeProxyAttrRe = regexp.MustCompile(`(?i)\b(src|href|action)="/([^"]*)`)
+var rechargeProxyRootRe = regexp.MustCompile("([\"'`])/(package|ld|shopApi|shop|item|static|assets|upload|uploads|images)/")
 
 // RechargeProxy 转发 /api/v1/recharge-proxy/<host>/<path...> 到 https://<host>/<path...>
 func RechargeProxy(c *gin.Context) {
@@ -85,7 +87,8 @@ func RechargeProxy(c *gin.Context) {
 		case strings.HasPrefix(ck.Name, rechargeProxyCookiePrefix):
 			cookies = append(cookies, strings.TrimPrefix(ck.Name, rechargeProxyCookiePrefix)+"="+ck.Value)
 		case strings.HasPrefix(ck.Name, "acw_"), strings.HasPrefix(ck.Name, "cdn_sec"),
-			strings.HasPrefix(ck.Name, "__acw"), strings.HasPrefix(ck.Name, "esa_"):
+			strings.HasPrefix(ck.Name, "__acw"), strings.HasPrefix(ck.Name, "esa_"),
+			strings.HasPrefix(ck.Name, "ssxmod"):
 			cookies = append(cookies, ck.Name+"="+ck.Value)
 		}
 	}
@@ -105,18 +108,31 @@ func RechargeProxy(c *gin.Context) {
 		return
 	}
 
-	isHTML := strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/html")
-	if isHTML {
-		html := string(data)
-		html = strings.ReplaceAll(html, "https://"+host+"/", prefix+"/")
-		html = strings.ReplaceAll(html, "https://wzyp.cn/", prefix+"/")
-		base := `<base href="` + prefix + `/">`
-		if loc := rechargeProxyHeadRe.FindStringIndex(html); loc != nil {
-			html = html[:loc[1]] + base + html[loc[1]:]
-		} else {
-			html = base + html
+	ct := strings.ToLower(resp.Header.Get("Content-Type"))
+	isHTML := strings.Contains(ct, "text/html")
+	if isHTML || strings.Contains(ct, "javascript") || strings.Contains(ct, "text/css") || strings.Contains(ct, "application/json") {
+		text := string(data)
+		text = strings.ReplaceAll(text, "https://"+host+"/", prefix+"/")
+		text = strings.ReplaceAll(text, "https://wzyp.cn/", prefix+"/")
+		// 店铺资源/API 用绝对路径（/package/...、/shopApi/...、baseURL="/"），
+		// 不改写会打到本站根路径 404，页面只剩转圈。
+		text = rechargeProxyAttrRe.ReplaceAllStringFunc(text, func(m string) string {
+			if strings.Contains(m, prefix) {
+				return m
+			}
+			return rechargeProxyAttrRe.ReplaceAllString(m, `$1="`+prefix+`/$2`)
+		})
+		text = rechargeProxyRootRe.ReplaceAllString(text, `$1`+prefix+`/$2/`)
+		text = strings.ReplaceAll(text, `baseURL="/"`, `baseURL="`+prefix+`/"`)
+		if isHTML {
+			base := `<base href="` + prefix + `/">`
+			if loc := rechargeProxyHeadRe.FindStringIndex(text); loc != nil {
+				text = text[:loc[1]] + base + text[loc[1]:]
+			} else {
+				text = base + text
+			}
 		}
-		data = []byte(html)
+		data = []byte(text)
 	}
 
 	for k, vs := range resp.Header {
