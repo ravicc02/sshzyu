@@ -115,15 +115,10 @@
         </div>
         <div ref="orbitStage" class="orbit-stage" @pointerdown="startOrbitDrag" @pointermove="moveOrbitDrag"
           @pointerup="stopOrbitDrag" @pointercancel="stopOrbitDrag" @lostpointercapture.self="stopOrbitDrag"
+          @pointerleave="leaveOrbit"
           @click.self="orbitActive = ''" @keydown.esc="orbitActive = ''">
+          <canvas ref="orbitCanvas" class="orbit-canvas" aria-hidden="true"></canvas>
           <div class="orbit-plane">
-            <canvas ref="orbitDust" width="1200" height="1200" aria-hidden="true"></canvas>
-            <i v-for="radius in orbitRadii" :key="radius" :style="{ width: radius + '%', height: radius + '%' }" aria-hidden="true"></i>
-            <svg class="orbit-symbol" viewBox="0 0 148 148" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
-              <path d="M124 13H53a40 40 0 0 0 0 80h37a19 19 0 0 1 0 38H21" stroke-width="3" opacity=".35" />
-              <path d="M21 131h69a40 40 0 0 0 0-80H53a19 19 0 0 1 0-38h71" stroke-width="10" />
-              <circle cx="130" cy="13" r="9" fill="currentColor" />
-            </svg>
             <button v-for="vendor in orbitPlatforms" :key="vendor.brand" class="orbit-node" type="button"
               :aria-expanded="orbitActive === vendor.brand" @pointerenter="hoverOrbitNode($event, vendor.brand)"
               @pointerleave="hoverOrbitNode($event, '')"
@@ -575,31 +570,68 @@ const orbitPlatforms = computed(() => {
   return Array.from(providers, ([brand, names]) => ({ brand, names }))
 })
 const orbitStage = ref<HTMLElement | null>(null)
-const orbitDust = ref<HTMLCanvasElement | null>(null)
+const orbitCanvas = ref<HTMLCanvasElement | null>(null)
 const orbitActive = ref('')
-const orbitRadii = [50, 75, 100]
-let orbitDrag: { id: number; x: number; start: number } | null = null
+const orbitRadii = [.51, .77, 1]
+const orbitPhases = [.32, 1.4, .8]
+const fullTurn = Math.PI * 2
 let orbitAngle = 0
+let orbitInclination = 0
+let orbitMomentum = 0
 let orbitMoved = false
-let paintOrbit = () => {}
+let orbitPointer: { x: number; y: number } | null = null
+let orbitDrag: { id: number; x: number; y: number; angle: number; inclination: number; lastX: number; lastTime: number; speed: number } | null = null
+let wakeOrbit = () => {}
 
 function startOrbitDrag(event: PointerEvent) {
   if (event.button !== 0 || !event.isPrimary) return
   orbitMoved = false
-  orbitDrag = { id: event.pointerId, x: event.clientX, start: orbitAngle }
+  orbitMomentum = 0
+  orbitDrag = {
+    id: event.pointerId, x: event.clientX, y: event.clientY, angle: orbitAngle, inclination: orbitInclination,
+    lastX: event.clientX, lastTime: event.timeStamp, speed: 0,
+  }
 }
 function moveOrbitDrag(event: PointerEvent) {
-  if (!orbitDrag || event.pointerId !== orbitDrag.id || !orbitStage.value) return
-  const dx = event.clientX - orbitDrag.x
-  if (!orbitMoved && Math.abs(dx) < 5) return
-  orbitActive.value = ''
-  if (!orbitMoved) orbitStage.value.setPointerCapture(event.pointerId)
-  orbitMoved = true
-  orbitAngle = orbitDrag.start + dx * 5 / Math.min(orbitStage.value.clientWidth, 920)
-  paintOrbit()
+  const stage = orbitStage.value
+  if (!stage || !event.isPrimary) return
+  const bounds = stage.getBoundingClientRect()
+  if (event.pointerType !== 'touch' || orbitDrag?.id === event.pointerId) {
+    orbitPointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+    wakeOrbit()
+  }
+  const drag = orbitDrag
+  if (!drag || drag.id !== event.pointerId) return
+  const dx = event.clientX - drag.x
+  const dy = event.clientY - drag.y
+  if (!orbitMoved) {
+    const distance = event.pointerType === 'touch' ? Math.abs(dx) : Math.hypot(dx, dy)
+    if (distance < 6) return
+    orbitActive.value = ''
+    stage.setPointerCapture(event.pointerId)
+    orbitMoved = true
+  }
+  const radiansPerPixel = 3.6 / Math.min(bounds.width, 960)
+  const elapsed = Math.max(8, event.timeStamp - drag.lastTime)
+  drag.speed = (event.clientX - drag.lastX) * radiansPerPixel / elapsed
+  drag.lastX = event.clientX
+  drag.lastTime = event.timeStamp
+  orbitAngle = drag.angle + dx * radiansPerPixel
+  orbitInclination = Math.max(-.3, Math.min(.42, drag.inclination + dy / 410))
 }
 function stopOrbitDrag(event: PointerEvent) {
-  if (orbitDrag?.id === event.pointerId) orbitDrag = null
+  if (!orbitDrag || orbitDrag.id !== event.pointerId) return
+  if (orbitMoved && event.type === 'pointerup' && event.timeStamp - orbitDrag.lastTime < 85) {
+    orbitMomentum = Math.max(-.0038, Math.min(.0038, orbitDrag.speed * .65))
+  }
+  if (event.pointerType === 'touch' || event.type === 'pointercancel') orbitPointer = null
+  orbitDrag = null
+  wakeOrbit()
+}
+function leaveOrbit() {
+  orbitPointer = null
+  if (orbitDrag && !orbitMoved) orbitDrag = null
+  wakeOrbit()
 }
 function hoverOrbitNode(event: PointerEvent, brand: string) {
   if (event.pointerType === 'mouse' && !orbitDrag) orbitActive.value = brand
@@ -610,74 +642,229 @@ function openOrbitNode(event: MouseEvent, brand: string) {
   orbitActive.value = orbitActive.value === brand && toggle ? '' : brand
 }
 
-// Draw the dust just once, then project the moving nodes along the same three ellipses.
+// Sample the Shiyu mark once so the same particles can gather and disperse.
+function sampleOrbitMark() {
+  const mask = document.createElement('canvas')
+  mask.width = mask.height = 148
+  const context = mask.getContext('2d', { willReadFrequently: true })
+  if (!context) return []
+  context.lineWidth = 13
+  context.lineCap = 'round'
+  context.stroke(new Path2D('M21 131h69a40 40 0 0 0 0-80H53a19 19 0 0 1 0-38h64'))
+  context.beginPath()
+  context.arc(130, 13, 8, 0, fullTurn)
+  context.fill()
+  const pixels = context.getImageData(0, 0, 148, 148).data
+  const points = []
+  for (let y = 0; y < 148; y++) {
+    for (let x = 0; x < 148; x++) {
+      if (pixels[(y * 148 + x) * 4 + 3] < 150 || Math.random() < .21) continue
+      points.push({ x: (x + Math.random() - 74) / 148, y: (y + Math.random() - 74) / 148, angle: Math.random() * fullTurn, seed: Math.random() })
+    }
+  }
+  return points
+}
+
 watch(orbitStage, (stage, _, cleanup) => {
-  if (!stage || typeof ResizeObserver === 'undefined' || typeof IntersectionObserver === 'undefined') return
-  const plane = stage.querySelector<HTMLElement>('.orbit-plane')!
-  const dust = orbitDust.value?.getContext('2d')
-  if (dust) {
-    dust.fillStyle = '#3685eb'
-    for (let i = 0; i < 5600; i++) {
-      const a = Math.random() * Math.PI * 2
-      const r = 380 + Math.pow(Math.random(), 3) * 210 - Math.random() * 80 + 35 * Math.sin(a * 2)
-      const size = 0.6 + Math.random() * 1.8
-      dust.globalAlpha = Math.random() * .72
-      dust.fillRect(600 + r * Math.cos(a), 600 + r * Math.sin(a), size, size)
-    }
-  }
-  let frame = 0, previous = 0, visible = false
+  if (!stage || !orbitCanvas.value) return
+  const canvas = orbitCanvas.value
+  const context = canvas.getContext('2d')
+  const mark = sampleOrbitMark()
+  const dust = Array.from({ length: 4400 }, (_, index) => {
+    const angle = Math.random() * fullTurn
+    const radius = orbitRadii[index % orbitRadii.length] + (Math.random() - Math.random()) * .29
+    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, height: (Math.random() - .5) * .15, seed: Math.random() }
+  })
+  const nodes = stage.getElementsByTagName('button')
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-  const nodes = plane.getElementsByTagName('button')
-  let width = 0, height = 0
-  paintOrbit = () => {
+  const palette = { dust: '#3f80d9', ring: '#3975c0', spark: '#86c8ff', mark: '#297ce1' }
+  let frame = 0
+  let previous = 0
+  let elapsed = 0
+  let visible = false
+  let width = 0
+  let height = 0
+  let scatter = 0
+  let pointerX = 0
+  let pointerY = 0
+  let pitch = .56
+  let roll = .16
+
+  function draw(delta: number) {
+    if (!width || !height) return
+    const desktop = window.innerWidth >= 1024
+    const centerX = width * (desktop ? .665 : .5)
+    const centerY = height * (desktop ? .53 : .48)
+    const radius = desktop ? Math.min(width * .33, 580) : Math.min(width * .41, 335)
+    const viewPitch = Math.sin(pitch) * (desktop ? 1 : 1.1)
+    const viewDepth = Math.cos(pitch) * (desktop ? .24 : .13)
+    const cosRoll = Math.cos(roll)
+    const sinRoll = Math.sin(roll)
+    const logoSize = radius * (desktop ? .31 : .72)
+    const moving = !motionPaused.value && !reduced.matches
+    const dark = isDark.value
+
+    // Rings, dust and clickable nodes share this camera and stay aligned while dragging.
+    function project(x: number, y: number, elevation = 0) {
+      const size = 1 / (1 - y * viewDepth)
+      const vertical = y * viewPitch + elevation
+      return {
+        x: centerX + (x * cosRoll - vertical * sinRoll) * radius * size,
+        y: centerY + (x * sinRoll + vertical * cosRoll) * radius * size,
+        size,
+      }
+    }
     for (let i = 0; i < nodes.length; i++) {
-      const ring = i % 3
-      const count = Math.ceil((nodes.length - ring) / 3)
-      const a = orbitAngle + [.24, 1.29, .76][ring] + Math.floor(i / 3) * 2 * Math.PI / count
-      const radius = orbitRadii[ring] / 200
-      const x = width * radius * Math.cos(a)
-      const y = height * radius * Math.sin(a)
-      const scale = .88 + .12 * Math.sin(a)
+      const ring = i % orbitRadii.length
+      const count = Math.ceil((nodes.length - ring) / orbitRadii.length)
+      const a = orbitAngle * (1 - ring * .19) + orbitPhases[ring] + Math.floor(i / orbitRadii.length) * fullTurn / count
+      const depth = Math.sin(a)
+      const point = project(Math.cos(a) * orbitRadii[ring], depth * orbitRadii[ring])
       const node = nodes[i]
-      node.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) rotate(-7deg) scale(${scale})`
-      node.classList.toggle('orbit-right', x > width * .22)
-      node.classList.toggle('orbit-left', x < -width * .22)
-      node.classList.toggle('orbit-bottom', y > height * .15)
+      node.style.transform = 'translate(' + point.x + 'px,' + point.y + 'px) translate(-50%,-50%) scale(' + Math.max(.69, Math.min(1.12, point.size * .94)) + ')'
+      node.style.setProperty('--orbit-depth', String(.70 + .30 * (depth + 1) / 2))
+      node.style.setProperty('--orbit-layer', String(2 + Math.round((depth + 1) * 10)))
+      node.classList.toggle('orbit-right', point.x > width * .76)
+      node.classList.toggle('orbit-left', point.x < width * .26)
+      node.classList.toggle('orbit-bottom', point.y > height * .63)
     }
+    if (!context) return
+    context.clearRect(0, 0, width, height)
+    context.strokeStyle = dark ? palette.spark : palette.ring
+    context.lineWidth = .85
+    for (const r of orbitRadii) {
+      for (let side = 0; side < 2; side++) {
+        context.beginPath()
+        for (let i = 0; i <= 72; i++) {
+          const angle = side * Math.PI + i * Math.PI / 72
+          const point = project(Math.cos(angle) * r, Math.sin(angle) * r)
+          if (i === 0) context.moveTo(point.x, point.y)
+          else context.lineTo(point.x, point.y)
+        }
+        context.globalAlpha = side === 0 ? .36 : .16
+        context.stroke()
+      }
+    }
+    context.beginPath()
+    for (let i = 0; i < 96; i++) {
+      const a = i * fullTurn / 96
+      const x = Math.cos(a), y = Math.sin(a)
+      const start = project(x * 1.022, y * 1.022)
+      const end = project(x * (i % 4 ? 1.033 : 1.052), y * (i % 4 ? 1.033 : 1.052))
+      context.moveTo(start.x, start.y)
+      context.lineTo(end.x, end.y)
+    }
+    context.globalAlpha = .26
+    context.stroke()
+
+    const dustAngle = orbitAngle * .61
+    const cosDust = Math.cos(dustAngle), sinDust = Math.sin(dustAngle)
+    const dustCount = width < 640 ? 1900 : dust.length
+    let lastSpark = false
+    context.fillStyle = palette.dust
+    for (let i = 0; i < dustCount; i++) {
+      const star = dust[i]
+      const x = star.x * cosDust - star.y * sinDust
+      const y = star.x * sinDust + star.y * cosDust
+      const point = project(x, y, star.height)
+      const spark = star.seed > .93
+      if (spark !== lastSpark) context.fillStyle = spark && dark ? palette.spark : palette.dust
+      lastSpark = spark
+      context.globalAlpha = (spark ? .64 : .19 + star.seed * .28) * (.68 + y * .24) * (dark ? 1 : .78)
+      const size = (.52 + star.seed * (spark ? 1.1 : .6)) * point.size
+      context.fillRect(point.x, point.y, size, size)
+    }
+
+    const markX = centerX
+    const markY = centerY - logoSize * .04
+    const activePointer = moving && orbitPointer && Math.hypot(orbitPointer.x - markX, orbitPointer.y - markY) < logoSize * .83
+    if (activePointer && orbitPointer) {
+      pointerX = orbitPointer.x
+      pointerY = orbitPointer.y
+    }
+    const ease = Math.min(1, delta / (activePointer ? 72 : 215))
+    scatter += (Number(!!activePointer) - scatter) * ease
+    if (!moving) scatter = 0
+    const gather = moving ? (1 - Math.min(1, elapsed / 860)) ** 2 : 0
+    const sweep = (elapsed % 5600) / 5600 * 1.65 - .82
+    const scatterRadius = logoSize * .59
+    context.fillStyle = dark ? palette.spark : palette.mark
+    for (let i = 0; i < mark.length; i += width < 640 ? 2 : 1) {
+      const pixel = mark[i]
+      let x = markX + pixel.x * logoSize
+      let y = markY + pixel.y * logoSize
+      const dx = x - pointerX, dy = y - pointerY
+      const distance = Math.hypot(dx, dy)
+      const force = scatter * Math.max(0, 1 - distance / scatterRadius) ** 1.65
+      const burst = logoSize * (force * (.20 + pixel.seed * .55) + gather * pixel.seed * .68)
+      x += (force && distance > .1 ? dx / distance : Math.cos(pixel.angle)) * burst
+      y += (force && distance > .1 ? dy / distance : Math.sin(pixel.angle)) * burst
+      const shine = Math.max(0, 1 - Math.abs(pixel.x - sweep + pixel.y * .24) * 6)
+      context.globalAlpha = Math.min(1, (.50 + pixel.seed * .46 + shine * .34) * (1 - force * .43))
+      const size = (desktop ? .83 : .72) + pixel.seed * (desktop ? .63 : .43) + shine * .23
+      context.fillRect(x, y, size, size)
+    }
+    context.globalAlpha = 1
   }
+
   function animate(now: number) {
-    frame = 0
-    if (!visible || orbitActive.value || motionPaused.value || reduced.matches) return
-    if (!orbitDrag && now - previous >= 30) {
-      orbitAngle += Math.min(50, now - previous) * .0001
-      previous = now
-      paintOrbit()
+    if (previous && now - previous < 28) {
+      frame = requestAnimationFrame(animate)
+      return
     }
-    frame = requestAnimationFrame(animate)
+    frame = 0
+    const delta = previous ? Math.min(now - previous, 55) : 32
+    const moving = !reduced.matches && !motionPaused.value
+    if (moving && visible) {
+      elapsed += delta
+      if (!orbitDrag && !orbitActive.value) {
+        orbitAngle += delta * (.00016 + orbitMomentum)
+        orbitMomentum *= Math.exp(-delta / 460)
+      }
+    }
+    const targetPitch = .53 + orbitInclination + (moving ? Math.sin(elapsed / 6400) * .055 : 0)
+    const targetRoll = .14 + Math.sin(orbitAngle * .48) * .16
+    pitch += (targetPitch - pitch) * (moving ? .18 : 1)
+    roll += (targetRoll - roll) * (moving ? .16 : 1)
+    draw(delta)
+    previous = moving && visible ? now : 0
+    if (previous) wakeOrbit()
   }
-  function resumeOrbit() {
-    if (!frame) frame = requestAnimationFrame(animate)
+  wakeOrbit = () => {
+    if (!frame && visible) frame = requestAnimationFrame(animate)
   }
   const resize = new ResizeObserver(() => {
-    width = plane.clientWidth
-    height = plane.clientHeight
-    paintOrbit()
+    width = stage.clientWidth
+    height = stage.clientHeight
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.65)
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+    context?.setTransform(ratio, 0, 0, ratio, 0, 0)
+    draw(1000)
   })
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
-    resumeOrbit()
+    if (visible) wakeOrbit()
+    else {
+      cancelAnimationFrame(frame)
+      frame = 0
+      previous = 0
+      orbitPointer = null
+    }
   })
+  resize.observe(stage)
   visibility.observe(stage)
-  resize.observe(plane)
-  reduced.addEventListener('change', resumeOrbit)
-  const stop = watch([motionPaused, orbitActive, orbitPlatforms], () => { paintOrbit(); resumeOrbit() }, { flush: 'post' })
+  reduced.addEventListener('change', wakeOrbit)
+  const stop = watch([isDark, motionPaused, orbitPlatforms], () => { draw(32); wakeOrbit() }, { flush: 'post' })
   cleanup(() => {
     stop()
-    visibility.disconnect()
     resize.disconnect()
-    reduced.removeEventListener('change', resumeOrbit)
+    visibility.disconnect()
+    reduced.removeEventListener('change', wakeOrbit)
     cancelAnimationFrame(frame)
-    paintOrbit = () => {}
+    wakeOrbit = () => {}
+    orbitDrag = null
+    orbitPointer = null
   })
 }, { flush: 'post' })
 
@@ -774,10 +961,17 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 .home-hero, .scene { position: relative; isolation: isolate; }
 .home-hero { text-align: center; padding: clamp(24px, 4vh, 40px) 0 72px; }
 .sky::before, .scene::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; mask-size: cover; mask-position: center; }
-.sky::before { top: -56px; height: 736px; opacity: .22; background: radial-gradient(ellipse at center top, var(--home-accent) 0%, transparent 75%); }
-.hero-emblem { margin: 0 auto 5px; width: 136px; height: 94px; display: grid; place-items: center; }
+.sky::before {
+  top: -56px;
+  height: max(920px, 92%);
+  opacity: .29;
+  mask-size: max(125%, 820px) 100%;
+  mask-repeat: no-repeat;
+  background: radial-gradient(ellipse 78% 70% at 50% 22%, var(--home-accent), transparent 85%);
+}
+.hero-emblem { margin: 0 auto 5px; width: 192px; height: 133px; display: grid; place-items: center; }
 .hero-emblem svg { width: 100%; height: 100%; overflow: visible; }
-.hero-custom-logo { width: 78px; height: 78px; object-fit: contain; animation: brand-breathe 4.8s ease-in-out infinite; }
+.hero-custom-logo { width: 108px; height: 108px; object-fit: contain; animation: brand-breathe 4.8s ease-in-out infinite; }
 .emblem-orbit, .emblem-tick { stroke: var(--home-line); stroke-width: 1; }
 .emblem-primary { stroke: var(--home-ink); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 470; animation: emblem-draw 1000ms 100ms both; }
 .emblem-secondary { stroke: var(--home-ink); stroke-opacity: .28; stroke-width: 2; stroke-linecap: round; }
@@ -798,6 +992,34 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 .secondary { background: var(--panel); border: 1px solid var(--home-line); }
 .hero-actions .secondary { padding: 0 9px 0 21px; }
 .secondary > span { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--home-line); border-radius: 50%; transform: rotate(-45deg); }
+@property --home-cta-angle { syntax: '<angle>'; inherits: false; initial-value: 35deg; }
+.hero-actions .hero-btn { position: relative; isolation: isolate; }
+.hero-actions .primary {
+  border: 1.5px solid transparent;
+  background: linear-gradient(var(--home-ink), var(--home-ink)) padding-box,
+    conic-gradient(from var(--home-cta-angle, 35deg), #4f96ff, #b9dcff 64deg, #547bc054 124deg 203deg,
+      #60a7ff 256deg, #d2e6ff 292deg, #4f96ff) border-box;
+  animation: home-cta-outline 7s linear infinite;
+}
+.hero-actions .secondary { overflow: hidden; transition: border-color .26s, box-shadow .26s, transform .22s; }
+.hero-actions .secondary::before {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 12%;
+  width: 72px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--home-accent) 19%, var(--panel));
+  content: '';
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform .48s cubic-bezier(.2, .7, .2, 1);
+}
+.hero-actions .secondary > span { transition: border-color .24s, background-color .24s, rotate .32s; }
+.hero-actions .secondary:is(:hover, :focus-visible) { border-color: color-mix(in srgb, var(--home-accent) 66%, var(--home-line)); }
+.hero-actions .secondary:is(:hover, :focus-visible)::before { transform: translate(-50%, -50%) scale(10); }
+.hero-actions .secondary:is(:hover, :focus-visible) > span { border-color: var(--home-accent); background: var(--panel); rotate: 45deg; }
+@keyframes home-cta-outline { from { --home-cta-angle: 35deg; } to { --home-cta-angle: 395deg; } }
 .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 18px -11px var(--home-accent), inset 0 0 12px #468aff50; }
 .hero-btn:active { transform: scale(.98); }
 .sample-frame { --tilt: 12deg; margin: 48px auto 0; max-width: 896px; perspective: 1250px; text-align: left; }
@@ -838,17 +1060,24 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 .model-orbit { position: relative; isolation: isolate; overflow: clip; padding-top: 80px; }
 .orbit-intro { position: relative; z-index: 2; pointer-events: none; text-align: center; }
 .orbit-intro .lead { max-width: 34em; margin: 16px auto 0; text-wrap: balance; }
-.orbit-stage { position: relative; height: 480px; touch-action: pan-y; cursor: grab; user-select: none; background: radial-gradient(ellipse 47% 42% at 50% 50%, color-mix(in srgb, var(--home-accent) 10%, transparent), transparent); }
+.orbit-stage {
+  position: relative;
+  height: 480px;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  --orbit-center: 50%;
+  background: radial-gradient(ellipse 54% 60% at var(--orbit-center) 70%,
+    color-mix(in srgb, var(--home-accent) 13%, transparent), transparent 80%),
+    radial-gradient(ellipse 75% 53% at var(--orbit-center) 100%,
+      color-mix(in srgb, var(--home-accent) 10%, transparent), transparent 82%);
+}
 .orbit-stage:active { cursor: grabbing; }
-.orbit-plane { position: absolute; top: 50%; left: 50%; width: min(81%, 530px); height: min(76vw, 372px); transform: translate(-50%, -50%) rotate(7deg); pointer-events: none; }
-.orbit-plane canvas { position: absolute; inset: -9%; width: 118%; height: 118%; }
-.orbit-plane i, .orbit-symbol { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-.orbit-plane i { border: 1px solid color-mix(in srgb, var(--home-accent) 23%, transparent); border-radius: 50%; }
-.orbit-plane i:nth-of-type(3) { outline: 1px dashed color-mix(in srgb, var(--home-accent) 15%, transparent); outline-offset: 9px; }
-.orbit-symbol { width: 22%; max-height: 34%; color: var(--home-accent); transform: translate(-50%, -50%) rotate(-7deg); }
-.orbit-node { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid var(--home-line); border-radius: 31%; background: var(--panel); color: var(--home-ink); box-shadow: inset 0 1px 0 #ffffff21, 0 8px 24px -12px var(--home-accent); pointer-events: auto; cursor: pointer; transition: box-shadow .2s, border-color .2s; }
+.orbit-plane, .orbit-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.orbit-canvas { display: block; }
+.orbit-node { position: absolute; left: 0; top: 0; z-index: var(--orbit-layer, 1); opacity: var(--orbit-depth, 0); display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid color-mix(in srgb, var(--home-accent) 28%, var(--home-line)); border-radius: 31%; background: color-mix(in srgb, var(--panel) 83%, var(--home-accent)); color: var(--home-ink); box-shadow: inset 0 1px 0 #ffffff22, 0 8px 26px -13px var(--home-accent); pointer-events: auto; cursor: pointer; transition: box-shadow .2s, border-color .2s; }
 .orbit-node :deep(svg), .orbit-node :deep(img) { width: 48%; height: auto; pointer-events: none; }
-.orbit-node[aria-expanded="true"], .orbit-node:focus-visible { z-index: 3; border-color: var(--home-accent); box-shadow: 0 0 24px color-mix(in srgb, var(--home-accent) 24%, transparent); }
+.orbit-node[aria-expanded="true"], .orbit-node:focus-visible { z-index: 30; opacity: 1; border-color: var(--home-accent); box-shadow: 0 0 24px color-mix(in srgb, var(--home-accent) 34%, transparent); }
 .orbit-name { position: absolute; top: calc(100% + 5px); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .orbit-info { position: absolute; top: calc(100% + 30px); left: 50%; transform: translateX(-50%); display: grid; width: max-content; max-width: min(220px, 54vw); padding: 12px 15px; gap: 5px; border: 1px solid var(--home-line); border-radius: 14px; text-align: left; color: var(--home-ink); background: var(--panel); box-shadow: 0 14px 34px -15px #0004; font: 13px/1.45 var(--mono); overflow-wrap: anywhere; pointer-events: none; }
 .orbit-left .orbit-info { left: 0; transform: none; }
@@ -866,8 +1095,7 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
   .orbit-intro > div { max-width: min(35vw, 448px); }
   .orbit-intro h2 span { display: block; }
   .orbit-intro .lead { max-width: min(30vw, 384px); margin-left: 0; text-wrap: pretty; }
-  .orbit-stage { position: absolute; inset: 0; height: auto; background-position: center; background-image: radial-gradient(ellipse 42% 48% at 66.5% 50%, color-mix(in srgb, var(--home-accent) 12%, transparent), transparent); }
-  .orbit-plane { left: 66.5%; width: min(57%, 890px); height: min(36vw, 460px); }
+  .orbit-stage { --orbit-center: 68%; position: absolute; inset: 0; height: auto; }
 }
 
 /* Model examples and Agent conversation */
@@ -1028,6 +1256,8 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
   .home-nav { padding-inline: 5px; }
   .home-brand { gap: 6px; font-size: 16px; }
   .home-brand-mark { width: 26px; height: 26px; }
+  .hero-emblem { width: 164px; height: 114px; }
+  .hero-custom-logo { width: 96px; height: 96px; }
   .home-nav-actions { gap: 0; }
   .home-nav-actions :deep(.relative > button) { padding-inline: 4px; }
   .home-user-initial, .brand-home:not(.compact-home) .home-nav-console { display: none; }
