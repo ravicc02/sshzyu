@@ -93,6 +93,10 @@ deploy/docker-compose.override.yml
 .gocache/
 vite.config.js
 docs/*
+!docs/package.json
+!docs/package-lock.json
+!docs/public/
+!docs/public/**
 !docs/代理分售设计.md
 !docs/agent-resource-safety.md
 !docs/moego-json-batching.md

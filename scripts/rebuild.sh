@@ -23,6 +23,10 @@ node "$ROOT/scripts/build-online-equivalent.mjs"
 echo "== 4/4 装配到 ui/ =="
 node "$ROOT/scripts/assemble-ui.mjs"
 
+echo "== 5/5 构建文档站（VitePress） =="
+if [ ! -x "$ROOT/docs/node_modules/.bin/vitepress" ]; then npm --prefix "$ROOT/docs" ci; fi
+npm --prefix "$ROOT/docs" run build
+
 echo "== 校验 =="
 node "$ROOT/scripts/check-chunks.mjs"
 

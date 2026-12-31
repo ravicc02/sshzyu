@@ -19,10 +19,34 @@ from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED = (
-    "index.html", "content.md", "docs-category.css",
-    "image/index.html", "image/content.md", "video/index.html", "video/content.md",
+# The public site is the VitePress build of docs/ (6 groups, 24 pages in
+# .vitepress/config.mts). Staging must build it: copying the tracked source
+# tree verbatim serves the legacy static index.html instead of the new site.
+PAGES = (
+    "index.md", "guide/pricing.md", "guide/faq.md",
+    "guide/auth.md", "guide/errors.md",
+    "image/index.md", "video/index.md", "guide/media.md",
+    "api/clients/index.md", "guide/agents.md", "guide/vision.md", "skills/index.md",
+    "guide/keys.md", "guide/billing.md",
+    "ref/chat.md", "ref/responses.md", "ref/messages.md", "ref/gemini.md",
+    "ref/embeddings.md", "ref/images.md", "ref/videos.md", "ref/voice.md",
+    "ref/search.md", "ref/models.md",
+)
+SOURCE_REQUIRED = PAGES + (
+    ".vitepress/config.mts", "package.json", "package-lock.json",
     "install/sshzyu-media.zip",
+    "legal/admin-compliance.zh.md", "legal/admin-compliance.en.md",
+)
+# Legacy raw files kept at their old URLs alongside the built site.
+LEGACY = (
+    "content.md", "docs-category.css", "image/content.md", "video/content.md",
+    "legal/admin-compliance.zh.md", "legal/admin-compliance.en.md",
+    "install/sshzyu-media.zip",
+)
+REQUIRED = (
+    "index.html", "404.html", "guide/auth.html", "ref/chat.html",
+    "image/index.html", "video/index.html",
+    "content.md", "install/sshzyu-media.zip",
 )
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "us-server"]
 
@@ -111,13 +135,18 @@ def local_reference(root, source, value):
         raise ValueError(f"{source.name}: link escapes docs: {value}")
     if target.is_dir():
         target /= "index.html"
+    elif not target.is_file() and not target.suffix:
+        # VitePress cleanUrls: /docs/guide/auth serves guide/auth.html.
+        for candidate in (target.with_suffix(".html"), target / "index.html"):
+            if candidate.is_file():
+                return candidate
     return target
 
 
-def check(root, names):
+def check(root, names, required=REQUIRED):
     root = Path(root)
     files = set(names)
-    for name in REQUIRED:
+    for name in required:
         if name not in files:
             raise ValueError(f"Required docs file is not tracked: {name}")
     for name in files:
@@ -159,11 +188,38 @@ def check(root, names):
     return {"files": len(files), "links_checked": links}
 
 
+def check_source():
+    names = tracked_docs()
+    missing = [name for name in SOURCE_REQUIRED if name not in names]
+    if missing:
+        raise ValueError(f"Required docs source is not tracked: {missing[0]}")
+    for name in names:
+        path = ROOT / "docs" / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Not a regular documentation file: {name}")
+    return {"files": len(names), "pages": len(PAGES)}
+
+
+def build_docs():
+    docs = ROOT / "docs"
+    npm = shutil.which("npm")
+    if not npm:
+        raise ValueError("npm is required to build the VitePress documentation site")
+    if not (docs / "node_modules" / ".bin" / "vitepress").exists():
+        subprocess.run([npm, "ci"], cwd=docs, check=True)
+    subprocess.run([npm, "run", "build"], cwd=docs, check=True)
+    dist = docs / ".vitepress" / "dist"
+    if not (dist / "index.html").is_file():
+        raise ValueError("VitePress build did not produce .vitepress/dist/index.html")
+    return dist
+
+
 def stage(output):
     if git("status", "--porcelain=v1", "--untracked-files=no", "--", "docs").strip():
         raise ValueError("Commit docs changes before staging a deployment")
-    names = tracked_docs()
-    summary = check(ROOT / "docs", names)
+    tracked = tracked_docs()
+    check_source()
+    dist = build_docs()
     sha = git("rev-parse", "HEAD").decode().strip()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     release = f"{stamp}-{sha[:12]}-{uuid.uuid4().hex[:8]}"
@@ -171,13 +227,19 @@ def stage(output):
     if output.exists() and any(output.iterdir()):
         raise ValueError("Staging output must be an empty directory")
     output.mkdir(parents=True, exist_ok=True)
+    built = sorted(
+        path.relative_to(dist).as_posix()
+        for path in dist.rglob("*") if path.is_file() and not path.is_symlink()
+    )
+    names = sorted(set(built) | {name for name in LEGACY if name in tracked})
     files = []
-    for name in sorted(names):
+    for name in names:
+        source = dist / name if name in built else ROOT / "docs" / name
         target = output / "docs" / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / "docs" / name, target)
+        shutil.copyfile(source, target)
         files.append({"path": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest()})
-    check(output / "docs", names)
+    summary = check(output / "docs", names)
     if git("status", "--porcelain=v1", "--untracked-files=no", "--", "docs").strip() or git("rev-parse", "HEAD").decode().strip() != sha:
         raise ValueError("Source changed while staging docs; prepare a fresh deployment")
     manifest = {"release": release, "source_sha": sha, "docs_tree": git("rev-parse", "HEAD:docs").decode().strip(), "file_count": summary["files"], "links_checked": summary["links_checked"], "files": files}
@@ -281,7 +343,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "check":
-            print(json.dumps(check(ROOT / "docs", tracked_docs())))
+            print(json.dumps(check_source()))
         elif args.command == "stage":
             stage(args.output)
         elif args.command == "verify":

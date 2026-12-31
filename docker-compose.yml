@@ -32,7 +32,8 @@ services:
       - "127.0.0.1:8081:80"
     volumes:
       - ./ui:/opt/sshzyu-ui:ro
-      - ./docs:/opt/sshzyu-docs:ro
+      # VitePress 构建产物（scripts/rebuild.sh 或 npm --prefix docs run build 生成）
+      - ./docs/.vitepress/dist:/opt/sshzyu-docs:ro
       # 生图工作室静态产物（仓库内嵌，直接可用）
       - ./playground:/opt/imageplayground:ro
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro

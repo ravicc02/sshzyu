@@ -44,21 +44,33 @@ class DocsReleaseTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "repo"
         self.root.mkdir()
-        for name in docs.REQUIRED:
+        for name in set(docs.SOURCE_REQUIRED) | set(docs.LEGACY):
             path = self.root / "docs" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("test docs\n", encoding="utf-8")
-        for name in ("index.html", "image/index.html", "video/index.html"):
-            (self.root / "docs" / name).write_text(
-                '<link href="/docs/docs-category.css"><a href="/docs/image/">Image</a>'
-                '<script>fetch("content.md")</script>', encoding="utf-8"
-            )
         self.run_git("init", "-q")
         self.run_git("add", "docs")
         self.run_git("-c", "user.name=Docs Tests", "-c", "user.email=docs-tests@example.invalid", "commit", "-qm", "docs fixture")
         self.root_patch = patch.object(docs, "ROOT", self.root)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
+        self.build_patch = patch.object(docs, "build_docs", self.fake_build)
+        self.build_patch.start()
+        self.addCleanup(self.build_patch.stop)
+
+    def fake_build(self):
+        dist = self.root / "docs/.vitepress/dist"
+        for name in docs.REQUIRED:
+            if name in docs.LEGACY:
+                continue
+            path = dist / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fetch = '<script>fetch("content.md");fetch("image/content.md")</script>' if name == "index.html" else ""
+            path.write_text(
+                '<link href="/docs/docs-category.css"><a href="/docs/guide/auth">Auth</a>' + fetch,
+                encoding="utf-8",
+            )
+        return dist
 
     def run_git(self, *args):
         subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True)
@@ -68,33 +80,42 @@ class DocsReleaseTests(unittest.TestCase):
             return docs.stage(Path(self.temp.name) / "stage")
 
     def test_missing_video_page_blocks_release(self):
-        names = docs.tracked_docs()
-        (self.root / "docs/video/index.html").unlink()
+        (self.root / "docs/video/index.md").unlink()
         with self.assertRaisesRegex(ValueError, "Not a regular"):
-            docs.check(self.root / "docs", names)
+            docs.check_source()
+
+    def test_source_check_counts_sidebar_pages(self):
+        self.assertEqual(docs.check_source()["pages"], 24)
+
+    def bundle_dir(self):
+        bundle = self.stage() / "docs"
+        return bundle, [f["path"] for f in docs.load_manifest(bundle.parent)["files"]]
 
     def test_reference_to_untracked_asset_is_rejected_even_if_present(self):
-        (self.root / "docs/untracked.png").write_bytes(b"local-only")
-        (self.root / "docs/content.md").write_text("![image](untracked.png)", encoding="utf-8")
+        bundle, names = self.bundle_dir()
+        (bundle / "untracked.png").write_bytes(b"local-only")
+        (bundle / "content.md").write_text("![image](untracked.png)", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "untracked reference"):
-            docs.check(self.root / "docs", docs.tracked_docs())
+            docs.check(bundle, names)
 
     def test_encoded_reference_cannot_escape_document_root(self):
-        (self.root / "docs/content.md").write_text("[file](%2e%2e/outside.md)", encoding="utf-8")
+        bundle, names = self.bundle_dir()
+        (bundle / "content.md").write_text("[file](%2e%2e/outside.md)", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "escapes docs"):
-            docs.check(self.root / "docs", docs.tracked_docs())
+            docs.check(bundle, names)
 
     def test_fetched_markdown_is_checked(self):
-        (self.root / "docs/image/content.md").write_text("![missing](../iamge/missing.png)", encoding="utf-8")
+        bundle, names = self.bundle_dir()
+        (bundle / "image/content.md").write_text("![missing](../iamge/missing.png)", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "untracked reference"):
-            docs.check(self.root / "docs", docs.tracked_docs())
+            docs.check(bundle, names)
 
     def test_stage_excludes_untracked_local_files(self):
         (self.root / "docs/.env").write_text("local-only-placeholder", encoding="utf-8")
         bundle = self.stage()
         self.assertFalse((bundle / "docs/.env").exists())
         manifest = docs.load_manifest(bundle)
-        self.assertEqual(len(manifest["files"]), len(docs.REQUIRED))
+        self.assertEqual(len(manifest["files"]), len(set(docs.REQUIRED) | set(docs.LEGACY)))
         self.assertTrue(manifest["docs_tree"])
 
     def test_uncommitted_docs_block_staging(self):
@@ -106,7 +127,7 @@ class DocsReleaseTests(unittest.TestCase):
         bundle = self.stage()
         with site(bundle / "docs") as base, redirect_stdout(io.StringIO()):
             result = docs.verify(bundle, base)
-        self.assertEqual(result["files_verified"], len(docs.REQUIRED))
+        self.assertEqual(result["files_verified"], len(set(docs.REQUIRED) | set(docs.LEGACY)))
         self.assertTrue((bundle / "verification-preview.json").is_file())
 
     def test_http_200_with_old_content_is_not_success(self):

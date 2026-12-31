@@ -157,7 +157,7 @@ rsync -a --partial --info=progress2 ui/current/ "us-server:/opt/sshzyu-ui/releas
 
 ### 3.2 修改文档站（docs/）
 
-`docs/` 是 nginx 直接读取的公开静态文件，无需编译。
+`docs/` 是 VitePress 源码（6 组 24 页）；线上 nginx 读取构建产物，`scripts/docs-release.py` 发布时先构建再暂存 `docs/.vitepress/dist/`。直接拷贝源码上线会继续 serving 旧静态页。
 线上目录为 `/opt/sshzyu-docs/`。主站 UI、后端与文档分别发布。
 **升级主站版本不会同步文档。** 完整流程见 `deploy/docs/README.md`。
 

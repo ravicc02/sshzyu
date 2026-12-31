@@ -2,7 +2,7 @@
 
 ## 发布范围
 
-`docs/` 是公开文档站的源文件。nginx 将它直接映射到 `/docs/`，无需编译。
+`docs/` 是公开文档站的 VitePress 源文件（6 组 24 页，导航在 `docs/.vitepress/config.mts`）。线上 nginx 读取的是构建产物目录 `/opt/sshzyu-docs/`，发布脚本先 `npm ci && npm run build` 再暂存 `docs/.vitepress/dist/`；直接拷贝 `docs/` 源码上线会继续 serving 旧静态页。
 主站 UI 和后端使用独立的发布包。更新主站不会更新 `/opt/sshzyu-docs/`。
 
 只在用户授权发布或部署后执行线上同步。同一次站点部署若包含文档改动，须一并发布文档。
@@ -11,16 +11,15 @@
 
 | 路径 | 内容 |
 |---|---|
-| `docs/index.html`、`docs/content.md` | API 主文档 |
-| `docs/image/` | 生图模型文档 |
-| `docs/vedio/` | 视频模型文档，保留已有 URL 拼写 |
-| `docs/docs-category.css` | 分类导航样式 |
-| `docs/iamge/` | 文档图片，保留已有路径拼写 |
+| `docs/index.md`、`docs/guide/`、`docs/ref/`、`docs/api/` | VitePress 页面源码（6 组 24 页） |
+| `docs/.vitepress/` | VitePress 配置与主题，`dist/` 为构建产物（不入仓） |
+| `docs/content.md`、`docs/docs-category.css` | 旧版原始文件，发布时保留旧 URL |
+| `docs/assets/`、`docs/public/` | 文档图片与站点图标 |
 | `docs/install/` | 下载包 |
 | `docs/legal/` | 合规文档 |
 | `deploy/docs/` | 运维流程，保留在仓库中 |
 
-发布脚本按 Git 跟踪清单完整暂存 `docs/`，包括新增子目录。
+发布脚本构建 VitePress 后暂存 `dist/` 全部文件，并保留 `content.md` 等旧 URL 原始文件与 `install/`、`legal/`。
 先检查引用资源是否已纳入 Git，再执行同步。不要只上传首页和正文。
 本地记录、凭证和临时文件放在 `records/` 等非公开目录。
 新文档及图片若被 `.gitignore` 忽略，先核对内容，再用 `git add -f -- <具体路径>` 纳入版本管理。
@@ -29,10 +28,10 @@
 
 1. 修改 `docs/`，同步对应正文、导航、图片和下载链接。
 2. 检查暂存内容，仅提交本次变更。提交信息使用 `docs(scope): ...`。
-3. 本地 Compose 将 `docs/` 直接挂载到 nginx。重新启动受影响的本地服务后，即可查看页面。
+3. 先构建文档（`bash scripts/rebuild.sh` 或 `npm --prefix docs run build`），本地 Compose 将 `docs/.vitepress/dist/` 挂载到 nginx。
 4. 本地地址为 `http://127.0.0.1:8080/docs/`，并核对 `/image/` 和 `/vedio/` 分类页。
 
-文档没有前端编译步骤。仅修改文档时，无需重建后端镜像或主站 UI。
+仅修改文档时，只需重新构建 VitePress，无需重建后端镜像或主站 UI。
 若同时修改了 `frontend/`、`image-playground/` 或服务端代码，另按对应构建链处理。
 `docs/legal/` 也被主站前端在构建时读取。修改它时，须同时重建并装配主站 UI。
 未获发布授权的开发阶段，不运行测试套件。
@@ -46,7 +45,7 @@ python -m unittest discover -s scripts/tests -p test_docs_release.py -v
 python scripts/docs-release.py check
 ```
 
-检查范围包括三个分类页、动态载入的 Markdown、样式及引用图片。
+检查范围包括 6 组 24 页源码是否齐全且已跟踪；CI 另执行 VitePress 构建。暂存时校验构建产物全部内部引用。
 新增文件漏跟踪、缺失子页面或资源引用越界时，检查失败。
 GitHub 的 `verify.yml` 也执行这两项检查。CI 只验证文件，不连接生产服务器。
 
@@ -61,7 +60,7 @@ python scripts/docs-release.py deploy
 
 脚本只连接本机 SSH 配置中的 `us-server`。它依次执行：
 
-1. 按 Git 跟踪清单创建完整暂存目录，检查链接并生成 SHA256 清单。
+1. 构建 VitePress，按构建产物加旧 URL 原始文件创建暂存目录，检查链接并生成 SHA256 清单。
 2. 用 `rsync -a --partial --info=progress2` 上传独立暂存目录。
 3. 在服务器校验暂存文件，取得文档发布锁。
 4. 完整备份当前文档目录。备份成功后，先同步资源和子页面，再原子替换首页。
@@ -103,8 +102,8 @@ python scripts/docs-release.py stage --output records/docs-publish/<本次发布
 完成脚本校验后，在浏览器中查看：
 
 - `https://sshzyu.com/docs/`
-- `https://sshzyu.com/docs/image/`
-- `https://sshzyu.com/docs/vedio/`
+- `https://sshzyu.com/docs/guide/auth`
+- `https://sshzyu.com/docs/ref/chat`
 
 确认分类导航、正文、目录及图片正常。不要创建会扣费的生图或视频任务。
 需要重新验收时，使用本次暂存目录中的清单：
