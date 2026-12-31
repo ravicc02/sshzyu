@@ -150,12 +150,12 @@
     "description": "Upstream v0.2.32: add nullable groups.image_price_8k column for 8K image pricing tier; additive only, IF NOT EXISTS."
   },
   "254_allow_8k_image_usage.sql": {
-    "checksum": "98b5ea7a0c04d0186d6969432a425321ac02dfea9d3a39584b131552f02ac968",
+    "checksum": "aa4288638694b879398387c617dda47ef85def759a94a867ef1f720a23c2d479",
     "risk": "backward-compatible",
     "description": "Upstream v0.2.33: widen usage_logs image billing size check to allow 8K, preserving video exemptions; NOT VALID constraint, no data rewrite."
   },
   "255_recreate_ops_alert_silences.sql": {
-    "checksum": "e19bd2e9ad3c46f965767cd5b34bfbbe01c46994da5213dcffd018b93ef5ed29",
+    "checksum": "e92f244ced97af590d110f01e118431499dec6e1e0fc8334991b21fb64b2d6c7",
     "risk": "backward-compatible",
     "description": "Upstream v0.2.34: recreate ops alert silences table/indexes if missing; additive, no data rewrite."
   }
