@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, RouterLinkStub } from '@vue/test-utils'
 
+vi.mock('@/api/modelPlaza', () => ({ getHomePricing: vi.fn(async () => ({ groups: [] })) }))
 import HomeView from '../HomeView.vue'
 
 const { appStore, authStore } = vi.hoisted(() => ({
@@ -108,7 +109,7 @@ describe('HomeView compact mode', () => {
     const wrapper = mountHome(settings)
 
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(false)
-    expect(wrapper.find('.terminal-container').exists()).toBe(true)
+    expect(wrapper.find('.tool-marquee').exists()).toBe(true)
   })
 
   it('links unauthenticated visitors to login', () => {

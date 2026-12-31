@@ -106,3 +106,18 @@ export async function getModelPlaza(options?: { signal?: AbortSignal }): Promise
 export const modelPlazaAPI = { getModelPlaza }
 
 export default modelPlazaAPI
+
+/** 首页倍率表条目（公开分组，无专属倍率与定价明细）。 */
+export interface HomePricingGroup {
+  id: number
+  name: string
+  platform: string
+  rate_multiplier: number
+  models: { name: string; platform: string }[]
+}
+
+/** 获取首页倍率表。匿名可访问，不受广场 require_auth 影响。 */
+export async function getHomePricing(): Promise<{ groups: HomePricingGroup[] }> {
+  const { data } = await apiClient.get<{ groups: HomePricingGroup[] }>('/home/pricing')
+  return data
+}

@@ -173,6 +173,57 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 // 以及普通授权分组集合。专属分组不属于广场公开目录，在任何登录状态下都不展示。
 // restrictPublicGroups 为 true 时，公开分组也必须落在 allowedGroups 内，否则用户会
 // 在广场看到自己实际绑定不了的分组。
+// homePricingGroup 首页倍率表条目：只含公开分组名、平台、倍率与模型名。
+type homePricingGroup struct {
+	ID             int64              `json:"id"`
+	Name           string             `json:"name"`
+	Platform       string             `json:"platform"`
+	RateMultiplier float64            `json:"rate_multiplier"`
+	Models         []homePricingModel `json:"models"`
+}
+
+type homePricingModel struct {
+	Name     string `json:"name"`
+	Platform string `json:"platform"`
+}
+
+// GetHomePricing 返回首页倍率表与模型列表。
+// 与模型广场不同，首页对匿名访客展示公开分组倍率（与文档定价页同口径），
+// 不受 plaza require_auth 影响；专属分组与用户专属倍率不返回。
+// GET /api/v1/home/pricing
+func (h *ModelPlazaHandler) GetHomePricing(c *gin.Context) {
+	if h.settingService == nil {
+		response.NotFound(c, "Model plaza is not enabled")
+		return
+	}
+	rt := h.settingService.GetModelPlazaRuntime(c.Request.Context())
+	if !rt.Enabled {
+		response.NotFound(c, "Model plaza is not enabled")
+		return
+	}
+	groups, err := h.plazaService.ListGroups(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	visible := filterPlazaVisibleGroups(groups, nil, false)
+	out := make([]homePricingGroup, 0, len(visible))
+	for i := range visible {
+		g := &visible[i]
+		models := make([]homePricingModel, 0, len(g.Models))
+		for j := range g.Models {
+			models = append(models, homePricingModel{Name: g.Models[j].Name, Platform: g.Models[j].Platform})
+		}
+		name, _ := g.I18n.Localize(c.GetHeader("Accept-Language"), g.Name, g.Description)
+		out = append(out, homePricingGroup{
+			ID: g.ID, Name: name, Platform: g.Platform,
+			RateMultiplier: g.RateMultiplier, Models: models,
+		})
+	}
+	c.Writer.Header().Add("Vary", "Accept-Language")
+	response.Success(c, gin.H{"groups": out})
+}
+
 func filterPlazaVisibleGroups(
 	groups []service.PlazaGroup,
 	allowedGroups map[int64]struct{},

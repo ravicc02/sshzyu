@@ -89,50 +89,90 @@
         </div>
       </section>
 
-      <section id="connections" class="home-connections section-inner" aria-labelledby="connections-title">
-        <div class="section-heading">
-          <p class="home-eyebrow"><span>01</span>{{ copy.connectionLabel }}</p>
-          <h2 id="connections-title">{{ t('home.features.unifiedGateway') }}</h2><p>{{ t('home.features.unifiedGatewayDesc') }}</p>
-        </div>
-        <!-- Conceptual connection diagram, not simulated traffic or service metrics. -->
-        <div class="connection-visual terminal-container" role="img" :aria-label="copy.diagramDescription">
-          <svg class="connection-lines" viewBox="0 0 560 248" fill="none" aria-hidden="true">
-            <path v-for="route in connectionRoutes" :key="`track-${route.id}`" class="connection-track" :d="route.path" />
-            <g v-for="(route, index) in connectionRoutes" :key="route.id" :style="{ '--route-delay': `${index * 2.4}s` }">
-              <path class="connection-active" :data-route="route.id" :d="route.path" pathLength="100" />
-              <circle class="connection-endpoint" cx="445" :cy="route.y" r="3" />
-            </g>
-          </svg>
-          <div class="connection-origin"><span aria-hidden="true">&lt;/&gt;</span><small>{{ copy.yourApplication }}</small></div>
-          <div class="connection-hub"><img :src="siteLogo || BRAND_LOGO" alt="" /></div>
-          <div class="connection-destinations" aria-hidden="true"><span v-for="(route, index) in connectionRoutes" :key="route.id" :style="{ '--route-delay': `${index * 2.4}s`, top: `${route.y / 248 * 100}%` }"><BrandIcon :brand="route.id" :size="16" />{{ route.label }}</span></div>
-          <span class="connection-caption">{{ copy.oneConnection }}</span>
-        </div>
-      </section>
-
-      <section id="workspace" class="home-workspace">
-        <div class="section-inner workspace-inner">
-          <div class="section-heading"><p class="home-eyebrow"><span>02</span>{{ copy.workspaceLabel }}</p><h2>{{ copy.workspaceTitle }}</h2><p>{{ copy.workspaceDescription }}</p></div>
-          <div class="capability-list">
-            <article class="capability-row"><Icon name="users" size="lg" class="capability-icon" /><div><h3>{{ t('home.features.multiAccount') }}</h3><p>{{ t('home.features.multiAccountDesc') }}</p></div></article>
-            <article class="capability-row"><Icon name="chart" size="lg" class="capability-icon" /><div><h3>{{ t('home.features.balanceQuota') }}</h3><p>{{ t('home.features.balanceQuotaDesc') }}</p></div></article>
-            <div class="workspace-details">
-              <span><Icon name="swap" size="sm" />{{ t('home.tags.subscriptionToApi') }}</span><span><Icon name="shield" size="sm" />{{ t('home.tags.stickySession') }}</span><span><Icon name="chart" size="sm" />{{ t('home.tags.realtimeBilling') }}</span>
-            </div>
+      <section v-if="plazaGroups.length" id="pricing" class="home-pricing section-inner" aria-labelledby="pricing-title">
+        <div class="pricing-head">
+          <div class="section-heading">
+            <p class="home-eyebrow"><span>01</span>{{ copy.pricingLabel }}</p>
+            <h2 id="pricing-title">{{ copy.pricingTitle }}</h2>
+            <p>{{ copy.pricingDescription }}</p>
           </div>
+          <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="pricing-more">{{ copy.pricingMore }}<Icon name="arrowRight" size="sm" /></router-link>
         </div>
-      </section>
 
-      <section class="home-closing section-inner">
-        <p class="home-eyebrow">{{ siteName }}</p><h2>{{ copy.closingTitle }}</h2>
-        <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="home-primary-action">{{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}<Icon name="arrowRight" size="md" /></router-link>
-        <p class="providers-more">{{ t('home.providers.description') }}<br />{{ t('home.providers.more') }} · {{ t('home.providers.soon') }}</p>
+        <div class="rate-table" role="table" :aria-label="copy.pricingTitle">
+          <div class="rate-row rate-head" role="row">
+            <span role="columnheader">{{ copy.groupColumn }}</span>
+            <span role="columnheader">{{ copy.platformColumn }}</span>
+            <span role="columnheader" class="rate-num">{{ copy.rateColumn }}</span>
+            <span role="columnheader" class="rate-num">{{ copy.modelsColumn }}</span>
+          </div>
+          <button
+            v-for="group in plazaGroups" :key="group.id" type="button" role="row"
+            class="rate-row rate-item" :class="{ 'rate-selected': group.id === selectedGroupId }"
+            :aria-pressed="group.id === selectedGroupId" @click="selectedGroupId = group.id"
+          >
+            <span class="rate-group"><i aria-hidden="true" />{{ group.name }}</span>
+            <span class="rate-platform"><BrandIcon :brand="group.platform" :size="15" />{{ platformLabel(group.platform) }}</span>
+            <span class="rate-num rate-value">{{ formatRate(effectiveRate(group)) }}</span>
+            <span class="rate-num">{{ group.models.length }}</span>
+          </button>
+        </div>
+        <p class="pricing-note">{{ copy.pricingNote }}</p>
+
+        <div v-if="selectedGroup" class="model-list">
+          <div class="model-list-head">
+            <h3>{{ selectedGroup.name }}</h3>
+            <span>{{ copy.modelCount(selectedGroup.models.length) }}</span>
+          </div>
+          <ul>
+            <li v-for="model in selectedGroup.models" :key="model.name">
+              <BrandIcon :brand="model.platform" :size="15" />
+              <span>{{ model.name }}</span>
+            </li>
+          </ul>
+        </div>
       </section>
     </main>
 
     <footer v-if="compactHomeEnabled" class="compact-footer">&copy; {{ currentYear }} {{ siteName }}</footer>
     <footer v-else class="home-footer">
-      <div class="section-inner footer-inner"><p>&copy; {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}</p><div><a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer">{{ t('home.docs') }}</a><a :href="githubUrl" target="_blank" rel="noopener noreferrer">GitHub</a></div></div>
+      <div class="section-inner footer-main">
+        <div class="footer-brand">
+          <div class="home-brand">
+            <span class="home-brand-symbol" aria-hidden="true"><img :src="siteLogo || BRAND_LOGO" alt="" class="home-brand-mark" /></span>
+            <span>{{ siteName }}</span>
+          </div>
+          <p>{{ copy.footerDescription }}</p>
+        </div>
+        <nav class="footer-col" :aria-label="copy.footerProduct">
+          <h3>{{ copy.footerProduct }}</h3>
+          <router-link v-if="showModelPlazaEntry" to="/model-plaza">{{ t('nav.modelPlaza') }}</router-link>
+          <a href="#pricing">{{ copy.pricingTitle }}</a>
+          <router-link to="/connect/cc-switch">{{ copy.footerConnect }}</router-link>
+          <router-link to="/monitor">{{ copy.footerStatus }}</router-link>
+        </nav>
+        <nav class="footer-col" :aria-label="copy.footerResources">
+          <h3>{{ copy.footerResources }}</h3>
+          <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer">{{ t('home.docs') }}</a>
+          <a :href="docsLink('guide/pricing')" target="_blank" rel="noopener noreferrer">{{ copy.footerPricing }}</a>
+          <a :href="docsLink('guide/faq')" target="_blank" rel="noopener noreferrer">{{ copy.footerFaq }}</a>
+          <a :href="docsLink('ref/chat')" target="_blank" rel="noopener noreferrer">{{ copy.footerApiRef }}</a>
+        </nav>
+        <nav class="footer-col" :aria-label="copy.footerAccount">
+          <h3>{{ copy.footerAccount }}</h3>
+          <router-link :to="isAuthenticated ? dashboardPath : '/login'">{{ isAuthenticated ? t('home.dashboard') : t('home.login') }}</router-link>
+          <router-link v-if="!isAuthenticated" to="/register">{{ copy.footerRegister }}</router-link>
+          <router-link to="/keys">{{ copy.footerKeys }}</router-link>
+          <router-link to="/redeem">{{ copy.footerRedeem }}</router-link>
+        </nav>
+      </div>
+      <div class="section-inner footer-bottom">
+        <p>&copy; {{ currentYear }} {{ siteName }}. {{ t('home.footer.allRightsReserved') }}</p>
+        <div>
+          <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer">{{ t('home.docs') }}</a>
+          <a :href="githubUrl" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
     </footer>
   </div>
 </template>
@@ -147,6 +187,7 @@ import Icon from '@/components/icons/Icon.vue'
 import BrandIcon from '@/components/common/BrandIcon.vue'
 import { sanitizeUrl } from '@/utils/url'
 import { BRAND_LOGO, resolveBrandName, resolveBrandSubtitle } from '@/utils/brandIdentity'
+import { getHomePricing, type HomePricingGroup } from '@/api/modelPlaza'
 
 const { t, locale } = useI18n()
 const authStore = useAuthStore()
@@ -165,28 +206,58 @@ const isHomeContentUrl = computed(() => {
 })
 const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   navigation: '主导航', sections: '页面章节', home: '首页', welcome: '欢迎使用',
-  description: '连接所需的模型，专注想做的事。', explore: '向下探索', connectionLabel: '统一接入', toolsLabel: '支持的工具', compat: '一个 API 入口，连接 Claude、GPT、Gemini、DeepSeek 等主流模型。', importNote: '一键导入到常用工具',
-  yourApplication: '你的应用', oneConnection: '一个 API 入口',
-  diagramDescription: '你的应用通过统一 API 入口，依次连接 Claude、GPT、Gemini 和 Grok。',
+  description: '连接所需的模型，专注想做的事。', toolsLabel: '支持的工具', compat: '一个 API 入口，连接 Claude、GPT、Gemini、DeepSeek 等主流模型。', importNote: '一键导入到常用工具',
   pauseMotion: '暂停页面动效', resumeMotion: '播放页面动效',
-  workspaceLabel: '日常工作台', workspaceTitle: '连接有序，管理自如。',
-  workspaceDescription: '从模型接入到用量查看，让日常操作清晰、直接。', closingTitle: '开始你的下一次连接。',
+  pricingLabel: '倍率与模型', pricingTitle: '倍率表', pricingMore: '模型广场',
+  pricingDescription: '倍率是实际扣费比例：官方价 $1 的用量，0.12× 分组扣 $0.12。点选分组查看可用模型。',
+  groupColumn: '分组', platformColumn: '平台', rateColumn: '倍率', modelsColumn: '模型数',
+  pricingNote: '分组与倍率以控制台创建密钥页和模型广场为准。',
+  modelCount: (n: number) => `${n} 个模型`,
+  footerDescription: '一个 API 入口，连接 Claude、GPT、Gemini、DeepSeek 等主流模型。',
+  footerProduct: '产品', footerConnect: '接入指南', footerStatus: '渠道状态',
+  footerResources: '资源', footerPricing: '模型与价格', footerFaq: '常见问题', footerApiRef: 'API 参考',
+  footerAccount: '账户', footerRegister: '注册', footerKeys: 'API 密钥', footerRedeem: '兑换余额',
 } : {
   navigation: 'Main navigation', sections: 'Page sections', home: 'Home', welcome: 'WELCOME TO',
-  description: 'Connect to the models you need. Focus on what you create.', explore: 'Explore', connectionLabel: 'ONE CONNECTION', toolsLabel: 'Supported tools', compat: 'One API gateway for Claude, GPT, Gemini, DeepSeek and more.', importNote: 'Import into your tools in one click',
-  yourApplication: 'Your application', oneConnection: 'One API gateway',
-  diagramDescription: 'Your application connects to Claude, GPT, Gemini and Grok in sequence through one API gateway.',
+  description: 'Connect to the models you need. Focus on what you create.', toolsLabel: 'Supported tools', compat: 'One API gateway for Claude, GPT, Gemini, DeepSeek and more.', importNote: 'Import into your tools in one click',
   pauseMotion: 'Pause page animations', resumeMotion: 'Play page animations',
-  workspaceLabel: 'YOUR WORKSPACE', workspaceTitle: 'Connected. Under control.',
-  workspaceDescription: 'Connect models, manage access, and understand your usage in one place.', closingTitle: 'Your next connection starts here.',
+  pricingLabel: 'RATES & MODELS', pricingTitle: 'Rate table', pricingMore: 'Model plaza',
+  pricingDescription: 'The multiplier is what you pay: $1 of official usage costs $0.12 in a 0.12x group. Select a group to see its models.',
+  groupColumn: 'Group', platformColumn: 'Platform', rateColumn: 'Rate', modelsColumn: 'Models',
+  pricingNote: 'Groups and rates follow the console key page and model plaza.',
+  modelCount: (n: number) => `${n} models`,
+  footerDescription: 'One API gateway for Claude, GPT, Gemini, DeepSeek and more.',
+  footerProduct: 'Product', footerConnect: 'Connect guide', footerStatus: 'Channel status',
+  footerResources: 'Resources', footerPricing: 'Models & pricing', footerFaq: 'FAQ', footerApiRef: 'API reference',
+  footerAccount: 'Account', footerRegister: 'Register', footerKeys: 'API keys', footerRedeem: 'Redeem balance',
 })
-// Four 2.4-second phases share one CSS timeline, including their labels.
-const connectionRoutes = [
-  { id: 'claude', label: 'Claude', y: 22, path: 'M102 124H358Q382 124 382 100V46Q382 22 406 22H445' },
-  { id: 'gpt', label: 'GPT', y: 90, path: 'M102 124H358Q382 124 382 100Q382 90 406 90H445' },
-  { id: 'gemini', label: 'Gemini', y: 158, path: 'M102 124H358Q382 124 382 148Q382 158 406 158H445' },
-  { id: 'grok', label: 'Grok', y: 226, path: 'M102 124H358Q382 124 382 148V202Q382 226 406 226H445' },
-]
+const plazaGroups = ref<HomePricingGroup[]>([])
+const selectedGroupId = ref<number | null>(null)
+const selectedGroup = computed(() => plazaGroups.value.find(g => g.id === selectedGroupId.value) ?? plazaGroups.value[0] ?? null)
+function effectiveRate(group: HomePricingGroup) {
+  return group.rate_multiplier
+}
+function formatRate(value: number) {
+  return `${Number(value.toFixed(4))}×`
+}
+function platformLabel(platform: string) {
+  return ({ openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', deepseek: 'DeepSeek', zhipu: 'GLM', kimi: 'Kimi', grok: 'Grok', kiro: 'Kiro', composite: 'Composite' } as Record<string, string>)[platform] || platform
+}
+function docsLink(path: string) {
+  const base = docUrl.value || 'https://sshzyu.com/docs/'
+  return `${base.replace(/\/?$/, '/')}${path}`
+}
+async function loadPlaza() {
+  try {
+    const data = await getHomePricing()
+    plazaGroups.value = [...(data.groups || [])]
+      .filter(g => g.models?.length)
+      .sort((a, b) => effectiveRate(a) - effectiveRate(b))
+    selectedGroupId.value = plazaGroups.value[0]?.id ?? null
+  } catch {
+    plazaGroups.value = []
+  }
+}
 // Tool marquee rows; each duplicated once for a seamless loop.
 const toolRow1 = ['Claude Code', 'Codex', 'DeepSeek Harness', 'pi', 'Gemini CLI', 'OpenCode', 'Claude Desktop']
 const toolRow2 = ['Cursor', 'VS Code', 'OpenClaw', 'Chatbox', 'Kelivo', 'RikkaHub', 'Cherry Studio']
@@ -220,6 +291,7 @@ function initTheme() {
 }
 onMounted(() => {
   initTheme()
+  void loadPlaza()
   authStore.checkAuth()
   if (!appStore.publicSettingsLoaded) appStore.fetchPublicSettings()
 })
@@ -286,42 +358,46 @@ onMounted(() => {
 .tool-chip-link:hover { opacity: .8; }
 .hero-import-note { color: var(--home-muted); font-size: 13px; }
 .section-inner { width: min(1152px, 100%); margin: 0 auto; padding-left: 32px; padding-right: 32px; }
-.home-connections { display: grid; grid-template-columns: .85fr 1.15fr; gap: 70px; align-items: center; padding-top: 92px; padding-bottom: 92px; scroll-margin-top: 36px; }
 .home-eyebrow { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; color: var(--home-muted); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
 .home-eyebrow > span { color: var(--home-accent); font-variant-numeric: tabular-nums; }
 .section-heading h2 { margin: 0; font-size: clamp(27px, 3vw, 37px); font-weight: 500; line-height: 1.3; letter-spacing: -.05em; }
-.section-heading > p:last-child { margin-top: 21px; max-width: 350px; color: var(--home-muted); font-size: 14px; line-height: 1.9; }
-.connection-visual { position: relative; width: 100%; aspect-ratio: 560 / 248; }
-.connection-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.connection-track { stroke: var(--home-line); stroke-width: 1.5; }
-.connection-active { stroke: var(--home-accent); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; animation: connection-flow 9.6s linear infinite; animation-delay: var(--route-delay); }
-.connection-endpoint { fill: var(--home-accent); opacity: 0; animation: connection-arrival 9.6s linear infinite; animation-delay: var(--route-delay); }
-.connection-origin { position: absolute; left: 8%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 10px; align-items: center; color: var(--home-muted); white-space: nowrap; }
-.connection-origin > span { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--home-ink); font-size: 27px; letter-spacing: -3px; line-height: 1; }
-.connection-origin small { font-size: 10px; }
-.connection-hub { position: absolute; left: 50%; top: 50%; display: flex; width: 68px; height: 68px; padding: 16px; align-items: center; justify-content: center; transform: translate(-50%, -50%); background: var(--home-soft); border: 1px solid var(--home-line); border-radius: 20px; }
-.connection-hub img { width: 100%; height: 100%; object-fit: contain; border-radius: 9px; }
-.connection-destinations { position: absolute; inset: 0 0 0 82%; font-size: 15px; font-weight: 500; letter-spacing: -.3px; line-height: 22px; }
-.connection-destinations > span { display: inline-flex; align-items: center; gap: 7px; position: absolute; transform: translateY(-50%); color: var(--home-muted); animation: connection-label 9.6s linear infinite; animation-delay: var(--route-delay); }
-.connection-caption { position: absolute; top: calc(50% + 48px); left: 50%; transform: translateX(-50%); font-size: 10px; white-space: nowrap; color: var(--home-muted); }
-.home-workspace { background: var(--home-soft); border-top: 1px solid var(--home-line); border-bottom: 1px solid var(--home-line); padding: 78px 0; scroll-margin-top: 36px; }
-.workspace-inner { display: grid; grid-template-columns: .85fr 1.15fr; gap: 70px; }
-.capability-row { display: flex; align-items: flex-start; gap: 23px; padding: 27px 0; border-bottom: 1px solid var(--home-line); }
-.capability-row:first-child { padding-top: 0; }
-.capability-row h3 { margin: 0; font-size: 17px; line-height: 1.5; font-weight: 500; letter-spacing: -.35px; }
-.capability-row p { margin: 9px 0 0; color: var(--home-muted); font-size: 13px; line-height: 1.8; }
-.capability-icon { flex: none; margin-top: 2px; color: var(--home-muted); }
-.workspace-details { display: flex; flex-wrap: wrap; gap: 14px 24px; padding-top: 23px; }
-.workspace-details > span { display: inline-flex; align-items: center; gap: 6px; color: var(--home-muted); font-size: 10px; }
-.home-closing { padding-top: 75px; padding-bottom: 65px; text-align: center; }
-.home-closing .home-eyebrow { justify-content: center; margin-bottom: 16px; }
-.home-closing h2 { margin: 0 0 29px; font-size: clamp(25px, 3vw, 36px); font-weight: 500; letter-spacing: -.8px; line-height: 1.4; }
-.providers-more { margin: 28px auto 0; color: var(--home-muted); font-size: 10px; line-height: 1.9; }
+.section-heading > p:last-child { margin-top: 21px; color: var(--home-muted); font-size: 14px; line-height: 1.9; }
+.home-pricing { padding-top: 88px; padding-bottom: 96px; scroll-margin-top: 36px; }
+.pricing-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.pricing-head .section-heading > p:last-child { max-width: 560px; }
+.pricing-more { display: inline-flex; flex: none; align-items: center; gap: 6px; padding-bottom: 4px; color: var(--home-muted); font-size: 13px; font-weight: 500; transition: color 160ms; }
+.pricing-more:hover { color: var(--home-ink); }
+.rate-table { margin-top: 48px; border-top: 1px solid var(--home-line); }
+.rate-row { display: grid; grid-template-columns: minmax(0, 1fr) 180px 110px 110px; align-items: center; gap: 24px; width: 100%; padding: 15px 12px; border-bottom: 1px solid var(--home-line); text-align: left; }
+.rate-head { padding-top: 0; padding-bottom: 10px; border-bottom: none; color: var(--home-muted); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
+.rate-item { font: inherit; font-size: 14px; color: var(--home-ink); background: transparent; border-left: none; border-right: none; border-top: none; cursor: pointer; transition: background 160ms; }
+.rate-item:hover { background: var(--home-soft); }
+.rate-group { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 500; letter-spacing: -.2px; overflow-wrap: anywhere; }
+.rate-group i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: transparent; transition: background 160ms; }
+.rate-selected .rate-group i { background: var(--home-accent); }
+.rate-platform { display: inline-flex; align-items: center; gap: 8px; color: var(--home-muted); font-size: 13px; }
+.rate-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--home-muted); }
+.rate-value { color: var(--home-ink); font-weight: 600; }
+.pricing-note { margin: 16px 12px 0; color: var(--home-muted); font-size: 12px; line-height: 1.7; }
+.model-list { margin-top: 64px; }
+.model-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding-bottom: 14px; border-bottom: 1px solid var(--home-line); }
+.model-list-head h3 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -.3px; overflow-wrap: anywhere; }
+.model-list-head span { flex: none; color: var(--home-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.model-list ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; margin: 0; padding: 8px 0 0; list-style: none; }
+.model-list li { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 12px; border-radius: 8px; color: var(--home-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; transition: background 160ms, color 160ms; }
+.model-list li:hover { background: var(--home-soft); color: var(--home-ink); }
+.model-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-footer { border-top: 1px solid var(--home-line); }
-.footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 86px; color: var(--home-muted); font-size: 10px; }
-.footer-inner > div { display: flex; gap: 24px; }
-.home-footer a { display: inline-block; padding: 12px 0; transition: color 160ms; }
-.home-footer a:hover { color: var(--home-ink); }
+.footer-main { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, .7fr)); gap: 48px; padding-top: 64px; padding-bottom: 56px; }
+.footer-brand p { margin: 18px 0 0; max-width: 300px; color: var(--home-muted); font-size: 13px; line-height: 1.8; }
+.footer-col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.footer-col h3 { margin: 4px 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.footer-col a { padding: 5px 0; color: var(--home-muted); font-size: 13px; transition: color 160ms; }
+.footer-col a:hover { color: var(--home-ink); }
+.footer-bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 72px; border-top: 1px solid var(--home-line); color: var(--home-muted); font-size: 12px; }
+.footer-bottom > div { display: flex; gap: 24px; }
+.footer-bottom a { display: inline-block; padding: 10px 0; transition: color 160ms; }
+.footer-bottom a:hover { color: var(--home-ink); }
 .compact-home { display: flex; flex-direction: column; background: var(--home-soft); }
 .compact-main { display: flex; flex: 1; align-items: center; justify-content: center; padding: 64px 24px; }
 .compact-content { width: min(100%, 640px); text-align: center; animation: home-enter 500ms both; }
@@ -336,18 +412,12 @@ onMounted(() => {
 @keyframes brand-sheen { 0%, 12% { background-position: 150% 0; opacity: 0; } 28% { opacity: 1; } 48%, 100% { background-position: -50% 0; opacity: 0; } }
 @keyframes emblem-orbit { to { transform: rotate(360deg); } }
 @keyframes emblem-signal { 0%, 70%, 100% { opacity: 0; transform: scale(.65); } 15% { opacity: .65; } 55% { opacity: 0; transform: scale(1.65); } }
-@keyframes connection-flow { 0% { stroke-dashoffset: 100; opacity: 1; } 12.5%, 21% { stroke-dashoffset: 0; opacity: 1; } 24.9%, 100% { stroke-dashoffset: 0; opacity: 0; } }
-@keyframes connection-arrival { 0%, 10%, 25%, 100% { opacity: 0; } 13%, 21% { opacity: 1; } }
-@keyframes connection-label { 0%, 10%, 25%, 100% { color: var(--home-muted); } 13%, 21% { color: var(--home-accent); } }
 .motion-paused *, .motion-paused *::before, .motion-paused *::after { animation-play-state: paused !important; }
 @media (max-width: 1000px) {
   .home-nav { padding-left: 24px; padding-right: 24px; gap: 12px; }
   .home-brand { max-width: 220px; }
   .home-nav-actions { gap: 1px; }
   .home-nav-link { padding: 0 8px; }
-  .home-connections, .workspace-inner { gap: 40px; }
-  .connection-destinations { font-size: 13px; }
-  .connection-hub { width: 60px; height: 60px; padding: 14px; border-radius: 18px; }
 }
 @media (max-width: 640px) {
   .home-nav { flex-wrap: wrap; padding: 10px 16px; gap: 6px 8px; min-height: 64px; }
@@ -367,31 +437,26 @@ onMounted(() => {
   .home-primary-action { min-height: 44px; padding: 12px 17px; font-size: 12px; border-radius: 12px; }
   .home-text-action { font-size: 12px; }
   .section-inner { padding-left: 24px; padding-right: 24px; }
-  .home-connections { grid-template-columns: 1fr; gap: 36px; padding-top: 48px; padding-bottom: 43px; }
   .home-eyebrow { margin-bottom: 16px; }
   .section-heading h2 { font-size: 29px; }
   .section-heading > p:last-child { max-width: 100%; margin-top: 16px; font-size: 13px; }
-  .connection-visual { max-width: 480px; margin: 0 auto; }
-  .connection-origin > span { font-size: 24px; }
-  .connection-origin small { font-size: 9px; }
-  .connection-hub { width: 55px; height: 55px; padding: 13px; border-radius: 17px; }
-  .connection-destinations { font-size: 12px; }
-  .connection-caption { font-size: 9px; top: calc(50% + 40px); }
-  .home-workspace { padding-top: 46px; padding-bottom: 42px; }
-  .workspace-inner { grid-template-columns: 1fr; gap: 32px; }
-  .capability-row { gap: 17px; padding: 22px 0; }
-  .capability-row h3 { font-size: 16px; }
-  .capability-row p { font-size: 13px; }
-  .capability-icon { width: 22px; height: 22px; }
-  .workspace-details { gap: 13px 19px; }
-  .home-closing { padding-top: 48px; padding-bottom: 43px; }
-  .home-closing h2 { font-size: 25px; margin-bottom: 24px; }
-  .footer-inner { min-height: 100px; flex-direction: column; justify-content: center; align-items: flex-start; gap: 5px; padding-top: 20px; padding-bottom: 20px; line-height: 1.6; }
+  .home-pricing { padding-top: 52px; padding-bottom: 60px; }
+  .pricing-head { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .rate-table { margin-top: 36px; }
+  .rate-row { grid-template-columns: minmax(0, 1fr) 76px 64px; gap: 14px; padding: 13px 4px; }
+  .rate-platform { display: none; }
+  .rate-head span:nth-child(2) { display: none; }
+  .pricing-note { margin-left: 4px; margin-right: 4px; }
+  .model-list { margin-top: 44px; }
+  .model-list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  .model-list li { padding: 8px 4px; font-size: 11.5px; }
+  .footer-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; padding-top: 48px; padding-bottom: 44px; }
+  .footer-brand { grid-column: 1 / -1; }
+  .footer-bottom { flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; padding-top: 16px; padding-bottom: 16px; }
   .compact-main { padding-top: 48px; padding-bottom: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .home-motion-toggle, .home-brand-symbol::after, .emblem-node-ring { display: none; }
-  .connection-destinations > span { color: var(--home-ink); }
 }
 </style>
