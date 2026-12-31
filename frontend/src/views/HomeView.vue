@@ -59,17 +59,6 @@
     <main v-else>
       <section class="home-hero sky" aria-labelledby="home-title">
         <div class="wrap hero-intro">
-          <div class="tool-marquee" role="group" :aria-label="tr('支持的工具', 'Supported tools')">
-            <div v-for="(row, i) in toolRows" :key="i" class="tool-row">
-              <div class="tool-track">
-                <div v-for="n in 2" :key="n" class="tool-set" :aria-hidden="n > 1">
-                  <span v-for="tool in row" :key="tool" class="tool-chip">
-                    <BrandIcon :brand="tool" :size="16" aria-hidden="true" />{{ tool }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
           <div class="hero-emblem" aria-hidden="true">
             <svg v-if="!siteLogo" viewBox="0 0 380 264" fill="none">
               <circle class="emblem-orbit" cx="190" cy="132" r="118" />
@@ -85,6 +74,17 @@
           </div>
           <p class="hero-welcome">{{ copy.welcome }}</p>
           <h1 id="home-title"><span>{{ siteName }}</span> <span>{{ siteSubtitle }}</span></h1>
+          <div class="tool-marquee" role="group" :aria-label="tr('支持的工具', 'Supported tools')">
+            <div v-for="(row, i) in toolRows" :key="i" class="tool-row">
+              <div class="tool-track">
+                <div v-for="n in 2" :key="n" class="tool-set" :aria-hidden="n > 1">
+                  <span v-for="tool in row" :key="tool" class="tool-chip">
+                    <BrandIcon :brand="tool" :size="16" aria-hidden="true" />{{ tool }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
           <p class="hero-description">{{ copy.description }}</p>
           <div class="hero-actions">
             <router-link :to="startPath" class="hero-btn primary">{{ startLabel }}</router-link>
@@ -229,18 +229,6 @@ SELECT … FROM users        8 ms × 100</pre>
           <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="hero-btn primary">{{ copy.pricingMore }}</router-link>
           <router-link to="/keys" class="hero-btn primary">{{ tr('创建密钥', 'Create a key') }}</router-link>
           <a class="hero-btn secondary" :href="docsLink('guide/pricing')" target="_blank" rel="noopener noreferrer">{{ tr('计费说明', 'Pricing guide') }}</a>
-        </div>
-      </section>
-
-      <section class="wrap block steps">
-        <h2>{{ tr('三步，', 'Three steps ') }}<span>{{ tr('拿到第一个回答。', 'to your first response.') }}</span></h2>
-        <ol>
-          <li v-for="(step, i) in steps" :key="i"><strong>{{ i + 1 }}</strong><h3>{{ step.title }}</h3><p>{{ step.text }}</p></li>
-        </ol>
-        <div class="guides">
-          <a :href="docsLink('')" target="_blank" rel="noopener noreferrer">{{ t('home.viewDocs') }} ↗</a>
-          <router-link to="/connect/cc-switch"><BrandIcon brand="cc-switch" :size="18" />CC Switch</router-link>
-          <router-link to="/connect/magpie"><BrandIcon brand="magpie" :size="18" />magpie</router-link>
         </div>
       </section>
 
@@ -708,11 +696,6 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
   const group = plazaGroups.value.find(g => g.models.some(m => m.name === name))
   return group ? [{ brand, name, groupId: group.id }] : []
 }))
-const steps = computed(() => [
-  { title: tr('登录账户', 'Sign in'), text: tr('进入控制台，查看余额和可用分组。', 'Open your dashboard to check your balance and available groups.') },
-  { title: tr('创建密钥', 'Create a key'), text: tr('选好模型所在的分组，把密钥保存到环境变量 SSHZYU_API_KEY。', 'Choose a group for your model. Store the key in SSHZYU_API_KEY.') },
-  { title: tr('发送请求', 'Send a request'), text: tr('安装对应的 Python SDK，复制上方示例，换成你的问题。', 'Install the Python SDK, copy the example above and add your prompt.') },
-])
 
 </script>
 
@@ -803,12 +786,12 @@ const steps = computed(() => [
 .emblem-orbit-trail { stroke: var(--home-accent); stroke-width: 1.5; stroke-linecap: round; opacity: .38; }
 .emblem-node-ring { fill: none; stroke: var(--home-accent); stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: emblem-signal 4.8s ease-out infinite; }
 .hero-welcome { color: var(--home-muted); letter-spacing: .16em; font-size: 14px; font-weight: 500; }
-.hero-intro h1 { margin-block: 6px 16px; font-size: clamp(42px, 5vw, 72px); line-height: 1.3; }
+.hero-intro h1 { margin-top: 6px; font-size: clamp(42px, 5vw, 72px); line-height: 1.3; }
 .hero-intro h1 span { display: inline-block; animation: resolve .95s .08s cubic-bezier(.16,1,.3,1) backwards; }
 .hero-intro h1 span + span { animation-delay: .33s; }
 @keyframes resolve { from { opacity: 0; filter: blur(16px); transform: translateY(.35em); } }
 .hero-description { color: var(--home-muted); font-size: 20px; line-height: 32px; }
-.hero-actions, .rate-actions, .guides { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.hero-actions, .rate-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
 .hero-actions { justify-content: center; }
 .hero-btn, .home-primary-action { display: inline-flex; justify-content: center; align-items: center; gap: 10px; padding-inline: 28px; min-height: 44px; border-radius: 999px; font-size: 15px; font-weight: 600; transition: box-shadow .22s, transform .22s; }
 .primary, .home-primary-action { background: var(--home-ink); color: var(--home-canvas); box-shadow: inset 0 0 9px #468aff66, 0 4px 14px -9px var(--home-accent); }
@@ -817,7 +800,7 @@ const steps = computed(() => [
 .secondary > span { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--home-line); border-radius: 50%; transform: rotate(-45deg); }
 .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 18px -11px var(--home-accent), inset 0 0 12px #468aff50; }
 .hero-btn:active { transform: scale(.98); }
-.sample-frame { --tilt: 22deg; margin: 48px auto 0; max-width: 896px; perspective: 1250px; text-align: left; }
+.sample-frame { --tilt: 12deg; margin: 48px auto 0; max-width: 896px; perspective: 1250px; text-align: left; }
 .sample-card {
   border: 1px solid color-mix(in srgb, var(--home-accent) 24%, var(--home-line));
   border-radius: 18px;
@@ -825,7 +808,7 @@ const steps = computed(() => [
   overflow: hidden;
   background: linear-gradient(115deg, var(--panel), color-mix(in srgb, var(--home-accent) 3%, var(--panel)));
   transform-origin: 50% 0;
-  transform: scale(calc(1 - var(--lean, 0) * .09)) rotateX(calc(var(--lean, 0) * var(--tilt)));
+  transform: scale(calc(1 - var(--lean, 0) * .05)) rotateX(calc(var(--lean, 0) * var(--tilt)));
 }
 .sample-bar, .sample-bar [role=tablist], .sample-bar button { display: flex; align-items: center; }
 .sample-bar { padding: 8px 12px; gap: 8px; justify-content: space-between; border-bottom: 1px solid var(--home-line); }
@@ -840,11 +823,9 @@ const steps = computed(() => [
 .keyword { color: var(--home-accent); }
 .literal { color: #156675; }
 :global(.dark .sample-line .literal) { color: #82d2dd; }
-.guides a, .rate-caption button { display: inline-flex; align-items: center; gap: 6px; color: var(--home-accent); }
-.guides a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 /* Original two-row tool marquee. Each repeated set includes its trailing gap. */
-.tool-marquee { width: min(960px, 100%); margin: 0 auto 28px; display: grid; gap: 12px; mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent); }
+.tool-marquee { width: min(832px, 100%); margin: 26px auto 22px; display: grid; gap: 12px; mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent); }
 .tool-row { overflow: hidden; }
 .tool-track, .tool-set { display: flex; width: max-content; }
 .tool-track { animation: tool-marquee 55s linear infinite; }
@@ -950,10 +931,10 @@ const steps = computed(() => [
 @keyframes chat-enter { from { opacity: 0; transform: translateY(6px); } }
 .motion-paused .agent-thread > *, .motion-paused .agent-answer { animation: none; }
 
-/* Rates and onboarding */
+/* Rates and closing */
 .rate-table { margin-top: 40px; border: 1px solid var(--home-line); background: var(--panel); padding: 8px 20px 12px; border-radius: 18px; box-shadow: var(--lift); }
 .rate-caption { display: flex; justify-content: space-between; align-items: center; height: 48px; font-size: 14px; }
-.rate-caption button { min-height: 40px; font-size: 13px; }
+.rate-caption button { display: inline-flex; align-items: center; gap: 6px; color: var(--home-accent); min-height: 40px; font-size: 13px; }
 .rate-table > p { padding-block: 18px; color: var(--home-muted); }
 .rate-table table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
 .rate-table th, .rate-table td { text-align: right; border-top: 1px solid var(--home-line); padding: 14px 12px; overflow-wrap: anywhere; }
@@ -972,13 +953,6 @@ const steps = computed(() => [
 .model-list li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; font-size: 13px; }
 .rate-actions { margin-top: 32px; }
 .rate-actions .hero-btn { border-radius: 11px; padding-inline: 20px; }
-.steps ol { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 32px; margin-top: 48px; }
-.steps li { border-top: 2px solid var(--home-accent); padding-top: 18px; }
-.steps strong { font: 600 36px/1.4 var(--mono); color: var(--home-accent); }
-.steps h3 { margin: 10px 0; font-size: 20px; font-weight: 600; }
-.steps p { color: var(--home-muted); line-height: 1.85; overflow-wrap: anywhere; }
-.guides { gap: 24px; }
-.guides a { min-height: 44px; font-size: 15px; font-weight: 500; }
 .closing { text-align: center; padding-block: 32px 160px; }
 .brand-home .closing h2 { max-width: 896px; margin-inline: auto; font-size: 60px; }
 .closing .lead { margin-inline: auto; }
@@ -1010,7 +984,7 @@ const steps = computed(() => [
 
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .brand-home:not(.motion-paused) :is(h2, .lead, .steps li) {
+    .brand-home:not(.motion-paused) :is(h2, .lead) {
       animation: emerge linear both;
       animation-timeline: view();
       animation-range: entry 12px entry 210px;
@@ -1022,7 +996,7 @@ const steps = computed(() => [
 .motion-paused .sample-card { transform: none; }
 .motion-paused .hero-intro h1 span { animation: none; }
 @media (max-width: 1023px) {
-  .sample-frame { --tilt: 16deg; perspective: 1500px; }
+  .sample-frame { --tilt: 9deg; perspective: 1500px; }
   .nav-links { gap: 14px; }
   .home-nav { padding-inline: 10px; gap: 14px; }
   .sign-in { margin-inline: 6px; }
@@ -1039,7 +1013,6 @@ const steps = computed(() => [
 @media (max-width: 767px) {
   .home-nav { gap: 6px; }
   .home-nav-console { padding-inline: 10px; }
-  .steps ol { grid-template-columns: 1fr; gap: 40px; }
   .hero-intro h1 span { display: block; }
   .footer-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; padding-block: 48px; }
   .footer-brand { grid-column: 1 / -1; }
@@ -1068,7 +1041,7 @@ const steps = computed(() => [
   .sample-bar button { font-size: 13px; padding-inline: clamp(4px, 2vw, 10px); }
   .sample-line { padding-inline: 18px; }
   .terminal { padding-block: 96px; }
-  .tool-marquee { margin-bottom: 18px; gap: 8px; }
+  .tool-marquee { margin-block: 18px 16px; gap: 8px; }
   .tool-chip { height: 32px; padding-inline: 12px; font-size: 13px; }
   .agent-bar { padding-inline: 14px; gap: 6px; }
   .agent-thread { padding: 16px; }
@@ -1086,8 +1059,6 @@ const steps = computed(() => [
   .rate-item button { padding: 15px 4px; gap: 7px; }
   .model-list ul { grid-template-columns: 1fr; padding: 2px 5px; }
   .rate-actions .hero-btn { padding-inline: 15px; font-size: 14px; }
-  .guides { gap: 8px 14px; }
-  .guides a { font-size: 13px; }
 }
 @media (max-width: 369px) {
   .sample-bar .copy-snippet span { position: absolute; clip-path: inset(50%); }
