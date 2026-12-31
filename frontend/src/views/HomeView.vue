@@ -59,6 +59,17 @@
     <main v-else>
       <section class="home-hero sky" aria-labelledby="home-title">
         <div class="wrap hero-intro">
+          <div class="tool-marquee" role="group" :aria-label="tr('支持的工具', 'Supported tools')">
+            <div v-for="(row, i) in toolRows" :key="i" class="tool-row">
+              <div class="tool-track">
+                <div v-for="n in 2" :key="n" class="tool-set" :aria-hidden="n > 1">
+                  <span v-for="tool in row" :key="tool" class="tool-chip">
+                    <BrandIcon :brand="tool" :size="16" aria-hidden="true" />{{ tool }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="hero-emblem" aria-hidden="true">
             <svg v-if="!siteLogo" viewBox="0 0 380 264" fill="none">
               <circle class="emblem-orbit" cx="190" cy="132" r="118" />
@@ -90,21 +101,6 @@
                 </button>
               </div>
               <pre id="sample-panel" ref="samplePanel" role="tabpanel" tabindex="0" :aria-labelledby="'protocol-' + protocol"><code><span v-for="(line, index) in codeLines" :key="index" class="sample-line" :class="{ highlighted: line.highlight }"><span v-for="(token, n) in line.parts" :key="n" :class="token.kind">{{ token.value }}</span>{{ index < codeLines.length - 1 ? '\n' : '' }}</span></code></pre>
-            </div>
-          </div>
-          <p class="sample-note">
-            {{ copied === 'manual' ? tr('代码已选中，请手动复制。', 'Code selected. Copy it manually.') : tr('请使用对应分组的密钥', 'Use a key from the matching group') }}
-            <a v-if="exampleGroup" :href="'#rate-' + exampleGroup.id" @click.prevent="showGroup(exampleGroup.id)">{{ exampleGroup.name }} <span aria-hidden="true">↘</span></a>
-          </p>
-          <div class="tool-marquee" role="group" :aria-label="tr('支持的工具', 'Supported tools')">
-            <div v-for="(row, i) in toolRows" :key="i" class="tool-row">
-              <div class="tool-track">
-                <div v-for="n in 2" :key="n" class="tool-set" :aria-hidden="n > 1">
-                  <span v-for="tool in row" :key="tool" class="tool-chip">
-                    <BrandIcon :brand="tool" :size="16" aria-hidden="true" />{{ tool }}
-                  </span>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -417,7 +413,8 @@ function updateScroll() {
   scrolled.value = window.scrollY > 32
   const frame = sampleFrame.value
   if (!frame) return
-  const lean = Math.min(1, Math.max(0, (frame.getBoundingClientRect().top / window.innerHeight - .3) / .7))
+  // Keep the card tilted on entry, then flatten it as it approaches the sticky header.
+  const lean = Math.min(1, Math.max(0, (frame.getBoundingClientRect().top - 140) / 460))
   frame.style.setProperty('--lean', String(lean))
 }
 
@@ -460,7 +457,6 @@ const examples = computed(() => {
   const match = (platform: string, pattern: RegExp) => models.value.find(m => m.platform === platform && pattern.test(m.name))?.name
   return [match('openai', /^gpt-[0-9]/i), match('anthropic', /^claude-sonnet/i) || match('anthropic', /^claude-/i), match('gemini', /^gemini-.*image/i) || match('gemini', /^gemini-/i)]
 })
-const exampleGroup = computed(() => plazaGroups.value.find(g => g.models.some(m => m.name === examples.value[protocol.value])))
 const snippet = computed(() => {
   const model = examples.value[protocol.value]
   const id = model ? JSON.stringify(model) : 'os.environ["MODEL_ID"]'
@@ -505,7 +501,7 @@ client = OpenAI(
 )
 
 reply = client.chat.completions.create(
-    model=${id},
+    model="gpt-6.3-astra",
     messages=[{"role": "user", "content": "${task}"}],
 )
 print(reply.choices[0].message.content)`
@@ -525,7 +521,10 @@ function moveTab(event: KeyboardEvent) {
   document.getElementById('protocol-' + next)?.focus()
 }
 const copied = ref<'ok' | 'manual' | ''>('')
-const copyLabel = computed(() => copied.value === 'ok' ? tr('已复制', 'Copied') : tr('复制', 'Copy'))
+const copyLabel = computed(() => {
+  if (copied.value === 'manual') return tr('请手动复制', 'Copy manually')
+  return copied.value === 'ok' ? tr('已复制', 'Copied') : tr('复制', 'Copy')
+})
 let clearCopy: number | undefined
 watch(snippet, () => {
   copied.value = ''
@@ -790,7 +789,7 @@ const steps = computed(() => [
 
 /* Brand and code sample */
 .home-hero, .scene { position: relative; isolation: isolate; }
-.home-hero { text-align: center; padding: clamp(40px, 6vh, 64px) 0 72px; }
+.home-hero { text-align: center; padding: clamp(24px, 4vh, 40px) 0 72px; }
 .sky::before, .scene::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; mask-size: cover; mask-position: center; }
 .sky::before { top: -56px; height: 736px; opacity: .22; background: radial-gradient(ellipse at center top, var(--home-accent) 0%, transparent 75%); }
 .hero-emblem { margin: 0 auto 5px; width: 136px; height: 94px; display: grid; place-items: center; }
@@ -818,8 +817,16 @@ const steps = computed(() => [
 .secondary > span { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--home-line); border-radius: 50%; transform: rotate(-45deg); }
 .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 7px 18px -11px var(--home-accent), inset 0 0 12px #468aff50; }
 .hero-btn:active { transform: scale(.98); }
-.sample-frame { margin: 48px auto 0; max-width: 896px; perspective: 1100px; text-align: left; }
-.sample-card { border: 1px solid color-mix(in srgb, var(--home-accent) 24%, var(--home-line)); border-radius: 18px; box-shadow: 0 40px 90px -43px color-mix(in srgb, var(--home-accent) 34%, transparent), var(--lift); overflow: hidden; background: linear-gradient(115deg, var(--panel), color-mix(in srgb, var(--home-accent) 3%, var(--panel))); transform-origin: 50% 0; transform: scale(calc(1 - var(--lean, 0) * .05)) rotateX(calc(var(--lean, 0) * 16deg)); }
+.sample-frame { --tilt: 22deg; margin: 48px auto 0; max-width: 896px; perspective: 1250px; text-align: left; }
+.sample-card {
+  border: 1px solid color-mix(in srgb, var(--home-accent) 24%, var(--home-line));
+  border-radius: 18px;
+  box-shadow: 0 40px 90px -43px color-mix(in srgb, var(--home-accent) 34%, transparent), var(--lift);
+  overflow: hidden;
+  background: linear-gradient(115deg, var(--panel), color-mix(in srgb, var(--home-accent) 3%, var(--panel)));
+  transform-origin: 50% 0;
+  transform: scale(calc(1 - var(--lean, 0) * .09)) rotateX(calc(var(--lean, 0) * var(--tilt)));
+}
 .sample-bar, .sample-bar [role=tablist], .sample-bar button { display: flex; align-items: center; }
 .sample-bar { padding: 8px 12px; gap: 8px; justify-content: space-between; border-bottom: 1px solid var(--home-line); }
 .sample-bar [role=tablist] { gap: 4px; }
@@ -833,12 +840,11 @@ const steps = computed(() => [
 .keyword { color: var(--home-accent); }
 .literal { color: #156675; }
 :global(.dark .sample-line .literal) { color: #82d2dd; }
-.sample-note { font-size: 13px; line-height: 22px; margin-top: 22px; color: var(--home-muted); }
-.sample-note a, .guides a, .rate-caption button { display: inline-flex; align-items: center; gap: 6px; color: var(--home-accent); }
-.sample-note a:hover, .guides a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.guides a, .rate-caption button { display: inline-flex; align-items: center; gap: 6px; color: var(--home-accent); }
+.guides a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 /* Original two-row tool marquee. Each repeated set includes its trailing gap. */
-.tool-marquee { width: min(960px, 100%); margin: 56px auto 0; display: grid; gap: 16px; mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent); }
+.tool-marquee { width: min(960px, 100%); margin: 0 auto 28px; display: grid; gap: 12px; mask-image: linear-gradient(90deg, transparent, #000 10% 90%, transparent); }
 .tool-row { overflow: hidden; }
 .tool-track, .tool-set { display: flex; width: max-content; }
 .tool-track { animation: tool-marquee 55s linear infinite; }
@@ -1016,6 +1022,7 @@ const steps = computed(() => [
 .motion-paused .sample-card { transform: none; }
 .motion-paused .hero-intro h1 span { animation: none; }
 @media (max-width: 1023px) {
+  .sample-frame { --tilt: 16deg; perspective: 1500px; }
   .nav-links { gap: 14px; }
   .home-nav { padding-inline: 10px; gap: 14px; }
   .sign-in { margin-inline: 6px; }
@@ -1055,13 +1062,14 @@ const steps = computed(() => [
   .hero-description { font-size: clamp(15px, 4.4vw, 18px); }
   .hero-actions { flex-direction: column; margin-top: 28px; }
   .hero-actions .hero-btn { width: 100%; }
-  .sample-frame { margin-top: 48px; }
+  .sample-frame { margin-top: 36px; }
   .sample-card pre { font-size: 13px; line-height: 28px; }
   .sample-bar { gap: 2px; padding-inline: 9px; }
   .sample-bar button { font-size: 13px; padding-inline: clamp(4px, 2vw, 10px); }
   .sample-line { padding-inline: 18px; }
   .terminal { padding-block: 96px; }
-  .tool-marquee { margin-top: 40px; }
+  .tool-marquee { margin-bottom: 18px; gap: 8px; }
+  .tool-chip { height: 32px; padding-inline: 12px; font-size: 13px; }
   .agent-bar { padding-inline: 14px; gap: 6px; }
   .agent-thread { padding: 16px; }
   .agent-chat { font-size: 14px; }
@@ -1091,8 +1099,8 @@ const steps = computed(() => [
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .home-motion-toggle, .home-brand-symbol::after, .emblem-node-ring, .tool-set[aria-hidden=true] { display: none; }
   .tool-marquee { mask-image: none; }
-  .tool-track, .tool-set { width: 100%; min-width: 0; }
-  .tool-set { padding: 0; flex-wrap: wrap; justify-content: center; }
+  .tool-row { overflow-x: auto; }
+  .tool-set { padding: 0; min-width: 0; }
   .sample-card { transform: none; }
 }
 
