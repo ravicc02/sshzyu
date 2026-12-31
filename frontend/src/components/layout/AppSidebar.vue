@@ -23,7 +23,6 @@
           @click="handleMenuItemClick(homePath)"
         >{{ siteName }}</router-link>
         <VersionBadge v-if="!isStorefront" :version="siteVersion" />
-        <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">客户工作台</p>
       </div>
       <button type="button" class="dock-mobile-close" :aria-label="t('common.close')" @click="closeMobile">
         <Icon name="x" size="sm" />
