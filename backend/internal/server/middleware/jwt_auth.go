@@ -81,7 +81,7 @@ func jwtAuth(
 		}
 
 		// 检查用户状态
-		if claims.TenantID != reseller.ID(c.Request.Context()) || user.TenantID != claims.TenantID {
+		if user.TenantID != claims.TenantID || !reseller.Belongs(c.Request.Context(), user.ID, user.TenantID) {
 			AbortWithError(c, 401, "INVALID_TOKEN", "Invalid token for this site")
 			return
 		}

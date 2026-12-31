@@ -221,6 +221,22 @@ func (r *userRepository) GetByEmail(ctx context.Context, email string) (*service
 	if err != nil {
 		return nil, err
 	}
+	if len(matches) == 0 && reseller.ID(ctx) > 0 && r.sql != nil {
+		// Storefront owner logs in with the main-site account (tenant_id IS NULL).
+		rows, qerr := r.sql.QueryContext(ctx, `SELECT owner_id FROM reseller_tenants WHERE id=$1`, reseller.ID(ctx))
+		if qerr == nil {
+			var ownerID int64
+			if rows.Next() {
+				_ = rows.Scan(&ownerID)
+			}
+			rows.Close()
+			if ownerID > 0 {
+				if m, merr := r.client.User.Query().Where(dbuser.IDEQ(ownerID), userEmailLookupPredicate(email), dbuser.TenantIDIsNil()).Only(ctx); merr == nil {
+					matches = append(matches, m)
+				}
+			}
+		}
+	}
 	if len(matches) == 0 {
 		return nil, service.ErrUserNotFound
 	}

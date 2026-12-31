@@ -80,6 +80,7 @@ type Site struct {
 	Mode    string `json:"mode"`
 	ID      int64  `json:"tenant,omitempty"`
 	Owner   string `json:"owner,omitempty"`
+	OwnerID int64  `json:"-"`
 	Host    string `json:"host,omitempty"`
 	Status  string `json:"status,omitempty"`
 	Brand   Brand  `json:"brand"`
@@ -136,6 +137,24 @@ func WithScope(ctx context.Context, s Scope) context.Context {
 func From(ctx context.Context) Scope { v, _ := ctx.Value(scopeKey{}).(Scope); return v }
 func ID(ctx context.Context) int64   { return From(ctx).Site.ID }
 
+// IsOwner reports whether uid is the storefront owner for this request host.
+// The owner account lives on the main site (tenant_id IS NULL) but may log in
+// to their own storefront.
+func IsOwner(ctx context.Context, uid int64) bool {
+	site := From(ctx).Site
+	return site.ID > 0 && uid > 0 && site.OwnerID == uid
+}
+
+// Belongs reports whether a user record may authenticate on this site:
+// tenant customers of this storefront, main-site users on the main site,
+// or the storefront owner on their own storefront.
+func Belongs(ctx context.Context, uid, userTenantID int64) bool {
+	if userTenantID == ID(ctx) {
+		return true
+	}
+	return userTenantID == 0 && IsOwner(ctx, uid)
+}
+
 // BrandName returns the tenant storefront brand for the request host, or ""
 // on the main site. Resolve already falls back to the owner name.
 func BrandName(ctx context.Context) string {
@@ -170,10 +189,10 @@ func (s *Store) Resolve(ctx context.Context, raw string) (Site, error) {
 	}
 	site := Site{Mode: "tenant", Host: host}
 	var brand []byte
-	err := s.DB.QueryRowContext(ctx, `SELECT t.id,coalesce(nullif(u.username,''),'店铺运营方'), t.brand,
+	err := s.DB.QueryRowContext(ctx, `SELECT t.id,u.id,coalesce(nullif(u.username,''),'店铺运营方'), t.brand,
   CASE WHEN t.status<>'active' THEN t.status WHEN u.status<>'active' OR u.balance<50 THEN 'paused' ELSE 'active' END
   FROM reseller_domains d JOIN reseller_tenants t ON t.id=d.tenant_id JOIN users u ON u.id=t.owner_id
-  WHERE d.host=$1 AND d.verified_at IS NOT NULL AND u.deleted_at IS NULL`, host).Scan(&site.ID, &site.Owner, &brand, &site.Status)
+  WHERE d.host=$1 AND d.verified_at IS NOT NULL AND u.deleted_at IS NULL`, host).Scan(&site.ID, &site.OwnerID, &site.Owner, &brand, &site.Status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Site{Mode: "unbound", Host: host}, nil
 	}

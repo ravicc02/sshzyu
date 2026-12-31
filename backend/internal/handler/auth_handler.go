@@ -116,7 +116,7 @@ func (h *AuthHandler) respondWithTokenPair(c *gin.Context, user *service.User) {
 }
 
 func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user *service.User) {
-	if user != nil && user.TenantID != reseller.ID(c.Request.Context()) {
+	if user != nil && !reseller.Belongs(c.Request.Context(), user.ID, user.TenantID) {
 		response.Unauthorized(c, "账号不属于当前站点")
 		return
 	}
@@ -342,7 +342,7 @@ func (h *AuthHandler) Login2FA(c *gin.Context) {
 
 	// Get the user (before session deletion so we can check backend mode)
 	user, err := h.userService.GetByID(c.Request.Context(), session.UserID)
-	if err == nil && user.TenantID != reseller.ID(c.Request.Context()) {
+	if err == nil && !reseller.Belongs(c.Request.Context(), user.ID, user.TenantID) {
 		response.Unauthorized(c, "账号不属于本站")
 		return
 	}

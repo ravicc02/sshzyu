@@ -1535,7 +1535,7 @@ func (s *AuthService) RefreshToken(ctx context.Context, oldTokenString string) (
 
 	// 获取最新的用户信息
 	user, err := s.userRepo.GetByID(ctx, claims.UserID)
-	if err == nil && (user.TenantID != claims.TenantID || claims.TenantID != reseller.ID(ctx)) {
+	if err == nil && (user.TenantID != claims.TenantID || !reseller.Belongs(ctx, user.ID, user.TenantID)) {
 		return "", ErrInvalidToken
 	}
 	if err != nil {
@@ -1846,7 +1846,7 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 
 	// 获取Token数据
 	data, err := s.refreshTokenCache.GetRefreshToken(ctx, tokenHash)
-	if err == nil && (data == nil || data.TenantID != reseller.ID(ctx)) {
+	if err == nil && (data == nil || (data.TenantID != reseller.ID(ctx) && !(data.TenantID == 0 && reseller.IsOwner(ctx, data.UserID)))) {
 		return nil, ErrRefreshTokenInvalid
 	}
 	if err != nil {
