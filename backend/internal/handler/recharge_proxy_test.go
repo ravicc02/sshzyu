@@ -44,8 +44,8 @@ func TestRechargeProxyRewritesAndFiltersCookies(t *testing.T) {
 		t.Fatalf("cookie forwarding = %q, want only wzyp cookie", gotCookie)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `<base href="/api/v1/recharge-proxy/wzyp.cn/">`) {
-		t.Fatalf("base href missing: %s", body)
+	if !strings.Contains(body, `history.replaceState`) {
+		t.Fatalf("replaceState missing: %s", body)
 	}
 	if !strings.Contains(body, `href="/api/v1/recharge-proxy/wzyp.cn/shop/A"`) {
 		t.Fatalf("absolute link not rewritten: %s", body)

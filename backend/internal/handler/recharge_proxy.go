@@ -130,7 +130,7 @@ func RechargeProxy(c *gin.Context) {
 		if isHTML {
 			// SPA 路由按 /shop/<id> 匹配，代理前缀会让它 not found；
 			// 先把地址栏路径还原成店铺路径（资源/API 已改写走代理，不受影响）。
-			base := `<base href="` + prefix + `/"><script>if(location.pathname.indexOf("` + prefix + `/")===0){history.replaceState(null,"",location.pathname.slice(` + fmt.Sprint(len(prefix)) + `)+location.search+location.hash)}</script>`
+			base := `<script>if(location.pathname.indexOf("` + prefix + `/")===0){history.replaceState(null,"",location.pathname.slice(` + fmt.Sprint(len(prefix)) + `)+location.search+location.hash)}</script>`
 			if loc := rechargeProxyHeadRe.FindStringIndex(text); loc != nil {
 				text = text[:loc[1]] + base + text[loc[1]:]
 			} else {
