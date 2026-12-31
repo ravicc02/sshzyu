@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -33,6 +34,9 @@ func resellerHost(store *reseller.Store) gin.HandlerFunc {
 			return
 		}
 		c.Request = c.Request.WithContext(reseller.WithScope(c.Request.Context(), reseller.Scope{Store: store, Site: site}))
+		if site.ID > 0 {
+			allowRechargeFrame(c, site.Brand.RechargeURL)
+		}
 		if site.Mode == "unbound" && path != "/api/v1/reseller/site" {
 			response.NotFound(c, "域名未开通。")
 			c.Abort()
@@ -44,7 +48,9 @@ func resellerHost(store *reseller.Store) gin.HandlerFunc {
 				c.Abort()
 				return
 			}
-			if !customerRoute(c.FullPath()) || (site.Status == "sealed" && (path == "/api/v1/auth/register" || path == "/api/v1/auth/send-verify-code")) {
+			// SPA 页面与静态资源不是 API，交给前端托管（线上 nginx / 本地 embed）。
+			isAPI := strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") || path == "/models" || path == "/responses" || path == "/messages" || path == "/setup/status"
+			if isAPI && (!customerRoute(c.FullPath()) || (site.Status == "sealed" && (path == "/api/v1/auth/register" || path == "/api/v1/auth/send-verify-code"))) {
 				response.NotFound(c, "当前站点没有此功能。")
 				c.Abort()
 				return
@@ -53,14 +59,70 @@ func resellerHost(store *reseller.Store) gin.HandlerFunc {
 		c.Next()
 	}
 }
+
+// allowRechargeFrame 把子站充值域名加入 CSP frame-src，充值页直接 iframe
+// 嵌入（用户自己 IP 加载）。主站充值域名已由 custom_menu_items 注入。
+func allowRechargeFrame(c *gin.Context, rechargeURL string) {
+	u, err := url.Parse(strings.TrimSpace(rechargeURL))
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return
+	}
+	origin := "https://" + u.Host
+	policy := c.Writer.Header().Get("Content-Security-Policy")
+	if policy == "" || strings.Contains(policy, origin) {
+		return
+	}
+	if i := strings.Index(policy, "frame-src "); i >= 0 {
+		c.Writer.Header().Set("Content-Security-Policy", policy[:i+len("frame-src ")]+origin+" "+policy[i+len("frame-src "):])
+	}
+}
+
+// customerRoute 是子站（租户域名）可达的 API 白名单，与前端子站导航对齐：
+// 主站用户页全套。租户隔离不在这里做：JWT 带 tenant 且 auth 中间件校验
+// user.TenantID 与站点一致，用户维度接口只操作本人数据，分组/倍率走
+// 零售价（GetAvailableGroups/GetUserGroupRates 的租户分支）。
+// 不放行：主站支付（payment/orders）、账号托管（进主站池子）、代理面板
+// （reseller/admin）、公告与首页定价（主站内容/主站倍率）、OAuth 第三方登录。
 func customerRoute(path string) bool {
 	switch path {
-	case "/api/v1/reseller/site", "/api/v1/settings/public", "/setup/status", "/api/v1/auth/register", "/api/v1/auth/send-verify-code", "/api/v1/auth/login", "/api/v1/auth/login/2fa", "/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/refresh", "/api/v1/auth/revoke-all-sessions",
-		"/api/v1/user", "/api/v1/user/profile", "/api/v1/user/password", "/api/v1/user/platform-quotas", "/api/v1/user/totp/status", "/api/v1/user/passkeys", "/api/v1/user/account-bindings/email/send-code", "/api/v1/user/account-bindings/email",
-		"/api/v1/groups/available", "/api/v1/groups/rates", "/api/v1/groups/:id/models", "/api/v1/keys", "/api/v1/keys/:id", "/api/v1/redeem", "/api/v1/redeem/history", "/api/v1/subscriptions/active", "/api/v1/subscriptions/progress":
+	case "/api/v1/reseller/site", "/api/v1/settings/public", "/setup/status",
+		// 认证：注册/登录/找回密码/Passkey 登录
+		"/api/v1/auth/register", "/api/v1/auth/send-verify-code", "/api/v1/auth/login", "/api/v1/auth/login/2fa",
+		"/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/refresh", "/api/v1/auth/revoke-all-sessions",
+		"/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+		"/api/v1/auth/validate-promo-code", "/api/v1/auth/validate-invitation-code",
+		"/api/v1/auth/passkey/login/begin", "/api/v1/auth/passkey/login/finish",
+		// 个人主页：资料/密码/配额/邀请返利/邮箱绑定/通知邮箱/TOTP/Passkey/MCP 授权
+		"/api/v1/user", "/api/v1/user/profile", "/api/v1/user/password", "/api/v1/user/platform-quotas",
+		"/api/v1/user/aff", "/api/v1/user/aff/transfer",
+		"/api/v1/user/account-bindings/email/send-code", "/api/v1/user/account-bindings/email",
+		"/api/v1/user/account-bindings/:provider",
+		"/api/v1/user/api-keys/:id/usage/daily",
+		"/api/v1/user/notify-email/send-code", "/api/v1/user/notify-email/verify",
+		"/api/v1/user/notify-email/toggle", "/api/v1/user/notify-email",
+		"/api/v1/user/totp/status", "/api/v1/user/totp/verification-method", "/api/v1/user/totp/send-code",
+		"/api/v1/user/totp/setup", "/api/v1/user/totp/enable", "/api/v1/user/totp/disable", "/api/v1/user/totp/step-up",
+		"/api/v1/user/passkeys", "/api/v1/user/passkeys/register/begin", "/api/v1/user/passkeys/register/finish",
+		"/api/v1/user/passkeys/:id",
+		"/api/v1/user/mcp/config", "/api/v1/user/mcp/grants", "/api/v1/user/mcp/grants/:id", "/api/v1/user/mcp/authorize",
+		// 分组/密钥（含批量密钥）/可用渠道/模型广场
+		"/api/v1/groups/available", "/api/v1/groups/rates", "/api/v1/groups/:id/models",
+		"/api/v1/keys", "/api/v1/keys/:id", "/api/v1/batch-keys", "/api/v1/batch-keys/:batch_id",
+		"/api/v1/channels/available", "/api/v1/model-plaza",
+		// 兑换/订阅/渠道状态
+		"/api/v1/redeem", "/api/v1/redeem/history",
+		"/api/v1/subscriptions", "/api/v1/subscriptions/active", "/api/v1/subscriptions/progress", "/api/v1/subscriptions/summary",
+		"/api/v1/channel-monitors", "/api/v1/channel-monitors/:id/status":
 		return true
 	}
-	return path == "/api/v1/usage" || strings.HasPrefix(path, "/api/v1/usage/") || strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") || path == "/models" || path == "/responses" || path == "/messages"
+	// 用量全套、Agent、抽奖、渠道状态 v2 均为本人维度接口，整组放行。
+	// 网关（/v1 等）走密钥认证，租户密钥在 GetByKey 校验租户并套零售报价。
+	return path == "/api/v1/usage" || strings.HasPrefix(path, "/api/v1/usage/") ||
+		strings.HasPrefix(path, "/api/v1/agent/") ||
+		strings.HasPrefix(path, "/api/v1/lottery/") ||
+		strings.HasPrefix(path, "/api/v1/channel-monitor-v2/") ||
+		strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") ||
+		path == "/models" || path == "/responses" || path == "/messages"
 }
 
 func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware.JWTAuthMiddleware, admin middleware.AdminAuthMiddleware, audit middleware.AuditLogMiddleware, step middleware.StepUpAuthMiddleware, settings *service.SettingService, limit *middleware.PanelRateLimiter) {
@@ -92,6 +154,12 @@ func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware
 		sensitive    bool
 	}{
 		{"GET", "/me", false}, {"POST", "/unlock", false}, {"PUT", "/pricing", false}, {"PUT", "/brand", false}, {"POST", "/domains", false}, {"DELETE", "/domains", false}, {"POST", "/domains/verify", false}, {"POST", "/codes/sold", false}, {"GET", "/codes/export", false}, {"GET", "/customers/:id", false}, {"POST", "/funds", true},
+		// Customer management, bound to the owner's own tenant. Money
+		// movement and password reset are step-up sensitive like /funds.
+		{"POST", "/customers/:id/balance", true}, {"POST", "/customers/:id/password", true},
+		{"POST", "/customers/:id/status", false}, {"POST", "/customers/:id/limits", false},
+		{"POST", "/customers/:id/notes", false}, {"POST", "/customers/:id/group-rates", false},
+		{"POST", "/customers/:id/keys/:keyId/status", false},
 	} {
 		h := []gin.HandlerFunc{}
 		if route.sensitive {
@@ -105,6 +173,11 @@ func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware
 	}{
 		{"GET", "/tenants", false}, {"GET", "/tenants/:tenant", false}, {"GET", "/candidates", false}, {"GET", "/groups", false}, {"GET", "/codes", false}, {"GET", "/stats", false}, {"GET", "/tenants/:tenant/customers/:id", false},
 		{"POST", "/tenants", true}, {"POST", "/rates", true}, {"POST", "/status", true}, {"POST", "/codes", true}, {"POST", "/codes/void", true}, {"POST", "/withdrawals", true},
+		// Admin mirror of customer management; all writes step-up sensitive.
+		{"POST", "/tenants/:tenant/customers/:id/balance", true}, {"POST", "/tenants/:tenant/customers/:id/password", true},
+		{"POST", "/tenants/:tenant/customers/:id/status", true}, {"POST", "/tenants/:tenant/customers/:id/limits", true},
+		{"POST", "/tenants/:tenant/customers/:id/notes", true}, {"POST", "/tenants/:tenant/customers/:id/group-rates", true},
+		{"POST", "/tenants/:tenant/customers/:id/keys/:keyId/status", true},
 	} {
 		h := []gin.HandlerFunc{}
 		if route.sensitive {
@@ -131,6 +204,28 @@ type resellerInput struct {
 	Amount    decimal.Decimal
 	Remark    string
 	Reason    string
+	// Customer management. Amounts and rates accept JSON strings or numbers.
+	Direction   string                     `json:"direction"`
+	OperationID string                     `json:"operationId"`
+	Password    string                     `json:"password"`
+	Concurrency *int                       `json:"concurrency"`
+	RPMLimit    *int                       `json:"rpmLimit"`
+	RPMLimitAlt *int                       `json:"rpm_limit"`
+	Notes       *string                    `json:"notes"`
+	GroupRates  map[int64]*decimal.Decimal `json:"groupRates"`
+}
+
+func (b resellerInput) operationID() string {
+	if b.OperationID != "" {
+		return b.OperationID
+	}
+	return b.Operation
+}
+func (b resellerInput) rpmLimit() *int {
+	if b.RPMLimit != nil {
+		return b.RPMLimit
+	}
+	return b.RPMLimitAlt
 }
 
 func resellerHandler(s *reseller.Store, admin bool, route string) gin.HandlerFunc {
@@ -210,7 +305,11 @@ func dispatchReseller(ctx context.Context, c *gin.Context, s *reseller.Store, ui
 	case "/codes/export":
 		return s.Codes(ctx, tid, c.Query("batch"), true)
 	case "/customers/:id":
-		return s.Customer(ctx, tid, positiveID(c.Param("id")))
+		return s.CustomerPage(ctx, tid, positiveID(c.Param("id")), queryInt(c, "limit"), queryInt(c, "offset"))
+	case "/customers/:id/balance", "/customers/:id/password", "/customers/:id/status",
+		"/customers/:id/limits", "/customers/:id/notes", "/customers/:id/group-rates",
+		"/customers/:id/keys/:keyId/status":
+		return customerAction(ctx, c, s, tid, positiveID(c.Param("id")), uid, route, b)
 	case "/funds":
 		err = s.Move(ctx, tid, uid, b.Action, b.Operation, b.Method, b.Amount)
 	default:
@@ -232,7 +331,12 @@ func adminReseller(ctx context.Context, c *gin.Context, s *reseller.Store, uid i
 	case "/tenants/:tenant":
 		return s.Detail(ctx, positiveID(c.Param("tenant")))
 	case "/tenants/:tenant/customers/:id":
-		return s.Customer(ctx, positiveID(c.Param("tenant")), positiveID(c.Param("id")))
+		return s.CustomerPage(ctx, positiveID(c.Param("tenant")), positiveID(c.Param("id")), queryInt(c, "limit"), queryInt(c, "offset"))
+	case "/tenants/:tenant/customers/:id/balance", "/tenants/:tenant/customers/:id/password",
+		"/tenants/:tenant/customers/:id/status", "/tenants/:tenant/customers/:id/limits",
+		"/tenants/:tenant/customers/:id/notes", "/tenants/:tenant/customers/:id/group-rates",
+		"/tenants/:tenant/customers/:id/keys/:keyId/status":
+		return customerAction(ctx, c, s, positiveID(c.Param("tenant")), positiveID(c.Param("id")), uid, route, b)
 	case "/candidates":
 		return s.Candidates(ctx, c.Query("search"))
 	case "/groups":
@@ -263,4 +367,61 @@ func adminReseller(ctx context.Context, c *gin.Context, s *reseller.Store, uid i
 		return nil, err
 	}
 	return s.Detail(ctx, b.Tenant)
+}
+
+func queryInt(c *gin.Context, name string) int {
+	n, _ := strconv.Atoi(c.Query(name))
+	return n
+}
+
+// customerAction runs one customer-management write and returns the refreshed
+// customer detail, plus action-specific extras (transfer outcome, generated
+// temporary password). The tenant ID is owner-derived on owner routes and
+// path-derived on admin routes; the store binds every write to it.
+func customerAction(ctx context.Context, c *gin.Context, s *reseller.Store, tid, cid, actor int64, route string, b resellerInput) (any, error) {
+	if tid <= 0 || cid <= 0 {
+		return nil, reseller.ErrMissing
+	}
+	extra := reseller.Row{}
+	var err error
+	switch {
+	case strings.HasSuffix(route, "/balance"):
+		var transfer reseller.TransferResult
+		transfer, err = s.CustomerBalance(ctx, tid, cid, actor, b.Direction, b.operationID(), b.Remark, b.Amount)
+		if err == nil {
+			extra["transfer"] = transfer
+		}
+	case strings.HasSuffix(route, "/password"):
+		var generated string
+		generated, err = s.ResetCustomerPassword(ctx, tid, cid, actor, b.Password)
+		if err == nil && generated != "" {
+			extra["temporaryPassword"] = generated
+		}
+	case strings.HasSuffix(route, "/keys/:keyId/status"):
+		err = s.SetCustomerKeyStatus(ctx, tid, cid, actor, positiveID(c.Param("keyId")), b.Status)
+	case strings.HasSuffix(route, "/status"):
+		err = s.SetCustomerStatus(ctx, tid, cid, actor, b.Status)
+	case strings.HasSuffix(route, "/limits"):
+		err = s.SetCustomerLimits(ctx, tid, cid, actor, b.Concurrency, b.rpmLimit())
+	case strings.HasSuffix(route, "/notes"):
+		if b.Notes == nil {
+			return nil, &reseller.Error{Status: 400, Message: "请填写备注。"}
+		}
+		err = s.SetCustomerNotes(ctx, tid, cid, actor, *b.Notes)
+	case strings.HasSuffix(route, "/group-rates"):
+		err = s.SetCustomerGroupRates(ctx, tid, cid, actor, b.GroupRates)
+	default:
+		return nil, reseller.ErrMissing
+	}
+	if err != nil {
+		return nil, err
+	}
+	detail, err := s.CustomerPage(ctx, tid, cid, queryInt(c, "limit"), queryInt(c, "offset"))
+	if err != nil {
+		return nil, err
+	}
+	for key, value := range extra {
+		detail[key] = value
+	}
+	return detail, nil
 }

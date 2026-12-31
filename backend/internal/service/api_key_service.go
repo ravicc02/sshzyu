@@ -581,7 +581,7 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 	}
 	if user.TenantID > 0 {
 		scope := reseller.From(ctx)
-		return scope.Store != nil && scope.Store.CheckGroup(ctx, user.TenantID, group.ID)
+		return scope.Store != nil && scope.Store.CheckGroupFor(ctx, user.TenantID, user.ID, group.ID)
 	}
 	// 订阅类型分组：需要有效订阅
 	if group.IsSubscriptionType() {
@@ -1491,7 +1491,7 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 		return nil, ErrGroupNotAllowed
 	}
 	if scope := reseller.From(ctx); scope.Site.ID > 0 {
-		prices, err := scope.Store.CustomerRates(ctx, scope.Site.ID)
+		prices, err := scope.Store.CustomerRatesFor(ctx, scope.Site.ID, userID)
 		if err != nil {
 			return nil, err
 		}
@@ -1559,7 +1559,7 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 		if user.TenantID != scope.Site.ID {
 			return nil, true, ErrGroupNotAllowed
 		}
-		rates, err := scope.Store.CustomerRates(ctx, scope.Site.ID)
+		rates, err := scope.Store.CustomerRatesFor(ctx, scope.Site.ID, userID)
 		if err != nil {
 			return nil, true, err
 		}
@@ -1587,7 +1587,7 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 // 返回 map[groupID]rateMultiplier
 func (s *APIKeyService) GetUserGroupRates(ctx context.Context, userID int64) (map[int64]float64, error) {
 	if scope := reseller.From(ctx); scope.Site.ID > 0 {
-		return scope.Store.CustomerRates(ctx, scope.Site.ID)
+		return scope.Store.CustomerRatesFor(ctx, scope.Site.ID, userID)
 	}
 	if s.userGroupRateRepo == nil {
 		return nil, nil

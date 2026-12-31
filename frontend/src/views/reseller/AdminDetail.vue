@@ -94,7 +94,7 @@
           </template>
         </BaseDialog>
       </div>
-      <CustomerDirectory :key="row.id" :customers="row.clients" :admin-tenant="row.id" />
+      <CustomerDirectory :key="row.id" :customers="row.clients" :admin-tenant="row.id" @changed="loadTenant" />
       <div class="card">
         <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
           <h2 class="font-semibold text-gray-900 dark:text-white">消耗与差价记录</h2>

@@ -158,5 +158,10 @@
     "checksum": "e92f244ced97af590d110f01e118431499dec6e1e0fc8334991b21fb64b2d6c7",
     "risk": "backward-compatible",
     "description": "Upstream v0.2.34: recreate ops alert silences table/indexes if missing; additive, no data rewrite."
+  },
+  "278_reseller_customer_management.sql": {
+    "checksum": "0a80ddfa09b01a5b4a71ffd3c720bdef35644009453de5c0402b52aba2bdc348",
+    "risk": "backward-compatible",
+    "description": "Reseller customer management: add users.reseller_grant_outstanding (default 0), reseller_customer_transfers and reseller_customer_events audit tables, and reseller_settlements.grant_consumed (default 0). Additive only; existing balances, settlements and distribution are unchanged. New backend code reads the new column, so the migration must apply before the new binary serves traffic (startup migrations run first)."
   }
 }

@@ -93,18 +93,10 @@
           </div>
         </div>
 
-        <!-- Recharge center: direct jump, no embed/proxy -->
-        <div v-else-if="isRechargeCenter" class="flex h-full items-center justify-center p-10 text-center">
-          <div class="max-w-md">
-            <p class="text-sm text-gray-500 dark:text-dark-400">{{ t('customPage.rechargeRedirect') }}</p>
-            <a :href="embeddedUrl" class="btn btn-primary mt-4 inline-flex min-h-[44px] items-center">{{ t('customPage.rechargeOpen') }}</a>
-          </div>
-        </div>
-
         <!-- Iframe embed mode -->
         <div v-else ref="embedShell" class="custom-embed-shell">
           <a
-            v-if="!menuItem.hide_open_button"
+            v-if="!menuItem.hide_open_button || isRechargeCenter"
             ref="openButton"
             :href="embeddedUrl"
             target="_blank"
@@ -297,10 +289,8 @@ const embeddedUrl = computed(() => {
   )
 })
 
+// 充值中心直接 iframe 嵌入充值站（用户自己 IP 加载），新窗口按钮兜底。
 const frameUrl = computed(() => embeddedUrl.value)
-watch([isRechargeCenter, embeddedUrl], ([recharge, url]) => {
-  if (recharge && url) window.location.replace(url)
-}, { immediate: true })
 
 const embedLoaded = ref(false)
 const showEmbedHint = ref(false)

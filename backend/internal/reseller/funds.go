@@ -27,11 +27,26 @@ func ApplySettlement(ctx context.Context, tx *sql.Tx, q Quote, uid, kid int64, r
 		return 0, ErrDenied
 	}
 	debit, cost, margin := q.Amounts(official)
+	// Balance the owner granted from the main wallet was already paid for at
+	// grant time; consuming it here offsets the main-wallet debit instead of
+	// charging the owner twice. Redeem-code balance has no outstanding grant,
+	// so it keeps the original behaviour. The tenant lock serializes grants,
+	// clawbacks and settlements, so this read cannot race another writer.
+	var outstanding decimal.Decimal
+	err = tx.QueryRowContext(ctx, `SELECT reseller_grant_outstanding FROM users WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, uid, q.TenantID).Scan(&outstanding)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, ErrDenied
+	}
+	if err != nil {
+		return 0, err
+	}
+	consumed := grantConsumed(debit, outstanding)
+	ownerDebit := debit.Sub(consumed)
 	// All reseller writes serialize on the tenant. Changes to the owner's regular
 	// wallet serialize on the same users row as normal Sub billing and top-ups.
 	var mainBalance decimal.Decimal
 	err = tx.QueryRowContext(ctx, `UPDATE users SET balance=balance-$1,updated_at=now()
- WHERE id=$2 AND tenant_id IS NULL AND deleted_at IS NULL AND balance >= 50 AND balance >= $1 RETURNING balance`, debit, owner).Scan(&mainBalance)
+ WHERE id=$2 AND tenant_id IS NULL AND deleted_at IS NULL AND balance >= 50 AND balance >= $1 RETURNING balance`, ownerDebit, owner).Scan(&mainBalance)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrBalance
 	}
@@ -39,17 +54,17 @@ func ApplySettlement(ctx context.Context, tx *sql.Tx, q Quote, uid, kid int64, r
 		return 0, err
 	}
 	var remaining float64
-	err = tx.QueryRowContext(ctx, `UPDATE users SET balance=balance-$1,updated_at=now()
- WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL AND balance>=$1
- AND EXISTS (SELECT 1 FROM api_keys k WHERE k.id=$4 AND k.user_id=$2 AND k.tenant_id=$3) RETURNING balance`, debit, uid, q.TenantID, kid).Scan(&remaining)
+	err = tx.QueryRowContext(ctx, `UPDATE users SET balance=balance-$1,reseller_grant_outstanding=reseller_grant_outstanding-$5,updated_at=now()
+ WHERE id=$2 AND tenant_id=$3 AND deleted_at IS NULL AND balance>=$1 AND reseller_grant_outstanding>=$5
+ AND EXISTS (SELECT 1 FROM api_keys k WHERE k.id=$4 AND k.user_id=$2 AND k.tenant_id=$3) RETURNING balance`, debit, uid, q.TenantID, kid, consumed).Scan(&remaining)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrBalance
 	}
 	if err != nil {
 		return 0, err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_settlements(tenant_id,customer_id,api_key_id,request_id,group_id,model,official,take,retail,debit,cost,margin)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, q.TenantID, uid, kid, request, q.GroupID, model, decimal.NewFromFloat(official).Round(10), q.Take, q.Retail, debit, cost, margin); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_settlements(tenant_id,customer_id,api_key_id,request_id,group_id,model,official,take,retail,debit,cost,margin,grant_consumed)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, q.TenantID, uid, kid, request, q.GroupID, model, decimal.NewFromFloat(official).Round(10), q.Take, q.Retail, debit, cost, margin, consumed); err != nil {
 		return 0, err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE reseller_tenants SET distribution=distribution+$1 WHERE id=$2`, margin, q.TenantID)

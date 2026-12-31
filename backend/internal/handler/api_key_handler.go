@@ -204,7 +204,7 @@ func (h *APIKeyHandler) List(c *gin.Context) {
 
 	out := make([]dto.APIKey, 0, len(keys))
 	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
-		prices, err := scope.Store.CustomerRates(c.Request.Context(), scope.Site.ID)
+		prices, err := scope.Store.CustomerRatesFor(c.Request.Context(), scope.Site.ID, subject.UserID)
 		if err != nil {
 			response.InternalError(c, "无法读取分组价格")
 			return
@@ -367,7 +367,7 @@ func (h *APIKeyHandler) GetBatch(c *gin.Context) {
 	}
 	out := make([]dto.APIKey, 0, len(keys))
 	for i := range keys {
-		out = append(out, *dto.APIKeyFromService(&keys[i]).Localized(c.GetHeader("Accept-Language")))
+		out = append(out, customerKey(c, &keys[i]))
 	}
 	response.Success(c, gin.H{"items": out})
 }
@@ -509,17 +509,14 @@ func (h *APIKeyHandler) GetUserGroupRates(c *gin.Context) {
 
 func customerKey(c *gin.Context, key *service.APIKey) dto.APIKey {
 	out := dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language"))
+	// 子站与主站同套：本人密钥完整返回（复制/使用/生图都依赖完整密钥），
+	// 仅分组倍率换成零售价。
 	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
-		if len(out.Key) > 12 {
-			out.Key = out.Key[:6] + "…" + out.Key[len(out.Key)-4:]
-		} else {
-			out.Key = "••••"
-		}
 		if out.Group != nil && key.GroupID != nil {
 			cached, _ := c.Get("reseller_retail_rates")
 			rates, ok := cached.(map[int64]float64)
 			if !ok {
-				rates, _ = scope.Store.CustomerRates(c.Request.Context(), scope.Site.ID)
+				rates, _ = scope.Store.CustomerRatesFor(c.Request.Context(), scope.Site.ID, key.UserID)
 			}
 			if retail, available := rates[*key.GroupID]; available {
 				out.Group.RateMultiplier = retail

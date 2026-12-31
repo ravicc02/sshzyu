@@ -45,7 +45,7 @@ const summarySQL = `SELECT jsonb_build_object(
  FROM reseller_tenants t JOIN users u ON u.id=t.owner_id AND u.tenant_id IS NULL AND u.deleted_at IS NULL
  CROSS JOIN LATERAL (SELECT count(*) n,coalesce(sum(c.balance),0) prepaid,count(*) FILTER(WHERE c.created_at>=date_trunc('day',now(),'Asia/Shanghai')) added FROM users c WHERE c.tenant_id=t.id AND c.deleted_at IS NULL) cust
  CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE available<20) low FROM
-  (SELECT f,count(rc.id) available FROM unnest(ARRAY[1,5,10,50,100]) f LEFT JOIN redeem_codes rc ON rc.tenant_id=t.id AND rc.value=f AND rc.status='unused' GROUP BY f) inv) stock
+  (SELECT f,count(rc.id) available FROM unnest(ARRAY[1,5,10,50,100]) f LEFT JOIN redeem_codes rc ON rc.tenant_id=t.id AND rc.value=f AND rc.status='unused' AND rc.sold_at IS NULL GROUP BY f) inv) stock
  CROSS JOIN LATERAL (SELECT coalesce(sum(debit) FILTER(WHERE created_at>=date_trunc('day',now(),'Asia/Shanghai')),0) today_debit,
  coalesce(sum(official) FILTER(WHERE created_at>=date_trunc('day',now(),'Asia/Shanghai')),0) today_official,
  coalesce(sum(debit) FILTER(WHERE created_at>=date_trunc('day',now(),'Asia/Shanghai')-interval '6 days'),0)/7 daily,
@@ -89,7 +89,7 @@ func (s *Store) Candidates(ctx context.Context, term string) ([]Row, error) {
 const groupsSQL = `SELECT jsonb_build_object('id',r.group_id,'name',r.name,'platform',r.platform,'take',r.take,'retail',r.retail,'priced',r.priced,'available',r.retail>=r.take AND r.take>0,'weekly',coalesce((SELECT sum(official) FROM reseller_settlements s WHERE s.tenant_id=r.tenant_id AND s.group_id=r.group_id AND s.created_at>=now()-interval '7 days'),0)) FROM reseller_current_rates r WHERE r.tenant_id=$1 ORDER BY r.group_id`
 const domainsSQL = `SELECT jsonb_build_object('host',host,'bound',created_at,'expires',expires_at,'token',challenge,'status',CASE WHEN verified_at IS NULL THEN 'pending' WHEN expires_at IS NULL OR expires_at<=now() THEN 'issuing' ELSE 'active' END) FROM reseller_domains WHERE tenant_id=$1 ORDER BY created_at`
 const usageSQL = `SELECT jsonb_build_object('id',s.id,'time',s.created_at,'request',s.request_id,'user',s.customer_id,'customer',c.email,'model',s.model,'official',s.official,'take',s.take,'retail',s.retail,'retailCost',s.debit,'debit',s.debit,'cost',s.cost,'margin',s.margin) FROM reseller_settlements s JOIN users c ON c.id=s.customer_id AND c.tenant_id=s.tenant_id WHERE s.tenant_id=$1 ORDER BY s.id DESC`
-const customersSQL = `SELECT jsonb_build_object('id',c.id,'email',c.email,'name',c.username,'joined',c.created_at,'lastActive',c.last_active_at,'lastLogin',c.last_login_at,'status',c.status,'balance',c.balance,'recharged',c.total_recharged,'concurrency',c.concurrency,'rpm',c.rpm_limit,'notes',c.notes,'signupSource',c.signup_source,'totp',c.totp_enabled,'keys',(SELECT count(*) FROM api_keys k WHERE k.tenant_id=c.tenant_id AND k.user_id=c.id AND k.deleted_at IS NULL),'requests',(SELECT count(*) FROM usage_logs l WHERE l.tenant_id=c.tenant_id AND l.user_id=c.id),'spent',coalesce((SELECT sum(debit) FROM reseller_settlements st WHERE st.customer_id=c.id AND st.tenant_id=c.tenant_id),0)) FROM users c WHERE c.tenant_id=$1 AND c.deleted_at IS NULL ORDER BY c.id DESC`
+const customersSQL = `SELECT jsonb_build_object('id',c.id,'email',c.email,'name',c.username,'joined',c.created_at,'lastActive',c.last_active_at,'lastLogin',c.last_login_at,'status',c.status,'balance',c.balance,'grantOutstanding',c.reseller_grant_outstanding,'recharged',c.total_recharged,'concurrency',c.concurrency,'rpm',c.rpm_limit,'notes',c.notes,'signupSource',c.signup_source,'totp',c.totp_enabled,'keys',(SELECT count(*) FROM api_keys k WHERE k.tenant_id=c.tenant_id AND k.user_id=c.id AND k.deleted_at IS NULL),'requests',(SELECT count(*) FROM usage_logs l WHERE l.tenant_id=c.tenant_id AND l.user_id=c.id),'spent',coalesce((SELECT sum(debit) FROM reseller_settlements st WHERE st.customer_id=c.id AND st.tenant_id=c.tenant_id),0)) FROM users c WHERE c.tenant_id=$1 AND c.deleted_at IS NULL ORDER BY c.id DESC`
 const redemptionsSQL = `SELECT jsonb_build_object('id',rc.id,'time',rc.used_at,'user',u.id,'customer',u.email,'code',right(rc.code,6),'value',rc.value) FROM redeem_codes rc JOIN users u ON u.id=rc.used_by AND u.tenant_id=rc.tenant_id WHERE rc.tenant_id=$1 AND rc.status='used' ORDER BY rc.used_at DESC`
 const changesSQL = `SELECT jsonb_build_object('time',r.created_at,'group',g.name,'before',r.old_rate,'after',r.new_rate) FROM reseller_rate_changes r JOIN groups g ON r.group_id=g.id WHERE r.tenant_id=$1 ORDER BY r.id DESC`
 const fundsSQL = `SELECT jsonb_build_object('id',f.id,'time',f.created_at,'action',f.action,'amount',f.amount,'method',f.method,'status',f.status,'handled',f.handled_at,'remark',f.remark) FROM reseller_funds f WHERE f.tenant_id=$1 ORDER BY f.id DESC`
@@ -146,12 +146,30 @@ func (s *Store) Stats(ctx context.Context, start, end string) ([]Row, error) {
  ORDER BY cons.debit DESC,t.id`, start, end)
 }
 func (s *Store) Customer(ctx context.Context, tid, uid int64) (Row, error) {
+	return s.CustomerPage(ctx, tid, uid, 100, 0)
+}
+
+// CustomerPage is the customer detail read: profile, masked keys, usage,
+// settlements, balance transfers, management events and per-group rates.
+// List sections share one limit/offset page (limit clamped to 1..500).
+// Key material is only ever returned masked; passwords and TOTP secrets
+// are never selected.
+func (s *Store) CustomerPage(ctx context.Context, tid, uid int64, limit, offset int) (Row, error) {
 	result := Row{}
 	if tid <= 0 || uid <= 0 {
 		return nil, ErrDenied
 	}
+	if limit < 1 {
+		limit = 100
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	if offset < 0 {
+		offset = 0
+	}
 	var raw []byte
-	err := s.DB.QueryRowContext(ctx, `SELECT jsonb_build_object('id',c.id,'tenant_id',c.tenant_id,'email',c.email,'username',c.username,'notes',c.notes,'role',c.role,'balance',c.balance,'frozen_balance',c.frozen_balance,'total_recharged',c.total_recharged,'status',c.status,'concurrency',c.concurrency,'rpm_limit',c.rpm_limit,'created_at',c.created_at,'updated_at',c.updated_at,'last_login_at',c.last_login_at,'last_active_at',c.last_active_at,'signup_source',c.signup_source,'totp_enabled',c.totp_enabled,'balance_notify_enabled',c.balance_notify_enabled,'balance_notify_threshold',c.balance_notify_threshold) FROM users c WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, uid, tid).Scan(&raw)
+	err := s.DB.QueryRowContext(ctx, `SELECT jsonb_build_object('id',c.id,'tenant_id',c.tenant_id,'email',c.email,'username',c.username,'notes',c.notes,'role',c.role,'balance',c.balance,'grant_outstanding',c.reseller_grant_outstanding,'frozen_balance',c.frozen_balance,'total_recharged',c.total_recharged,'status',c.status,'concurrency',c.concurrency,'rpm_limit',c.rpm_limit,'created_at',c.created_at,'updated_at',c.updated_at,'last_login_at',c.last_login_at,'last_active_at',c.last_active_at,'signup_source',c.signup_source,'totp_enabled',c.totp_enabled,'balance_notify_enabled',c.balance_notify_enabled,'balance_notify_threshold',c.balance_notify_threshold) FROM users c WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, uid, tid).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrMissing
 	}
@@ -160,14 +178,25 @@ func (s *Store) Customer(ctx context.Context, tid, uid int64) (Row, error) {
 	}
 	result["user"] = json.RawMessage(raw)
 	for key, statement := range map[string]string{
-		"keys":  `SELECT jsonb_build_object('id',id,'name',name,'group_id',group_id,'status',status,'last_used_at',last_used_at,'created_at',created_at,'quota',quota,'quota_used',quota_used) FROM api_keys WHERE tenant_id=$1 AND user_id=$2 AND deleted_at IS NULL ORDER BY id DESC`,
-		"usage": `SELECT jsonb_build_object('id',id,'time',created_at,'model',model,'group_id',group_id,'input_tokens',input_tokens,'output_tokens',output_tokens,'actual_cost',actual_cost,'duration_ms',duration_ms,'ip_address',ip_address) FROM usage_logs WHERE tenant_id=$1 AND user_id=$2 ORDER BY id DESC`,
+		"keys":        `SELECT jsonb_build_object('id',k.id,'name',k.name,'masked_key',CASE WHEN length(k.key)>12 THEN left(k.key,6)||'…'||right(k.key,4) ELSE '••••' END,'group_id',k.group_id,'group_name',coalesce(g.name,''),'status',k.status,'last_used_at',k.last_used_at,'created_at',k.created_at,'expires_at',k.expires_at,'quota',k.quota,'quota_used',k.quota_used,'rate_limit_5h',k.rate_limit_5h,'rate_limit_1d',k.rate_limit_1d,'rate_limit_7d',k.rate_limit_7d) FROM api_keys k LEFT JOIN groups g ON g.id=k.group_id WHERE k.tenant_id=$1 AND k.user_id=$2 AND k.deleted_at IS NULL ORDER BY k.id DESC LIMIT $3 OFFSET $4`,
+		"usage":       `SELECT jsonb_build_object('id',id,'time',created_at,'model',model,'group_id',group_id,'api_key_id',api_key_id,'input_tokens',input_tokens,'output_tokens',output_tokens,'actual_cost',actual_cost,'duration_ms',duration_ms,'ip_address',ip_address) FROM usage_logs WHERE tenant_id=$1 AND user_id=$2 ORDER BY id DESC LIMIT $3 OFFSET $4`,
+		"settlements": `SELECT jsonb_build_object('id',id,'time',created_at,'request',request_id,'api_key_id',api_key_id,'group_id',group_id,'model',model,'official',official,'take',take,'retail',retail,'debit',debit,'cost',cost,'margin',margin,'grant_consumed',grant_consumed) FROM reseller_settlements WHERE tenant_id=$1 AND customer_id=$2 ORDER BY id DESC LIMIT $3 OFFSET $4`,
+		"transfers":   `SELECT jsonb_build_object('id',id,'time',created_at,'direction',direction,'amount',amount,'remark',remark,'actor_id',actor_id,'owner_balance_after',owner_balance_after,'customer_balance_after',customer_balance_after,'grant_outstanding_after',grant_outstanding_after) FROM reseller_customer_transfers WHERE tenant_id=$1 AND customer_id=$2 ORDER BY id DESC LIMIT $3 OFFSET $4`,
+		"events":      `SELECT jsonb_build_object('id',id,'time',created_at,'action',action,'actor_id',actor_id,'details',details) FROM reseller_customer_events WHERE tenant_id=$1 AND customer_id=$2 ORDER BY id DESC LIMIT $3 OFFSET $4`,
 	} {
-		items, err := query(ctx, s.DB, statement, tid, uid)
+		items, err := query(ctx, s.DB, statement, tid, uid, limit, offset)
 		if err != nil {
 			return nil, err
 		}
 		result[key] = items
 	}
+	// Group rates are the full pricing picture for this customer, not a page.
+	rates, err := query(ctx, s.DB, `SELECT jsonb_build_object('group_id',r.group_id,'name',r.name,'platform',r.platform,'take',r.take,'retail',r.retail,'customer_rate',cr.rate_multiplier,'effective_rate',coalesce(cr.rate_multiplier,r.retail),'available',coalesce(cr.rate_multiplier,r.retail)>=r.take AND r.take>0) FROM reseller_current_rates r LEFT JOIN user_group_rate_multipliers cr ON cr.user_id=$2 AND cr.group_id=r.group_id WHERE r.tenant_id=$1 ORDER BY r.group_id`, tid, uid)
+	if err != nil {
+		return nil, err
+	}
+	result["groupRates"] = rates
+	result["limit"] = limit
+	result["offset"] = offset
 	return result, nil
 }

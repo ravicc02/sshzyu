@@ -57,8 +57,25 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 			TurnstileEnabled: settings.TurnstileEnabled, TurnstileSiteKey: settings.TurnstileSiteKey,
 			TencentCaptchaEnabled: settings.TencentCaptchaEnabled, TencentCaptchaAppID: settings.TencentCaptchaAppID, TencentCaptchaRegion: settings.TencentCaptchaRegion,
 			AliyunCaptchaEnabled: settings.AliyunCaptchaEnabled, AliyunCaptchaSceneID: settings.AliyunCaptchaSceneID, AliyunCaptchaPrefix: settings.AliyunCaptchaPrefix, AliyunCaptchaRegion: settings.AliyunCaptchaRegion,
-			TableDefaultPageSize: settings.TableDefaultPageSize, TablePageSizeOptions: settings.TablePageSizeOptions, HideCcsImportButton: true,
+			TableDefaultPageSize: settings.TableDefaultPageSize, TablePageSizeOptions: settings.TablePageSizeOptions, HideCcsImportButton: settings.HideCcsImportButton,
 			ServerTimezone: timezone.Name(), ServerUTCOffset: timezone.UTCOffset(), AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+			// 子站用户页与主站同套，功能开关随主站设置透传；主站支付/账号托管/
+			// OAuth/自定义菜单不透传（对应页面子站不放行）。
+			PromoCodeEnabled: settings.PromoCodeEnabled, PasswordResetEnabled: settings.PasswordResetEnabled,
+			InvitationCodeEnabled: settings.InvitationCodeEnabled,
+			TotpEnabled:           settings.TotpEnabled, PasskeyEnabled: settings.PasskeyEnabled,
+			MCPEnabled:              settings.MCPEnabled,
+			BalanceLowNotifyEnabled: settings.BalanceLowNotifyEnabled, BalanceLowNotifyThreshold: settings.BalanceLowNotifyThreshold,
+			ChannelMonitorEnabled: settings.ChannelMonitorEnabled, ChannelMonitorMode: settings.ChannelMonitorMode,
+			ChannelMonitorDefaultIntervalSeconds: settings.ChannelMonitorDefaultIntervalSeconds,
+			ChannelMonitorHideThroughput:         settings.ChannelMonitorHideThroughput,
+			ChannelMonitorShowQuota:              settings.ChannelMonitorShowQuota,
+			ChannelMonitorHideUserRanking:        settings.ChannelMonitorHideUserRanking,
+			AvailableChannelsEnabled:             settings.AvailableChannelsEnabled,
+			SubscriptionEnabled:                  settings.SubscriptionEnabled,
+			ModelPlazaEnabled:                    settings.ModelPlazaEnabled, ModelPlazaRequireAuth: true,
+			AffiliateEnabled: settings.AffiliateEnabled, AgentEnabled: settings.AgentEnabled,
+			LotteryEnabled: settings.LotteryEnabled,
 		})
 		return
 	}

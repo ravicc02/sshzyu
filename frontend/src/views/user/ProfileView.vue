@@ -42,7 +42,7 @@
         <p v-if="!history.length" class="mt-3 text-sm text-gray-500 dark:text-gray-400">暂无兑换记录</p>
         <RouterLink to="/redeem" class="mt-2 inline-flex min-h-[44px] items-center text-sm text-primary-600 dark:text-primary-400">兑换余额与全部记录</RouterLink>
       </section>
-      <ProfileLotteryCard v-else />
+      <ProfileLotteryCard />
 
       <ProfileBalanceNotifyCard
         v-if="user && balanceLowNotifyEnabled"
@@ -53,8 +53,8 @@
         :user-email="user.email"
       />
 
-      <ProfileTotpCard v-if="!isStorefront" />
-      <ProfilePasskeyCard v-if="!isStorefront" :enabled="passkeyEnabled" />
+      <ProfileTotpCard />
+      <ProfilePasskeyCard :enabled="passkeyEnabled" />
     </div>
   </AppLayout>
 </template>
