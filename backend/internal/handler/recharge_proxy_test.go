@@ -62,6 +62,43 @@ func TestRechargeProxyRewritesAndFiltersCookies(t *testing.T) {
 	}
 }
 
+func TestRechargeProxyWAFChallengeKeepsProxyPath(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("X-Tengine-Error", "denied by http_custom")
+		_, _ = w.Write([]byte(`<html><head></head><body><div id="aliyunCaptcha"></div><script>location.reload()</script></body></html>`))
+	}))
+	defer upstream.Close()
+	old := rechargeProxyUpstreamURL
+	rechargeProxyUpstreamURL = func(host, path, rawQuery string) string { return upstream.URL + path }
+	defer func() { rechargeProxyUpstreamURL = old }()
+
+	r := gin.New()
+	r.Any("/api/v1/recharge-proxy/*path", RechargeProxy)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/recharge-proxy/wzyp.cn/shop/A", nil))
+	if strings.Contains(rec.Body.String(), "history.replaceState") {
+		t.Fatalf("WAF challenge page must not strip proxy prefix, reload would 404: %s", rec.Body.String())
+	}
+}
+
+func TestRewriteRechargeProxyLocation(t *testing.T) {
+	prefix := "/api/v1/recharge-proxy/wzyp.cn"
+	cases := map[string]string{
+		"https://wzyp.cn/shop/A?x=1":      prefix + "/shop/A?x=1",
+		"https://pay.wzyp.cn/order/1":     "/api/v1/recharge-proxy/pay.wzyp.cn/order/1",
+		"/shop/A":                         prefix + "/shop/A",
+		prefix + "/shop/A":                prefix + "/shop/A",
+		"https://example.com/shop/A":      "https://example.com/shop/A",
+	}
+	for in, want := range cases {
+		if got := rewriteRechargeProxyLocation(in, "wzyp.cn", prefix); got != want {
+			t.Fatalf("rewrite(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestRechargeProxyRejectsOtherHosts(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()

@@ -111,10 +111,22 @@ func RechargeProxy(c *gin.Context) {
 
 	ct := strings.ToLower(resp.Header.Get("Content-Type"))
 	isHTML := strings.Contains(ct, "text/html")
+	// ESA WAF 真人验证页：验证通过后脚本会 reload 当前 URL。
+	// 若给它注入下面的 replaceState，地址已变成本站 /shop/...，
+	// reload 就打到本站 SPA 路由 404。验证页必须保留代理前缀，
+	// reload 回代理路径拿到店铺页后，再注入 replaceState。
+	isWAFChallenge := resp.Header.Get("X-Tengine-Error") != "" ||
+		bytes.Contains(data, []byte("aliyunCaptcha")) ||
+		bytes.Contains(data, []byte("_waf_")) ||
+		bytes.Contains(data, []byte("waf_nc"))
 	if isHTML || strings.Contains(ct, "javascript") || strings.Contains(ct, "text/css") || strings.Contains(ct, "application/json") {
 		text := string(data)
 		text = strings.ReplaceAll(text, "https://"+host+"/", prefix+"/")
 		text = strings.ReplaceAll(text, "https://wzyp.cn/", prefix+"/")
+		text = strings.ReplaceAll(text, `https:\/\/`+host+`\/`, prefix+"/")
+		text = strings.ReplaceAll(text, `https:\/\/wzyp.cn\/`, prefix+"/")
+		text = strings.ReplaceAll(text, "//"+host+"/", prefix+"/")
+		text = strings.ReplaceAll(text, "//wzyp.cn/", prefix+"/")
 		// 店铺资源/API 用绝对路径（/package/...、/shopApi/...），
 		// 不改写会打到本站根路径 404，页面只剩转圈。
 		text = rechargeProxyAttrRe.ReplaceAllStringFunc(text, func(m string) string {
@@ -127,7 +139,7 @@ func RechargeProxy(c *gin.Context) {
 			return rechargeProxyAttrRe.ReplaceAllString(m, `$1="`+prefix+`/$2`)
 		})
 		text = rechargeProxyRootRe.ReplaceAllString(text, `$1`+prefix+`/$2/`)
-		if isHTML {
+		if isHTML && !isWAFChallenge {
 			// SPA 路由按 /shop/<id> 匹配，代理前缀会让它 not found；
 			// 先把地址栏路径还原成店铺路径（资源/API 已改写走代理，不受影响）。
 			base := `<script>if(location.pathname.indexOf("` + prefix + `/")===0){history.replaceState(null,"",location.pathname.slice(` + fmt.Sprint(len(prefix)) + `)+location.search+location.hash)}</script>`
@@ -180,15 +192,17 @@ func rewriteRechargeProxyLocation(loc, host, prefix string) string {
 		return loc
 	}
 	if u.Host == "" {
-		if strings.HasPrefix(u.Path, "/") {
+		if strings.HasPrefix(u.Path, "/") && !strings.HasPrefix(u.Path, prefix+"/") {
 			u.Path = prefix + u.Path
 		}
 		return u.String()
 	}
 	if validRechargeProxyHost(u.Host) {
+		// 必须先保存 host 再清空，否则拼出 /recharge-proxy//shop/... 跳 404。
+		targetHost := u.Host
 		u.Scheme = ""
 		u.Host = ""
-		u.Path = "/api/v1/recharge-proxy/" + u.Host + u.Path
+		u.Path = "/api/v1/recharge-proxy/" + targetHost + u.Path
 		return u.String()
 	}
 	return loc
