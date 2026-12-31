@@ -200,7 +200,7 @@ import Icon from '@/components/icons/Icon.vue'
 import BrandIcon from '@/components/common/BrandIcon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
-import { MAIN_RECHARGE_MENU } from '@/utils/resellerRecharge'
+import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharge'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { hasPanel, isStorefront, storefrontRechargeUrl, useReseller } from '@/composables/useReseller'
@@ -538,6 +538,11 @@ const directExternalMenuURLs = new Set([
 function customMenuNavigation(item: CustomMenuItem): NavItem {
   const icon = item.id === brandShortcuts.guide ? GuideIcon
     : item.id === brandShortcuts.recharge ? CreditCardIcon : null
+  // 充值中心直接跳转充值站（用户自己 IP），不嵌入不代理。
+  if (item.id === brandShortcuts.recharge) {
+    const rechargeURL = resellerRechargeUrl(item.url)
+    if (rechargeURL) return { path: rechargeURL, external: true, label: item.label, icon }
+  }
   if (directExternalMenuURLs.has(item.url)) {
     const externalURL = sanitizeUrl(item.url)
     if (externalURL) {
@@ -1081,7 +1086,7 @@ const visibleNavSections = computed((): NavigationSection[] => {
     { path: '/dashboard', label: '总览', icon: DashboardIcon },
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     { path: '/usage', label: t('nav.usage'), icon: ChartIcon },
-    ...(storefrontRechargeUrl.value ? [{ path: '/recharge', label: t('nav.recharge'), icon: RechargeSubscriptionIcon }] : []),
+    ...(storefrontRechargeUrl.value ? [{ path: storefrontRechargeUrl.value, external: true, label: t('nav.recharge'), icon: RechargeSubscriptionIcon }] : []),
     { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon },
     { path: '/profile', label: '个人主页', icon: UserIcon }
   ] }]

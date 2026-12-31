@@ -93,6 +93,14 @@
           </div>
         </div>
 
+        <!-- Recharge center: direct jump, no embed/proxy -->
+        <div v-else-if="isRechargeCenter" class="flex h-full items-center justify-center p-10 text-center">
+          <div class="max-w-md">
+            <p class="text-sm text-gray-500 dark:text-dark-400">{{ t('customPage.rechargeRedirect') }}</p>
+            <a :href="embeddedUrl" class="btn btn-primary mt-4 inline-flex min-h-[44px] items-center">{{ t('customPage.rechargeOpen') }}</a>
+          </div>
+        </div>
+
         <!-- Iframe embed mode -->
         <div v-else ref="embedShell" class="custom-embed-shell">
           <a
@@ -142,7 +150,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
 import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
-import { MAIN_RECHARGE_MENU, rechargeEmbedUrl, resellerRechargeUrl } from '@/utils/resellerRecharge'
+import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharge'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
@@ -289,7 +297,10 @@ const embeddedUrl = computed(() => {
   )
 })
 
-const frameUrl = computed(() => isRechargeCenter.value ? rechargeEmbedUrl(embeddedUrl.value) : embeddedUrl.value)
+const frameUrl = computed(() => embeddedUrl.value)
+watch([isRechargeCenter, embeddedUrl], ([recharge, url]) => {
+  if (recharge && url) window.location.replace(url)
+}, { immediate: true })
 
 const embedLoaded = ref(false)
 const showEmbedHint = ref(false)
