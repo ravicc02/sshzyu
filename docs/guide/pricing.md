@@ -15,9 +15,9 @@ title: 模型与价格
 | <img src="/brands/claude.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> CCMAX 20x 正价 满血 | 1.68x | Claude 满血 |
 | <img src="/brands/deepseek.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> <img src="/brands/glm.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> <img src="/brands/kimi.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> 国产模型聚合 | 0.4x | DeepSeek / GLM / Kimi |
 | <img src="/brands/gemini.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> Gemini | 0.8x | Gemini |
-| Web 生图（超分） | 0.05 元/张 | 生图 |
-| 124K 生图组 全分辨率 | 0.17 元/张 | 生图 1K/2K/4K |
-| seedream | 0.1 元/张 | 生图 |
+| <img src="/brands/gpt.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> Web 生图（超分） | 0.05 元/张 | 生图 |
+| <img src="/brands/gpt.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> 124K 生图组 全分辨率 | 0.17 元/张 | 生图 1K/2K/4K |
+| <img src="/brands/seedream.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> seedream | 0.1 元/张 | 生图 |
 | <img src="/brands/grok.svg" width="16" height="16" style="display:inline-block;vertical-align:-3px" alt="" /> grok-video / Seedance | 1x | 视频 |
 
 ## Base URL
