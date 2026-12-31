@@ -198,7 +198,8 @@ func TestResponsesRequestFiltered(t *testing.T) {
 				h.Responses(other)
 				_, ids, _ = upstream.snapshot()
 				require.Equal(t, append(tc.want, 1), ids)
-				require.Positive(t, cache.lookups)
+				// 本站定制：粘性会话按 API Key 隔离，异 key 相同 prompt_cache_key 不命中原绑定。
+				require.Zero(t, cache.lookups)
 			}
 			if tc.name != "alternate failure" {
 				require.Empty(t, repo.errorIDs())
