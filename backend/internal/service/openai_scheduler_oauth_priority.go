@@ -56,6 +56,13 @@ func (s *defaultOpenAIAccountScheduler) selectOAuthPriorityPools(ctx context.Con
 			}
 		}
 	}
+	// Sticky account filtered out for an unsupported model: keep its binding
+	// instead of letting a scoped pool rebind the session to the fallback.
+	if req.StickyWeighted && req.StickyAccountID > 0 && !req.PreserveStickyBinding {
+		if stickyAcc, err := s.service.getSchedulableAccount(ctx, req.StickyAccountID); err == nil && stickyAcc != nil && s.shouldPreserveSticky(ctx, stickyAcc, req) {
+			req.PreserveStickyBinding = true
+		}
+	}
 	pools := s.oauthPriorityPools(req, accounts)
 	attempts := make([]openAIAccountLoadSelectionAttempt, 0, len(pools))
 	requests := make([]OpenAIAccountScheduleRequest, 0, len(pools))
@@ -78,7 +85,7 @@ func (s *defaultOpenAIAccountScheduler) selectOAuthPriorityPools(ctx context.Con
 		}
 		attempt := s.trySelectByLoadBalancePool(ctx, scoped, pool, loads, budget)
 		if attempt.result != nil {
-			return attempt.result, attempt.candidateCount, attempt.topK, attempt.loadSkew, nil
+			return markPreserveStickyBinding(attempt.result, s.shouldPreserveWeightedSticky(ctx, req, attempt.result.Account.ID)), attempt.candidateCount, attempt.topK, attempt.loadSkew, nil
 		}
 		if attempt.err != nil && !attempt.noCompactCandidates {
 			return nil, attempt.candidateCount, attempt.topK, attempt.loadSkew, attempt.err
@@ -96,7 +103,7 @@ func (s *defaultOpenAIAccountScheduler) selectOAuthPriorityPools(ctx context.Con
 		}
 		result, count, topK, skew, err := s.finishLoadBalanceSelectionFallback(ctx, requests[i], attempt, budget, filters)
 		if result != nil && err == nil {
-			return result, count, topK, skew, nil
+			return markPreserveStickyBinding(result, s.shouldPreserveWeightedSticky(ctx, req, result.Account.ID)), count, topK, skew, nil
 		}
 		lastErr = err
 	}
@@ -139,7 +146,7 @@ func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, gro
 	// bypass the other OAuth candidates and jump straight to a mixed score pool.
 	if session != "" && s.cache != nil {
 		if id, err := s.getStickySessionAccountID(ctx, group, session); err == nil && id > 0 {
-			account := s.tryStickySessionHit(ctx, group, platform, session, model, excluded, compact, id, capability)
+			account, _ := s.tryStickySessionHit(ctx, group, platform, session, model, excluded, compact, id, capability, "", OpenAIUpstreamTransportAny)
 			if account != nil && account.IsOpenAIOAuth() {
 				if slot, slotErr := s.tryAcquireAccountSlot(ctx, account.ID, account.Concurrency); slotErr == nil && slot != nil && slot.Acquired {
 					selected, selectErr := s.newAcquiredSelectionResult(ctx, group, account, slot.ReleaseFunc)
@@ -182,7 +189,7 @@ func (s *OpenAIGatewayService) tryLegacyOAuthPreference(ctx context.Context, gro
 		attempts = 1
 	}
 	for i := 0; i < attempts; i++ {
-		selected, err := s.selectAccountWithLoadAwarenessPool(ctx, group, platform, "", model, preferredExclusions, compact, capability, tokenCost)
+		selected, err := s.selectAccountWithLoadAwarenessPool(ctx, group, platform, "", model, preferredExclusions, compact, capability, "", tokenCost)
 		if err != nil {
 			if errors.Is(err, ErrNoAvailableAccounts) || errors.Is(err, ErrNoAvailableCompactAccounts) {
 				return ctx, nil, nil

@@ -148,5 +148,10 @@
     "checksum": "374502b6fb23349053fa71cb9ee73f51c6ea3f9d1544df1344cf5e374398579c",
     "risk": "backward-compatible",
     "description": "Upstream v0.2.32: add nullable groups.image_price_8k column for 8K image pricing tier; additive only, IF NOT EXISTS."
+  },
+  "254_allow_8k_image_usage.sql": {
+    "checksum": "98b5ea7a0c04d0186d6969432a425321ac02dfea9d3a39584b131552f02ac968",
+    "risk": "backward-compatible",
+    "description": "Upstream v0.2.33: widen usage_logs image billing size check to allow 8K, preserving video exemptions; NOT VALID constraint, no data rewrite."
   }
 }

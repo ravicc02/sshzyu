@@ -1,12 +1,12 @@
 {
   "upstream_repository": "Wei-Shaw/sub2api",
-  "upstream_release": "v0.2.32",
-  "upstream_commit": "998890b2d8841464191cea06a297b27d39adb2f6",
-  "upstream_release_url": "https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.32",
-  "local_build_version": "0.2.32-r2",
+  "upstream_release": "v0.2.33",
+  "upstream_commit": "efc24fdc0bc22376cb0c5652960c4637269155b9",
+  "upstream_release_url": "https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.33",
+  "local_build_version": "0.2.33-r1",
   "integration_commit": "4fcb06072",
-  "integrated_at": "2026-12-25",
-  "verified_at": "2026-12-25",
-  "note": "Integrates official v0.2.29 -> v0.2.32 delta over local customizations (subscription model limits/presets, hosted accounts, lottery, scheduler). Adds upstream migration 253_group_image_price_8k.sql alongside local 253. Auth cache snapshot bumped v30.",
+  "integrated_at": "2026-12-31",
+  "verified_at": "2026-12-31",
+  "note": "Integrates official v0.2.32 -> v0.2.33 delta (328 files) over local customizations (reseller, smart routing, connect, home, switches). Adds upstream migration 254_allow_8k_image_usage.sql alongside local 254. Excluded upstream docs/admin-api-keys.md (local docs site replaces it).",
   "integration_status": "committed"
 }
