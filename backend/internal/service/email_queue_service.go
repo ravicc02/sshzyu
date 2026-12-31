@@ -18,12 +18,13 @@ const (
 
 // EmailTask 邮件发送任务
 type EmailTask struct {
-	TenantID int64
-	Email    string
-	SiteName string
-	TaskType string // "verify_code" or "password_reset"
-	ResetURL string // Only used for password_reset task type
-	Locale   string // Optional Accept-Language locale hint
+	TenantID  int64
+	BrandName string
+	Email     string
+	SiteName  string
+	TaskType  string // "verify_code" or "password_reset"
+	ResetURL  string // Only used for password_reset task type
+	Locale    string // Optional Accept-Language locale hint
 }
 
 // EmailQueueService 异步邮件队列服务
@@ -83,7 +84,11 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	ctx = reseller.WithScope(ctx, reseller.Scope{Site: reseller.Site{ID: task.TenantID}})
+	mode := "main"
+	if task.TenantID > 0 {
+		mode = "tenant"
+	}
+	ctx = reseller.WithScope(ctx, reseller.Scope{Site: reseller.Site{ID: task.TenantID, Mode: mode, Brand: reseller.Brand{Name: task.BrandName}}})
 	switch task.TaskType {
 	case TaskTypeVerifyCode:
 		if err := s.emailService.SendVerifyCode(ctx, task.Email, task.SiteName, task.Locale); err != nil {
@@ -104,10 +109,10 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 
 // EnqueueVerifyCode 将验证码发送任务加入队列
 func (s *EmailQueueService) EnqueueVerifyCode(email, siteName string, locale ...string) error {
-	return s.EnqueueScopedVerifyCode(0, email, siteName, locale...)
+	return s.EnqueueScopedVerifyCode(context.Background(), email, siteName, locale...)
 }
-func (s *EmailQueueService) EnqueueScopedVerifyCode(tenantID int64, email, siteName string, locale ...string) error {
-	task := EmailTask{TenantID: tenantID,
+func (s *EmailQueueService) EnqueueScopedVerifyCode(ctx context.Context, email, siteName string, locale ...string) error {
+	task := EmailTask{TenantID: reseller.ID(ctx), BrandName: reseller.BrandName(ctx),
 		Email:    email,
 		SiteName: siteName,
 		TaskType: TaskTypeVerifyCode,
@@ -125,7 +130,10 @@ func (s *EmailQueueService) EnqueueScopedVerifyCode(tenantID int64, email, siteN
 
 // EnqueuePasswordReset 将密码重置邮件任务加入队列
 func (s *EmailQueueService) EnqueuePasswordReset(email, siteName, resetURL string, locale ...string) error {
-	task := EmailTask{
+	return s.EnqueueScopedPasswordReset(context.Background(), email, siteName, resetURL, locale...)
+}
+func (s *EmailQueueService) EnqueueScopedPasswordReset(ctx context.Context, email, siteName, resetURL string, locale ...string) error {
+	task := EmailTask{TenantID: reseller.ID(ctx), BrandName: reseller.BrandName(ctx),
 		Email:    email,
 		SiteName: siteName,
 		TaskType: TaskTypePasswordReset,

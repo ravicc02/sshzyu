@@ -77,14 +77,14 @@ func (b Brand) Contact() string {
 }
 
 type Site struct {
-	Mode   string `json:"mode"`
-	ID     int64  `json:"tenant,omitempty"`
-	Owner  string `json:"owner,omitempty"`
-	Host   string `json:"host,omitempty"`
-	Status string `json:"status,omitempty"`
-	Brand  Brand  `json:"brand"`
-	Target string `json:"target,omitempty"`
-	Enabled bool `json:"enabled"`
+	Mode    string `json:"mode"`
+	ID      int64  `json:"tenant,omitempty"`
+	Owner   string `json:"owner,omitempty"`
+	Host    string `json:"host,omitempty"`
+	Status  string `json:"status,omitempty"`
+	Brand   Brand  `json:"brand"`
+	Target  string `json:"target,omitempty"`
+	Enabled bool   `json:"enabled"`
 }
 type Store struct {
 	DB         *sql.DB
@@ -135,6 +135,16 @@ func WithScope(ctx context.Context, s Scope) context.Context {
 }
 func From(ctx context.Context) Scope { v, _ := ctx.Value(scopeKey{}).(Scope); return v }
 func ID(ctx context.Context) int64   { return From(ctx).Site.ID }
+
+// BrandName returns the tenant storefront brand for the request host, or ""
+// on the main site. Resolve already falls back to the owner name.
+func BrandName(ctx context.Context) string {
+	site := From(ctx).Site
+	if site.ID <= 0 {
+		return ""
+	}
+	return strings.TrimSpace(site.Brand.Name)
+}
 func Ref(id int64) *int64 {
 	if id > 0 {
 		return &id

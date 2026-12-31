@@ -22,6 +22,7 @@ import (
 	"time"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 )
 
 var (
@@ -193,7 +194,11 @@ func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) 
 		if err != nil || host != "reseller-mail" {
 			return errors.New("invalid local mail relay")
 		}
-		msg, err := buildSMTPMessage(&SMTPConfig{From: "noreply@sshzyu.localhost", FromName: "SSHZYU"}, to, subject, body)
+		fromName := "SSHZYU"
+		if brand := reseller.BrandName(ctx); brand != "" {
+			fromName = brand
+		}
+		msg, err := buildSMTPMessage(&SMTPConfig{From: "noreply@sshzyu.localhost", FromName: fromName}, to, subject, body)
 		if err != nil {
 			return err
 		}
@@ -202,6 +207,9 @@ func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) 
 	config, err := s.GetSMTPConfig(ctx)
 	if err != nil {
 		return err
+	}
+	if brand := reseller.BrandName(ctx); brand != "" {
+		config.FromName = brand
 	}
 	return s.SendEmailWithConfig(config, to, subject, body)
 }

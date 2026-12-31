@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 )
 
 const (
@@ -571,6 +573,9 @@ func (s *NotificationEmailService) runtimeVariables(ctx context.Context, event, 
 }
 
 func (s *NotificationEmailService) siteName(ctx context.Context) string {
+	if brand := reseller.BrandName(ctx); brand != "" {
+		return brand
+	}
 	if s == nil || s.settingRepo == nil {
 		return defaultSiteName
 	}
