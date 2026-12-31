@@ -179,6 +179,13 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
+  {
+    path: '/model-plaza',
+    name: 'ModelPlaza',
+    component: () => import('@/views/ModelPlazaView.vue'),
+    meta: { requiresAuth: false, title: 'Model Plaza', titleKey: 'modelPlaza.title' }
+  },
+
   // ==================== User Routes ====================
   {
     path: '/',
@@ -343,6 +350,12 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'affiliate.title',
       descriptionKey: 'affiliate.description'
     }
+  },
+  {
+    path: '/available-channels',
+    name: 'UserAvailableChannels',
+    component: () => import('@/views/user/AvailableChannelsView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Available Channels', titleKey: 'availableChannels.title', descriptionKey: 'availableChannels.description' }
   },
   {
     path: '/settings/mcp',
@@ -973,11 +986,23 @@ router.beforeEach(async (to, _from, next) => {
 
   if (to.meta.reseller && !hasPanel.value) return next('/dashboard')
   if (to.path === '/agent' && appStore.cachedPublicSettings?.agent_enabled === false) return next('/dashboard')
-  if (to.path === '/model-plaza' || to.path === '/available-channels') return next(authStore.isAuthenticated ? '/dashboard' : '/home')
   if ((to.path === '/lottery' || to.path === '/agent') && !appStore.publicSettingsLoaded) {
     try { await appStore.fetchPublicSettings() } catch { /* unknown state, allow */ }
   }
   if (to.path === '/lottery' && appStore.cachedPublicSettings?.lottery_enabled === false) return next('/dashboard')
+    if (to.path === '/model-plaza') {
+      if (!appStore.publicSettingsLoaded) {
+        try { await appStore.fetchPublicSettings() } catch (error) { console.warn('Failed to load public settings in route guard', error) }
+      }
+      const plazaSettings = appStore.cachedPublicSettings
+      if (appStore.publicSettingsLoaded && plazaSettings?.model_plaza_enabled === false) {
+        next(authStore.isAuthenticated ? (authStore.isAdmin ? '/admin/dashboard' : '/dashboard') : '/home'); return
+      }
+      if (plazaSettings?.model_plaza_require_auth === true && !authStore.isAuthenticated) {
+        next({ path: '/login', query: { redirect: to.fullPath } }); return
+      }
+      if (appStore.backendModeEnabled && authStore.isAuthenticated && !authStore.isAdmin) { next('/login'); return }
+    }
   if (to.path === '/batch-image' && authStore.isAuthenticated) {
     const { useBatchImageAccess } = await import('@/composables/useBatchImageAccess')
     const { refreshBatchImageAccess } = useBatchImageAccess()
