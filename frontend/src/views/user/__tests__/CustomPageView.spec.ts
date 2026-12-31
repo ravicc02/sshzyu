@@ -82,17 +82,19 @@ describe('custom page open button', () => {
     vi.unstubAllGlobals()
   })
 
-  it('opens the recharge center in a new tab instead of a blocked iframe', () => {
+  it('embeds the recharge center in a plain iframe without sandbox', () => {
     route.params.id = MAIN_RECHARGE_MENU
     const url = 'https://store.example.org/checkout'
     appStore.cachedPublicSettings.custom_menu_items = [{ id: MAIN_RECHARGE_MENU, url, label: '充值中心' }]
     const wrapper = mountPage()
-    expect(wrapper.find('iframe').exists()).toBe(false)
-    expect(wrapper.text()).toContain('customPage.rechargeDesc')
+    const frame = wrapper.find('iframe')
+    expect(frame.exists()).toBe(true)
+    expect(frame.attributes('src')).toBe(url)
+    expect(frame.attributes('sandbox')).toBeUndefined()
+    expect(frame.attributes('referrerpolicy')).toBeUndefined()
     const open = wrapper.findAll('a').find((a) => a.attributes('href') === url)
     expect(open?.attributes('target')).toBe('_blank')
     expect(open?.attributes('rel')).toBe('noopener noreferrer')
-    expect(wrapper.text()).toContain('store.example.org')
   })
 
   it.each([undefined, false, true])('honors the per-menu hide button setting %s while keeping the iframe', (hidden) => {

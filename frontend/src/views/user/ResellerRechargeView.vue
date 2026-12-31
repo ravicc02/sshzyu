@@ -13,6 +13,7 @@
           <RouterLink to="/redeem" class="btn btn-secondary min-h-[44px]">{{ t('storefrontRecharge.redeemAction') }}</RouterLink>
         </div>
         <p class="tenant-recharge-desc">{{ t('storefrontRecharge.disclaimer') }}</p>
+        <iframe :src="storefrontRechargeUrl" class="tenant-recharge-frame" allowfullscreen></iframe>
       </div>
     </section>
   </AppLayout>
@@ -37,5 +38,6 @@ const rechargeHost = computed(() => {
 .tenant-recharge-title { font-size: 18px; font-weight: 600; }
 .tenant-recharge-desc { max-width: 480px; font-size: 14px; color: var(--workspace-muted, #6b7280); }
 .tenant-recharge-host { font-size: 12px; color: var(--workspace-muted, #9ca3af); word-break: break-all; }
+.tenant-recharge-frame { width: 100%; height: min(78vh, 900px); border: 0; border-radius: 8px; background: #fff; }
 .tenant-recharge-links { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin-top: 8px; }
 </style>

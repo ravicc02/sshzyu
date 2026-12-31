@@ -93,26 +93,6 @@
           </div>
         </div>
 
-        <!-- Recharge center: the checkout site blocks framing (X-Frame-Options/CSP),
-             so never render a white iframe; open it in a new tab instead. -->
-        <div v-else-if="isRechargeCenter" class="flex h-full items-center justify-center p-10 text-center">
-          <div class="max-w-md">
-            <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700">
-              <Icon name="externalLink" size="lg" class="text-gray-400" />
-            </div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ menuItem.label }}</h3>
-            <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">{{ t('customPage.rechargeDesc') }}</p>
-            <p class="mt-1 break-all text-xs text-gray-400 dark:text-dark-500">{{ rechargeHost }}</p>
-            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <a :href="embeddedUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary min-h-[44px]">
-                <Icon name="externalLink" size="sm" class="mr-1.5" :stroke-width="2" />
-                {{ t('customPage.rechargeOpen') }}
-              </a>
-              <RouterLink to="/redeem" class="btn btn-secondary min-h-[44px]">{{ t('customPage.rechargeRedeem') }}</RouterLink>
-            </div>
-          </div>
-        </div>
-
         <!-- Iframe embed mode -->
         <div v-else ref="embedShell" class="custom-embed-shell">
           <a
