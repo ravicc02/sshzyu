@@ -133,7 +133,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
@@ -289,9 +289,6 @@ const embeddedUrl = computed(() => {
   )
 })
 
-const rechargeHost = computed(() => {
-  try { return new URL(embeddedUrl.value).host } catch { return '' }
-})
 const embedLoaded = ref(false)
 const showEmbedHint = ref(false)
 let embedHintTimer: ReturnType<typeof setTimeout> | null = null
