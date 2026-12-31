@@ -47,10 +47,12 @@
     <main v-else>
       <section class="home-hero" aria-labelledby="home-title">
         <div class="hero-intro">
-          <h1 id="home-title">{{ copy.heroTitle }}</h1>
-          <p class="hero-subtitle">{{ copy.heroSubtitle }}</p>
+          <p class="hero-welcome">{{ copy.welcome }}</p>
+          <h1 id="home-title">{{ siteName }}</h1>
+          <p class="hero-subtitle">{{ siteSubtitle }}</p>
+          <p class="hero-description">{{ copy.description }}</p>
           <div class="hero-actions">
-            <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="hero-btn hero-btn-primary">{{ copy.enterConsole }}<Icon name="arrowRight" size="md" /></router-link>
+            <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="hero-btn hero-btn-primary">{{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}<Icon name="arrowRight" size="md" /></router-link>
             <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="hero-btn hero-btn-secondary">{{ t('home.viewDocs') }}</a>
           </div>
           <div class="tool-marquee" :aria-label="copy.toolsLabel">
@@ -150,7 +152,7 @@ const isHomeContentUrl = computed(() => {
 })
 const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   navigation: '主导航', sections: '页面章节', home: '首页', welcome: '欢迎使用',
-  description: '连接所需的模型，专注想做的事。', explore: '向下探索', connectionLabel: '统一接入', heroTitle: '一个密钥，畅用多个 AI 模型', heroSubtitle: '统一大模型网关 · GPT 低至 0.12x / Claude 0.7x · 注册即用，按量计费', enterConsole: '进入控制台', toolsLabel: '支持的工具', compat: '兼容所有支持 OpenAI、Anthropic 或 Gemini 协议的编程 Agent 与客户端，控制台向导自动填好地址与密钥。', importNote: '支持一键直接导入',
+  description: '连接所需的模型，专注想做的事。', explore: '向下探索', connectionLabel: '统一接入', toolsLabel: '支持的工具', compat: '一个 API 入口，连接 Claude、GPT、Gemini、DeepSeek 等主流模型。', importNote: '一键导入到常用工具',
   yourApplication: '你的应用', oneConnection: '一个 API 入口',
   diagramDescription: '你的应用通过统一 API 入口，依次连接 Claude、GPT、Gemini 和 Grok。',
   pauseMotion: '暂停页面动效', resumeMotion: '播放页面动效',
@@ -158,7 +160,7 @@ const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   workspaceDescription: '从模型接入到用量查看，让日常操作清晰、直接。', closingTitle: '开始你的下一次连接。',
 } : {
   navigation: 'Main navigation', sections: 'Page sections', home: 'Home', welcome: 'WELCOME TO',
-  description: 'Connect to the models you need. Focus on what you create.', explore: 'Explore', connectionLabel: 'ONE CONNECTION', heroTitle: 'One key for every AI model', heroSubtitle: 'Unified model gateway · GPT from 0.12x / Claude 0.7x · Pay as you go', enterConsole: 'Open console', toolsLabel: 'Supported tools', compat: 'Works with every coding agent and client speaking OpenAI, Anthropic or Gemini protocols.', importNote: 'One-click import supported',
+  description: 'Connect to the models you need. Focus on what you create.', explore: 'Explore', connectionLabel: 'ONE CONNECTION', toolsLabel: 'Supported tools', compat: 'One API gateway for Claude, GPT, Gemini, DeepSeek and more.', importNote: 'Import into your tools in one click',
   yourApplication: 'Your application', oneConnection: 'One API gateway',
   diagramDescription: 'Your application connects to Claude, GPT, Gemini and Grok in sequence through one API gateway.',
   pauseMotion: 'Pause page animations', resumeMotion: 'Play page animations',
@@ -232,6 +234,8 @@ onMounted(() => {
 .home-hero { position: relative; width: 100%; padding: 88px 0 72px; text-align: center; background-image: linear-gradient(var(--home-grid) 1px, transparent 1px), linear-gradient(90deg, var(--home-grid) 1px, transparent 1px); background-size: 28px 28px; }
 :global(.dark .home-hero) { background-color: #09090b; }
 .hero-intro { width: min(1152px, 100%); margin: 0 auto; padding: 0 24px; animation: home-enter 600ms both; }
+.hero-welcome { margin: 0 0 14px; color: var(--home-accent); font-size: 12px; font-weight: 500; letter-spacing: .13em; }
+.hero-description { margin: 12px auto 0; color: var(--home-muted); font-size: 14px; line-height: 1.8; }
 .home-hero h1 { margin: 0; font-size: clamp(34px, 5vw, 60px); line-height: 1.15; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
 .hero-subtitle { margin: 24px auto 0; max-width: 672px; color: var(--home-muted); font-size: 18px; line-height: 1.65; }
 .hero-actions { margin-top: 36px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
