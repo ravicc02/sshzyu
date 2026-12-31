@@ -1,12 +1,12 @@
 {
   "upstream_repository": "Wei-Shaw/sub2api",
-  "upstream_release": "v0.2.33",
-  "upstream_commit": "efc24fdc0bc22376cb0c5652960c4637269155b9",
-  "upstream_release_url": "https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.33",
-  "local_build_version": "0.2.33-r1",
+  "upstream_release": "v0.2.34",
+  "upstream_commit": "73c6954c498473e98a166d2143d5653dae8458d3",
+  "upstream_release_url": "https://github.com/Wei-Shaw/sub2api/releases/tag/v0.2.34",
+  "local_build_version": "0.2.34-r1",
   "integration_commit": "4fcb06072",
   "integrated_at": "2026-12-31",
   "verified_at": "2026-12-31",
-  "note": "Integrates official v0.2.32 -> v0.2.33 delta (328 files) over local customizations (reseller, smart routing, connect, home, switches). Adds upstream migration 254_allow_8k_image_usage.sql alongside local 254. Excluded upstream docs/admin-api-keys.md (local docs site replaces it).",
+  "note": "Integrates official v0.2.32 -> v0.2.34 delta over local customizations (reseller, smart routing, connect, home, switches). Adds upstream migrations 254_allow_8k_image_usage.sql and 255_recreate_ops_alert_silences.sql alongside local 254/255. Excluded upstream docs/admin-api-keys.md (local docs site replaces it).",
   "integration_status": "committed"
 }

@@ -153,5 +153,10 @@
     "checksum": "98b5ea7a0c04d0186d6969432a425321ac02dfea9d3a39584b131552f02ac968",
     "risk": "backward-compatible",
     "description": "Upstream v0.2.33: widen usage_logs image billing size check to allow 8K, preserving video exemptions; NOT VALID constraint, no data rewrite."
+  },
+  "255_recreate_ops_alert_silences.sql": {
+    "checksum": "e19bd2e9ad3c46f965767cd5b34bfbbe01c46994da5213dcffd018b93ef5ed29",
+    "risk": "backward-compatible",
+    "description": "Upstream v0.2.34: recreate ops alert silences table/indexes if missing; additive, no data rewrite."
   }
 }
