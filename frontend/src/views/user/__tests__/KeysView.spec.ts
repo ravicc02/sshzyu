@@ -697,7 +697,7 @@ describe('user KeysView column settings', () => {
       expect(optionIds(wrapper)).toEqual([2])
     })
 
-    it('resets provider and group when reopening create, and preserves edit options', async () => {
+    it('resets provider and group when reopening create, and scopes edit options to the provider', async () => {
       const wrapper = await openCreate()
       await chooseProvider(wrapper, 'domestic')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 5)
@@ -707,8 +707,11 @@ describe('user KeysView column settings', () => {
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
       await getButtonByText(wrapper, 'common.edit').trigger('click')
-      expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(false)
-      expect(optionIds(wrapper)).toHaveLength(12)
+      // Edit shares the provider-scoped form (smart-routing candidates must
+      // stay on one channel): the provider picker shows and only that
+      // provider's groups are offered.
+      expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(true)
+      expect(optionIds(wrapper)).toEqual([1])
     })
 
   })

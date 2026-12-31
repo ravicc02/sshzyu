@@ -55,10 +55,12 @@ describe('channel navigation', () => {
     vi.unstubAllGlobals()
   })
 
-  it.each([true, false])('honors both public switches independently in simple mode (admin=%s)', async (isAdmin) => {
+  it.each([true, false])('honors the channel monitor switch in simple mode and keeps available channels out of the sidebar (admin=%s)', async (isAdmin) => {
     auth.isAdmin = isAdmin
     const links = renderLinks()
-    expect(links()).toContain('/available-channels')
+    // Available channels moved out of the sidebar (header entry only), so its
+    // public switch no longer adds a sidebar link in either state.
+    expect(links()).not.toContain('/available-channels')
     expect(links()).toContain('/monitor')
     expect(links().includes('/admin/channels/monitor')).toBe(isAdmin)
     expect(links()).not.toContain('/admin/channels/pricing')
@@ -66,7 +68,7 @@ describe('channel navigation', () => {
 
     app.cachedPublicSettings.channel_monitor_enabled = false
     await nextTick()
-    expect(links()).toContain('/available-channels')
+    expect(links()).not.toContain('/available-channels')
     expect(links()).not.toContain('/monitor')
     expect(links()).not.toContain('/admin/channels/monitor')
 

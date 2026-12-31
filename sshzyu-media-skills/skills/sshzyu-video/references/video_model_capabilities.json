@@ -2,7 +2,7 @@
   "schema_version": 1,
   "updated_at": "2026-11-18",
   "source": {
-    "documentation": "https://sshzyu.com/docs/vedio/content.md",
+    "documentation": "https://sshzyu.com/docs/video/content.md",
     "pricing_tiers": "SSHZYU 视频分组价卡（billing_tier 档位）",
     "runtime_probe": "GET /v1/models + 真实提交实测"
   },

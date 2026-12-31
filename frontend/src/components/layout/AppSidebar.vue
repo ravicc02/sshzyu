@@ -1065,8 +1065,7 @@ function groupNavigation(
 const managementSections = computed(() => groupNavigation(adminNavItems.value, [
   { id: 'overview', label: dockText.value.overview, paths: ['/admin/dashboard', '/admin/ops', '/admin/usage'] },
   { id: 'resources', label: dockText.value.resources, paths: ['/admin/users', '/admin/groups', '/admin/model-prices', '/admin/accounts', '/admin/hosted-accounts', '/admin/account-scheduler', '/admin/upstream-monitor', '/admin/channels', '/keys'] },
-  { id: 'operations', label: dockText.value.operations, paths: ['/admin/subscriptions', '/admin/orders', '/admin/redeem', '/admin/promo-codes', '/admin/lottery', '/admin/affiliates'] },
-  { id: 'reseller', label: '代理', paths: ['/admin/resellers'] },
+  { id: 'operations', label: dockText.value.operations, paths: ['/admin/subscriptions', '/admin/orders', '/admin/redeem', '/admin/promo-codes', '/admin/lottery', '/admin/affiliates', '/admin/resellers'] },
   { id: 'system', label: dockText.value.system, paths: ['/admin/announcements', '/admin/proxies', '/admin/plugins', '/admin/risk-control', '/admin/audit-logs', '/admin/settings'] }
 ], 'admin'))
 

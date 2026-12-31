@@ -161,7 +161,7 @@ describe('AppSidebar Dock navigation', () => {
     resellerEnabled.value = true
     authStore.isAdmin = false
     const wrapper = await renderSidebar('/reseller')
-    expect(wrapper.get('section[aria-label="我的账户"]').get('a[href="/reseller"]').text()).toContain('代理')
+    expect(wrapper.get('section[aria-label="我的账户"]').get('a[href="/reseller"]').text()).toBe('开通分站')
     expect(wrapper.find('a[href="/reseller/finance"]').exists()).toBe(false)
     opened.value = true
     await router.push('/reseller/overview')
@@ -170,25 +170,22 @@ describe('AppSidebar Dock navigation', () => {
     expect(wrapper.text()).not.toContain('代理管理')
     expect(wrapper.find('button[aria-label="管理空间"]').exists()).toBe(false)
   })
-  it('offers the official status shortcut in admin and personal spaces and for regular users', async () => {
+  it('does not offer the official status shortcut in admin or personal spaces or for regular users', async () => {
     const wrapper = await renderSidebar()
-    const expectStatus = (view: VueWrapper, label = 'OpenAI 官方状态') => {
-      const section = view.findAll('nav section').find(item => item.text().includes(label))!
-      expect(section.attributes('aria-label')).toBe(locale.value.startsWith('zh') ? '快捷入口' : 'Shortcuts')
-      const link = section.get('a[href="https://status.openai.com/"]')
-      expect(link.text()).toBe(label)
-      expect(link.attributes('target')).toBe('_blank')
-      expect(link.attributes('rel')).toBe('noopener noreferrer')
+    const expectNoStatus = () => {
+      expect(wrapper.find('a[href="https://status.openai.com/"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('OpenAI 官方状态')
+      expect(wrapper.text()).not.toContain('OpenAI Official Status')
     }
-    expectStatus(wrapper)
+    expectNoStatus()
     await wrapper.get('button[aria-label="个人空间"]').trigger('click')
-    expectStatus(wrapper)
+    expectNoStatus()
     locale.value = 'en-US'
     await nextTick()
-    expectStatus(wrapper, 'OpenAI Official Status')
+    expectNoStatus()
     authStore.isAdmin = false
     await nextTick()
-    expectStatus(wrapper, 'OpenAI Official Status')
+    expectNoStatus()
   })
 
   it('marks only admin lottery, including collapsed mode, and clears after processing', async () => {
@@ -269,7 +266,7 @@ describe('AppSidebar Dock navigation', () => {
     await wrapper.get('button[aria-label="个人空间"]').trigger('click')
     expect(router.currentRoute.value.path).toBe('/admin/dashboard')
     expect(navigationPaths(wrapper)).toEqual([
-      '/keys', '/model-plaza?embedded=1', '/agent', '/image-playground', '/image-studio', '/batch-image', '/usage', '/available-channels', '/monitor', '/hosted-accounts', '/subscriptions',
+      '/keys', '/agent', '/image-playground', '/image-studio', '/batch-image', '/usage', '/monitor', '/hosted-accounts', '/subscriptions',
       '/purchase', '/orders', '/redeem', '/lottery', '/affiliate', '/profile', '/custom/user-help'
     ].sort())
     expect(wrapper.get('button[aria-label="个人空间"]').attributes('aria-pressed')).toBe('true')
@@ -321,7 +318,8 @@ describe('AppSidebar Dock navigation', () => {
     appStore.cachedPublicSettings.available_channels_enabled = true
     batchAccess.value = true
     await nextTick()
-    expect(navigationPaths(wrapper)).toContain('/available-channels')
+    // Available channels is a header entry now: its switch adds no sidebar link.
+    expect(navigationPaths(wrapper)).not.toContain('/available-channels')
     expect(navigationPaths(wrapper)).toContain('/batch-image')
   })
 
@@ -351,7 +349,7 @@ describe('AppSidebar Dock navigation', () => {
     const wrapper = await renderSidebar('/keys')
     // Simple mode keeps flag-free primary entries: image-studio (no flag by
     // design) and lottery (engagement entry, visible in both run modes).
-    expect(navigationPaths(wrapper)).toEqual(['/dashboard', '/keys', '/available-channels', '/model-plaza?embedded=1', '/agent', '/image-studio', '/batch-image', '/lottery', '/monitor', '/profile'].sort())
+    expect(navigationPaths(wrapper)).toEqual(['/dashboard', '/keys', '/agent', '/image-studio', '/batch-image', '/lottery', '/monitor', '/profile'].sort())
     appStore.backendModeEnabled = true
     await nextTick()
     expect(navigationPaths(wrapper)).toEqual([])
@@ -399,34 +397,22 @@ describe('AppSidebar Dock navigation', () => {
     expect(wrapper.get('a[href="/admin/risk-control"]').attributes('aria-current')).toBe('page')
   })
 
-  it.each([false, true])('exposes Model Plaza in the personal workspace with its existing embedded URL and opt-in flag (admin=%s)', async (admin) => {
+  it.each([false, true])('keeps Model Plaza out of the sidebar regardless of its opt-in flag (admin=%s)', async (admin) => {
     authStore.isAdmin = admin
     const wrapper = await renderSidebar('/keys')
-    const plaza = wrapper.get('a[href="/model-plaza?embedded=1"]')
-    expect(plaza.text()).toBe('nav.modelPlaza')
-    const workLinks = wrapper.get('section[aria-label="工作空间"]').findAll('a')
-    expect(workLinks[0].attributes('href')).toBe('/model-plaza?embedded=1')
-    await plaza.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/model-plaza')
-    expect(router.currentRoute.value.query).toEqual({ embedded: '1' })
+    // Model Plaza moved to the header entry; the sidebar never links to it,
+    // whatever the public opt-in / require-auth switches say.
+    expect(wrapper.find('a[href="/model-plaza?embedded=1"]').exists()).toBe(false)
     if (admin) expect(wrapper.get('button[aria-label="个人空间"]').attributes('aria-pressed')).toBe('true')
-    appStore.cachedPublicSettings.model_plaza_require_auth = false
-    await nextTick()
-    expect(wrapper.find('a[href="/model-plaza?embedded=1"]').exists()).toBe(true)
-    appStore.cachedPublicSettings.model_plaza_enabled = false
-    await nextTick()
-    if (admin) await wrapper.get('button[aria-label="个人空间"]').trigger('click')
-    expect(wrapper.find('a[href="/model-plaza?embedded=1"]').exists()).toBe(false)
-    appStore.cachedPublicSettings.model_plaza_enabled = undefined
-    await nextTick()
-    expect(wrapper.find('a[href="/model-plaza?embedded=1"]').exists()).toBe(false)
-    appStore.cachedPublicSettings.model_plaza_enabled = true
-    await nextTick()
-    expect(wrapper.find('a[href="/model-plaza?embedded=1"]').exists()).toBe(true)
+    for (const enabled of [false, undefined, true]) {
+      appStore.cachedPublicSettings.model_plaza_enabled = enabled
+      appStore.cachedPublicSettings.model_plaza_require_auth = false
+      await nextTick()
+      expect(wrapper.find('a[href="/model-plaza?embedded=1"]').exists()).toBe(false)
+    }
   })
 
-  it('keeps batch image accessible before a user creates a batch key', async () => {
+  it('hides batch image until a user creates a batch key', async () => {
     const wrapper = await renderSidebar('/image-studio')
     expect(wrapper.get('button[aria-label="个人空间"]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get('a[href="/image-studio"]').text()).toBe('创作画布')
@@ -438,9 +424,10 @@ describe('AppSidebar Dock navigation', () => {
     batchAccess.value = false
     await nextTick()
     await wrapper.get('button[aria-label="Personal"]').trigger('click')
-    // The canvas has no batch-access flag: it remains visible without a key.
+    // The canvas has no batch-access flag: it remains visible without a key,
+    // while batch image only appears once the user has a batch key.
     expect(wrapper.find('a[href="/image-studio"]').exists()).toBe(true)
-    expect(wrapper.find('a[href="/batch-image"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/batch-image"]').exists()).toBe(false)
     batchAccess.value = true
     await nextTick()
     expect(wrapper.find('a[href="/image-studio"]').exists()).toBe(true)

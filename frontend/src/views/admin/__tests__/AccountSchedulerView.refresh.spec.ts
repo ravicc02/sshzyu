@@ -43,6 +43,7 @@ describe('account scheduler background refresh', () => {
 describe('account scheduler current-group membership', () => {
  const row = (id: number, group_id: number, name: string) => ({
   id, group_id, name, platform: 'openai', credential_type: 'apikey', oauth: false,
+  status: 'active', schedulable: true,
   available: true, availability_reason: '', testable: true, dispatch_count: 0,
   active_dispatches: 0, sample_count: 0, pass_count: 0, degraded_count: 0,
   error_count: 0, latest_status: '', average_latency_ms: 0, rank: id, score: 1,

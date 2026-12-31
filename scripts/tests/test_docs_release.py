@@ -48,7 +48,7 @@ class DocsReleaseTests(unittest.TestCase):
             path = self.root / "docs" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("test docs\n", encoding="utf-8")
-        for name in ("index.html", "image/index.html", "vedio/index.html"):
+        for name in ("index.html", "image/index.html", "video/index.html"):
             (self.root / "docs" / name).write_text(
                 '<link href="/docs/docs-category.css"><a href="/docs/image/">Image</a>'
                 '<script>fetch("content.md")</script>', encoding="utf-8"
@@ -69,7 +69,7 @@ class DocsReleaseTests(unittest.TestCase):
 
     def test_missing_video_page_blocks_release(self):
         names = docs.tracked_docs()
-        (self.root / "docs/vedio/index.html").unlink()
+        (self.root / "docs/video/index.html").unlink()
         with self.assertRaisesRegex(ValueError, "Not a regular"):
             docs.check(self.root / "docs", names)
 
