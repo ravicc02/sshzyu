@@ -670,7 +670,7 @@ watch(orbitStage, (stage, _, cleanup) => {
   const canvas = orbitCanvas.value
   const context = canvas.getContext('2d')
   const mark = sampleOrbitMark()
-  const dust = Array.from({ length: 4400 }, (_, index) => {
+  const dust = Array.from({ length: 6100 }, (_, index) => {
     const angle = Math.random() * fullTurn
     const radius = orbitRadii[index % orbitRadii.length] + (Math.random() - Math.random()) * .29
     return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, height: (Math.random() - .5) * .15, seed: Math.random() }
@@ -700,6 +700,8 @@ watch(orbitStage, (stage, _, cleanup) => {
     const viewDepth = Math.cos(pitch) * (desktop ? .24 : .13)
     const cosRoll = Math.cos(roll)
     const sinRoll = Math.sin(roll)
+    const orbitHeight = radius * Math.hypot(sinRoll, viewPitch * cosRoll) / (1 - viewDepth)
+    const verticalScale = Math.min(1, (Math.min(centerY, height - centerY) - 66) / orbitHeight)
     const logoSize = radius * (desktop ? .31 : .72)
     const moving = !motionPaused.value && !reduced.matches
     const dark = isDark.value
@@ -710,7 +712,7 @@ watch(orbitStage, (stage, _, cleanup) => {
       const vertical = y * viewPitch + elevation
       return {
         x: centerX + (x * cosRoll - vertical * sinRoll) * radius * size,
-        y: centerY + (x * sinRoll + vertical * cosRoll) * radius * size,
+        y: centerY + (x * sinRoll + vertical * cosRoll) * radius * size * verticalScale,
         size,
       }
     }
@@ -722,7 +724,8 @@ watch(orbitStage, (stage, _, cleanup) => {
       const point = project(Math.cos(a) * orbitRadii[ring], depth * orbitRadii[ring])
       const node = nodes[i]
       node.style.transform = 'translate(' + point.x + 'px,' + point.y + 'px) translate(-50%,-50%) scale(' + Math.max(.69, Math.min(1.12, point.size * .94)) + ')'
-      node.style.setProperty('--orbit-depth', String(.70 + .30 * (depth + 1) / 2))
+      const textOverlap = desktop ? Math.max(0, (width * .41 - point.x) / 175) : 0
+      node.style.setProperty('--orbit-depth', String(Math.max(.42, .73 + .27 * (depth + 1) / 2 - textOverlap)))
       node.style.setProperty('--orbit-layer', String(2 + Math.round((depth + 1) * 10)))
       node.classList.toggle('orbit-right', point.x > width * .76)
       node.classList.toggle('orbit-left', point.x < width * .26)
@@ -770,7 +773,7 @@ watch(orbitStage, (stage, _, cleanup) => {
       const spark = star.seed > .93
       if (spark !== lastSpark) context.fillStyle = spark && dark ? palette.spark : palette.dust
       lastSpark = spark
-      context.globalAlpha = (spark ? .64 : .19 + star.seed * .28) * (.68 + y * .24) * (dark ? 1 : .78)
+      context.globalAlpha = (spark ? .74 : .22 + star.seed * .31) * (.72 + y * .24) * (dark ? 1 : .78)
       const size = (.52 + star.seed * (spark ? 1.1 : .6)) * point.size
       context.fillRect(point.x, point.y, size, size)
     }
@@ -1062,19 +1065,19 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 .orbit-intro .lead { max-width: 34em; margin: 16px auto 0; text-wrap: balance; }
 .orbit-stage {
   position: relative;
-  height: 480px;
+  height: 430px;
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
   --orbit-center: 50%;
   background: radial-gradient(ellipse 54% 60% at var(--orbit-center) 70%,
     color-mix(in srgb, var(--home-accent) 13%, transparent), transparent 80%),
-    radial-gradient(ellipse 75% 53% at var(--orbit-center) 100%,
-      color-mix(in srgb, var(--home-accent) 10%, transparent), transparent 82%);
+    radial-gradient(ellipse 75% 49% at var(--orbit-center) 84%,
+      color-mix(in srgb, var(--home-accent) 9%, transparent), transparent 83%);
 }
 .orbit-stage:active { cursor: grabbing; }
 .orbit-plane, .orbit-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.orbit-canvas { display: block; }
+.orbit-canvas { display: block; mask-image: linear-gradient(transparent, #000 10% 90%, transparent); }
 .orbit-node { position: absolute; left: 0; top: 0; z-index: var(--orbit-layer, 1); opacity: var(--orbit-depth, 0); display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid color-mix(in srgb, var(--home-accent) 28%, var(--home-line)); border-radius: 31%; background: color-mix(in srgb, var(--panel) 83%, var(--home-accent)); color: var(--home-ink); box-shadow: inset 0 1px 0 #ffffff22, 0 8px 26px -13px var(--home-accent); pointer-events: auto; cursor: pointer; transition: box-shadow .2s, border-color .2s; }
 .orbit-node :deep(svg), .orbit-node :deep(img) { width: 48%; height: auto; pointer-events: none; }
 .orbit-node[aria-expanded="true"], .orbit-node:focus-visible { z-index: 30; opacity: 1; border-color: var(--home-accent); box-shadow: 0 0 24px color-mix(in srgb, var(--home-accent) 34%, transparent); }
