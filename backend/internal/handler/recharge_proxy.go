@@ -114,7 +114,7 @@ func RechargeProxy(c *gin.Context) {
 		text := string(data)
 		text = strings.ReplaceAll(text, "https://"+host+"/", prefix+"/")
 		text = strings.ReplaceAll(text, "https://wzyp.cn/", prefix+"/")
-		// 店铺资源/API 用绝对路径（/package/...、/shopApi/...、baseURL="/"），
+		// 店铺资源/API 用绝对路径（/package/...、/shopApi/...），
 		// 不改写会打到本站根路径 404，页面只剩转圈。
 		text = rechargeProxyAttrRe.ReplaceAllStringFunc(text, func(m string) string {
 			if strings.Contains(m, prefix) {
@@ -123,7 +123,6 @@ func RechargeProxy(c *gin.Context) {
 			return rechargeProxyAttrRe.ReplaceAllString(m, `$1="`+prefix+`/$2`)
 		})
 		text = rechargeProxyRootRe.ReplaceAllString(text, `$1`+prefix+`/$2/`)
-		text = strings.ReplaceAll(text, `baseURL="/"`, `baseURL="`+prefix+`/"`)
 		if isHTML {
 			base := `<base href="` + prefix + `/">`
 			if loc := rechargeProxyHeadRe.FindStringIndex(text); loc != nil {
