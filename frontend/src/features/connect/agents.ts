@@ -187,10 +187,11 @@ env_key = "SHIYU_API_KEY"`
     slug: 'deepseek-harness',
     name: 'DeepSeek Harness',
     tagline: 'DeepSeek 编程外壳',
-    intro: '终端编程智能体（dsh），可通过 magpie 统一托管模型，或按下面方式手动接入时雨API。',
+    intro: '终端编程智能体（dsh），可通过 CC Switch 或 magpie 一键导入，或按下面方式手动接入时雨API。',
     homepage: 'https://github.com/deepseek-ai/deepseek-harness',
+    ccApp: 'dsh',
     defaultModel: 'deepseek-v4.1-flash',
-    importTools: ['magpie'],
+    importTools: ['cc-switch', 'magpie'],
     install: [
       { label: 'npm', code: 'npm install -g @deepseek-ai/dsh' },
       { label: 'pnpm', code: 'pnpm add -g @deepseek-ai/dsh' },
@@ -223,10 +224,11 @@ $env:MODEL="deepseek-v4.1-flash"`
     slug: 'pi',
     name: 'pi',
     tagline: '极简终端 Agent',
-    intro: '极简终端编程智能体，可通过 magpie 统一托管模型，或在模型配置里加一个时雨API 服务商。',
+    intro: '极简终端编程智能体，可通过 CC Switch 或 magpie 一键导入，或在模型配置里加一个时雨API 服务商。',
     homepage: 'https://pi.dev',
+    ccApp: 'pi',
     defaultModel: 'claude-sonnet-4-5',
-    importTools: ['magpie'],
+    importTools: ['cc-switch', 'magpie'],
     install: [
       { label: 'npm', code: 'npm install -g @mariozechner/pi-coding-agent' },
       { label: 'pnpm', code: 'pnpm add -g @mariozechner/pi-coding-agent' },
@@ -372,7 +374,15 @@ const CC_SWITCH_MODELS: Record<string, string> = {
   claude: 'claude-sonnet-4-5',
   codex: 'gpt-6.3-astra',
   gemini: 'gemini-2.5-pro',
-  opencode: 'claude-sonnet-4-5'
+  opencode: 'claude-sonnet-4-5',
+  pi: 'claude-sonnet-4-5',
+  dsh: 'deepseek-v4.1-flash'
+}
+
+// pi / dsh 走 OpenAI 兼容接口：端点带 /v1 并声明 apiFormat（CC Switch 对这两款要求带 model）
+const CC_SWITCH_OPENAI_FORMATS: Record<string, string> = {
+  pi: 'openai_responses',
+  dsh: 'openai_chat'
 }
 
 /** CC Switch 深链：与密钥页已验证的导入格式一致（无 enabled，带 model/configFormat/用量脚本） */
@@ -382,13 +392,14 @@ export function buildCcSwitchDeeplink(app = 'claude', apiKey?: string, model?: s
     app,
     name: PROVIDER_NAME,
     homepage: SITE_ORIGIN,
-    endpoint: SITE_ORIGIN,
+    endpoint: CC_SWITCH_OPENAI_FORMATS[app] ? `${SITE_ORIGIN}/v1` : SITE_ORIGIN,
     model: model || CC_SWITCH_MODELS[app] || CC_SWITCH_MODELS.claude,
     configFormat: 'json',
     usageEnabled: 'true',
     usageScript: btoa(CC_SWITCH_USAGE_SCRIPT),
     usageAutoInterval: '30'
   })
+  if (CC_SWITCH_OPENAI_FORMATS[app]) params.set('apiFormat', CC_SWITCH_OPENAI_FORMATS[app])
   if (apiKey) params.set('apiKey', apiKey)
   return `ccswitch://v1/import?${params.toString()}`
 }
