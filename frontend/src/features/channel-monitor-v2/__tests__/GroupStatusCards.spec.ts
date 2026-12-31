@@ -182,6 +182,19 @@ describe('GroupStatusCards', () => {
     expect(wrapper.text()).not.toContain('channelStatus.intelligenceChecks')
   })
 
+  it('uses probe status and latency instead of insufficient-samples grey', () => {
+    const insufficient = row('openai')
+    insufficient.health = { ...insufficient.health, overall: 'unknown' }
+    const wrapper = mount(GroupStatusCards, {
+      props: { rows: [insufficient], coverage, probes: [probe()], hybrid: true },
+    })
+    expect(wrapper.text()).not.toContain('channelMonitorV2.groupCards.states.unknown')
+    expect(wrapper.text()).toContain('channelMonitorV2.groupCards.states.activeOperational')
+    expect(wrapper.text()).toContain('50.0%')
+    expect(wrapper.text()).toContain('1.2s')
+    expect(wrapper.text()).not.toContain('88.0%')
+  })
+
   it('collapses unobserved rows only when the list is large', async () => {
     const rows = Array.from({ length: 13 }, (_, index) => ({ ...row('openai', false), group_id: index + 1 }))
     const wrapper = mount(GroupStatusCards, { props: { rows, coverage } })

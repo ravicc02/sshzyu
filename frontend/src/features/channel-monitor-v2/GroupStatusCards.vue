@@ -227,10 +227,11 @@ function compositeProviderDetails(row: MonitorMatrixRow): CompositeProviderDetai
   for (const child of compositeProviderRows(row)) {
     const probe = probes.get(child.platform)
     const latency = latencyValue(child)
+    const scored = hasScoredTraffic(child)
     details.set(child.platform, {
       platform: child.platform,
-      health: child.health.overall,
-      availability: availabilityValue(child),
+      health: scored ? child.health.overall : probe?.health ?? 'unknown',
+      availability: scored ? availabilityValue(child) : probe ? probeStateText(probe.health) : '—',
       latency: latency === '—' ? t('channelMonitorV2.groupCards.noLatencySample') : latency,
       multiplier: providerMultiplier(
         row.provider_rates?.[child.platform] ?? child.rate_multiplier ?? row.rate_multiplier
@@ -301,7 +302,7 @@ function probeStateText(health: HealthState) {
   if (health === 'healthy') return t('channelMonitorV2.groupCards.states.activeOperational')
   if (health === 'warning') return t('channelMonitorV2.groupCards.states.activeDegraded')
   if (health === 'critical') return t('channelMonitorV2.groupCards.states.activeFailed')
-  return t('channelMonitorV2.groupCards.states.unknown')
+  return t('channelMonitorV2.groupCards.noData')
 }
 function probeStateTextClass(health: HealthState) {
   if (health === 'healthy') return 'text-emerald-700 dark:text-emerald-300'
@@ -398,18 +399,25 @@ function probeState(row: MonitorMatrixRow): HealthState {
   return 'unknown'
 }
 
+// Traffic below the minimum sample scores as health=unknown. That is "no
+// usable data", not a grey insufficient-samples state: fall back to the
+// active probe result (status + latency) until real traffic is scorable.
+function hasScoredTraffic(row: MonitorMatrixRow) {
+  return hasTraffic(row) && row.health.overall !== 'unknown'
+}
+
 function effectiveState(row: MonitorMatrixRow): HealthState {
-  return hasTraffic(row) ? row.health.overall : probeState(row)
+  return hasScoredTraffic(row) ? row.health.overall : probeState(row)
 }
 
 function stateLabel(row: MonitorMatrixRow) {
-  if (hasTraffic(row)) return t(`channelMonitorV2.groupCards.states.${row.health.overall}`)
+  if (hasScoredTraffic(row)) return t(`channelMonitorV2.groupCards.states.${row.health.overall}`)
   if (!hasProbe(row)) return t('channelMonitorV2.groupCards.noData')
   const state = probeState(row)
   if (state === 'healthy') return t('channelMonitorV2.groupCards.states.activeOperational')
   if (state === 'warning') return t('channelMonitorV2.groupCards.states.activeDegraded')
   if (state === 'critical') return t('channelMonitorV2.groupCards.states.activeFailed')
-  return t('channelMonitorV2.groupCards.states.unknown')
+  return t('channelMonitorV2.groupCards.noData')
 }
 
 function stateClass(row: MonitorMatrixRow) {
@@ -498,7 +506,9 @@ function timelineWindowLabel(row: MonitorMatrixRow) {
 
 function slotTitle(slot: TimelineSlot | null) {
   if (!slot) return t('channelMonitorV2.groupCards.noData')
-  const state = t(`channelMonitorV2.groupCards.states.${slot.state}`)
+  const state = slot.state === 'unknown'
+    ? t('channelMonitorV2.groupCards.noData')
+    : t(`channelMonitorV2.groupCards.states.${slot.state}`)
   const timestamp = Date.parse(slot.timestamp)
   const when = Number.isFinite(timestamp) ? `${new Date(timestamp).toLocaleString()} · ` : ''
   return `${when}${state}${slot.detail ? ` · ${slot.detail}` : ''}`
@@ -512,7 +522,7 @@ function probeAvailability(row: MonitorMatrixRow): number | null {
 }
 
 function availabilityValue(row: MonitorMatrixRow) {
-  if (hasTraffic(row)) return formatMonitorPercent(1 - row.metrics.error_rate)
+  if (hasScoredTraffic(row)) return formatMonitorPercent(1 - row.metrics.error_rate)
   const availability = probeAvailability(row)
   return availability == null ? '—' : formatMonitorPercent(availability)
 }
@@ -543,12 +553,12 @@ function probeLatency(row: MonitorMatrixRow): number | null {
 }
 
 function latencyLabel(row: MonitorMatrixRow) {
-  if (hasTraffic(row)) return t('channelMonitorV2.metrics.ttftP50')
+  if (hasScoredTraffic(row)) return t('channelMonitorV2.metrics.ttftP50')
   return hasProbe(row) ? t('channelMonitorV2.groupCards.activeLatency') : t('channelMonitorV2.groupCards.latency')
 }
 
 function latencyValue(row: MonitorMatrixRow) {
-  if (hasTraffic(row)) return row.metrics.ttft.p50_ms == null ? '—' : `≈${formatMonitorMs(row.metrics.ttft.p50_ms)}`
+  if (hasScoredTraffic(row)) return row.metrics.ttft.p50_ms == null ? '—' : `≈${formatMonitorMs(row.metrics.ttft.p50_ms)}`
   const latency = probeLatency(row)
   return latency == null ? '—' : formatMonitorMs(latency)
 }
