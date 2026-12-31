@@ -121,6 +121,9 @@ func RechargeProxy(c *gin.Context) {
 			if strings.Contains(m, prefix) {
 				return m
 			}
+			if strings.Contains(m, `="//`) {
+				return strings.Replace(m, `="//`, `="https://`, 1)
+			}
 			return rechargeProxyAttrRe.ReplaceAllString(m, `$1="`+prefix+`/$2`)
 		})
 		text = rechargeProxyRootRe.ReplaceAllString(text, `$1`+prefix+`/$2/`)
