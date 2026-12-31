@@ -85,7 +85,7 @@ class DocsReleaseTests(unittest.TestCase):
             docs.check_source()
 
     def test_source_check_counts_sidebar_pages(self):
-        self.assertEqual(docs.check_source()["pages"], 24)
+        self.assertEqual(docs.check_source()["pages"], 29)
 
     def bundle_dir(self):
         bundle = self.stage() / "docs"
