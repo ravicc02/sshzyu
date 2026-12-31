@@ -42,7 +42,12 @@ npm install -g @anthropic-ai/claude-code
 
 ## 2. 接入时雨API
 
-打开控制台的 [Claude Code / Desktop 接入页](https://sshzyu.com/connect/claude-code)，选择已创建的密钥，用 CC Switch 或 magpie 一键导入。没有密钥先到 [API 密钥](https://sshzyu.com/keys) 创建。
+先在 [API 密钥](https://sshzyu.com/keys) 创建一把密钥，然后点下面任意一个导入，浏览器询问是否打开时选择允许，导入后在工具里把密钥填上并启用时雨API。
+
+- [导入到 CC Switch](ccswitch://v1/import?resource=provider&app=claude&name=%E6%97%B6%E9%9B%A8API&homepage=https%3A%2F%2Fsshzyu.com&endpoint=https%3A%2F%2Fsshzyu.com&model=claude-sonnet-4-5&configFormat=json&usageEnabled=true&usageScript=KHsKICAgIHJlcXVlc3Q6IHsKICAgICAgdXJsOiAie3tiYXNlVXJsfX0iLnJlcGxhY2UoL1wvKyQvLCAiIikucmVwbGFjZSgvXC92MSQvLCAiIikgKyAiL3YxL3VzYWdlIiwKICAgICAgbWV0aG9kOiAiR0VUIiwKICAgICAgaGVhZGVyczogeyAiQXV0aG9yaXphdGlvbiI6ICJCZWFyZXIge3thcGlLZXl9fSIgfQogICAgfSwKICAgIGV4dHJhY3RvcjogZnVuY3Rpb24ocmVzcG9uc2UpIHsKICAgICAgY29uc3QgcmVtYWluaW5nID0gcmVzcG9uc2U%2FLnJlbWFpbmluZyA%2FPyByZXNwb25zZT8ucXVvdGE%2FLnJlbWFpbmluZyA%2FPyByZXNwb25zZT8uYmFsYW5jZTsKICAgICAgY29uc3QgdW5pdCA9IHJlc3BvbnNlPy51bml0ID8%2FIHJlc3BvbnNlPy5xdW90YT8udW5pdCA%2FPyAiVVNEIjsKICAgICAgcmV0dXJuIHsKICAgICAgICBpc1ZhbGlkOiByZXNwb25zZT8uaXNfYWN0aXZlID8%2FIHJlc3BvbnNlPy5pc1ZhbGlkID8%2FIHRydWUsCiAgICAgICAgcmVtYWluaW5nLAogICAgICAgIHVuaXQKICAgICAgfTsKICAgIH0KICB9KQ%3D%3D&usageAutoInterval=30)
+- [导入到 magpie](magpie://import?name=%E6%97%B6%E9%9B%A8API&baseUrl=https%3A%2F%2Fsshzyu.com&homepage=https%3A%2F%2Fsshzyu.com&endpoints=claude%2Ccodex%2Cgemini%2Cchat%2Cembeddings&agents=claude-code)
+
+还没有工具：[下载 CC Switch](https://github.com/farion1231/cc-switch/releases/latest) · [下载 magpie](https://github.com/magpie-ai/magpie/releases/latest)。导入没反应时，确认工具已安装并运行，换 Chrome 或 Edge 再点一次。
 
 ### 或手动配置
 

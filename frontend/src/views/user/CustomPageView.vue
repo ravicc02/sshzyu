@@ -115,7 +115,7 @@
             {{ t('customPage.openInNewTab') }}
           </a>
           <iframe
-            :src="embeddedUrl"
+            :src="frameUrl"
             :title="menuItem.label"
             class="custom-embed-frame"
             allowfullscreen
@@ -142,7 +142,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
 import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
-import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharge'
+import { MAIN_RECHARGE_MENU, rechargeEmbedUrl, resellerRechargeUrl } from '@/utils/resellerRecharge'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
@@ -288,6 +288,8 @@ const embeddedUrl = computed(() => {
     locale.value,
   )
 })
+
+const frameUrl = computed(() => isRechargeCenter.value ? rechargeEmbedUrl(embeddedUrl.value) : embeddedUrl.value)
 
 const embedLoaded = ref(false)
 const showEmbedHint = ref(false)

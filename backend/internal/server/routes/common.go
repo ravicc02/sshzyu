@@ -3,6 +3,7 @@ package routes
 import (
 	"net/http"
 
+	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/sysutil"
 	"github.com/Wei-Shaw/sub2api/internal/server/drain"
 	"github.com/gin-gonic/gin"
@@ -26,6 +27,9 @@ func RegisterCommonRoutes(r *gin.Engine) {
 	r.POST("/api/event_logging/batch", func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
+
+	// 充值页同源代理（wzyp WAF 挑战跨站 iframe 过不了，见 handler.RechargeProxy）
+	r.Any("/api/v1/recharge-proxy/*path", handler.RechargeProxy)
 
 	// Setup status endpoint (always returns needs_setup: false in normal mode)
 	// This is used by the frontend to detect when the service has restarted after setup

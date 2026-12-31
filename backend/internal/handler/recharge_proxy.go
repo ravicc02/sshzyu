@@ -1,0 +1,159 @@
+package handler
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+// 充值页（wzyp 链动小铺）直嵌 iframe 时，ESA WAF 挑战在跨站 iframe 里过不了，
+// 页面空白。改走本站同源代理转发：挑战脚本在本站源下运行、cookie 一方落盘，
+// 店铺页才能正常显示。仅允许 wzyp.cn 及其子域，避免变成开放代理。
+const rechargeProxyCookiePrefix = "__wzyp_"
+
+var rechargeProxyClient = &http.Client{
+	Timeout: 30 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
+
+// 测试可替换上游地址构造。
+var rechargeProxyUpstreamURL = func(host, path, rawQuery string) string {
+	u := "https://" + host + path
+	if rawQuery != "" {
+		u += "?" + rawQuery
+	}
+	return u
+}
+
+func validRechargeProxyHost(host string) bool {
+	host = strings.ToLower(strings.TrimSpace(host))
+	return host == "wzyp.cn" || strings.HasSuffix(host, ".wzyp.cn")
+}
+
+var rechargeProxyHeadRe = regexp.MustCompile(`(?i)<head[^>]*>`)
+
+// RechargeProxy 转发 /api/v1/recharge-proxy/<host>/<path...> 到 https://<host>/<path...>
+func RechargeProxy(c *gin.Context) {
+	rest := strings.TrimPrefix(c.Param("path"), "/")
+	host, upstreamPath, _ := strings.Cut(rest, "/")
+	if !validRechargeProxyHost(host) {
+		c.JSON(http.StatusForbidden, gin.H{"code": "RECHARGE_PROXY_HOST_FORBIDDEN", "message": "host not allowed"})
+		return
+	}
+	upstreamPath = "/" + upstreamPath
+	prefix := "/api/v1/recharge-proxy/" + host
+
+	body, err := io.ReadAll(io.LimitReader(c.Request.Body, 8<<20))
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	req, err := http.NewRequestWithContext(c.Request.Context(), c.Request.Method,
+		rechargeProxyUpstreamURL(host, upstreamPath, c.Request.URL.RawQuery), bytes.NewReader(body))
+	if err != nil {
+		c.Status(http.StatusBadRequest)
+		return
+	}
+	for k, vs := range c.Request.Header {
+		switch strings.ToLower(k) {
+		case "host", "cookie", "authorization", "accept-encoding", "connection", "content-length":
+			continue
+		case "referer":
+			req.Header.Set(k, "https://"+host+"/")
+		case "origin":
+			req.Header.Set(k, "https://"+host)
+		default:
+			for _, v := range vs {
+				req.Header.Add(k, v)
+			}
+		}
+	}
+	// 只转发 wzyp 自己种下的 cookie（本站 cookie 绝不外发）。
+	var cookies []string
+	for _, ck := range c.Request.Cookies() {
+		if strings.HasPrefix(ck.Name, rechargeProxyCookiePrefix) {
+			cookies = append(cookies, strings.TrimPrefix(ck.Name, rechargeProxyCookiePrefix)+"="+ck.Value)
+		}
+	}
+	if len(cookies) > 0 {
+		req.Header.Set("Cookie", strings.Join(cookies, "; "))
+	}
+
+	resp, err := rechargeProxyClient.Do(req)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"code": "RECHARGE_PROXY_UPSTREAM_ERROR", "message": "recharge page unavailable"})
+		return
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	if err != nil {
+		c.Status(http.StatusBadGateway)
+		return
+	}
+
+	isHTML := strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/html")
+	if isHTML {
+		html := string(data)
+		html = strings.ReplaceAll(html, "https://"+host+"/", prefix+"/")
+		html = strings.ReplaceAll(html, "https://wzyp.cn/", prefix+"/")
+		base := `<base href="` + prefix + `/">`
+		if loc := rechargeProxyHeadRe.FindStringIndex(html); loc != nil {
+			html = html[:loc[1]] + base + html[loc[1]:]
+		} else {
+			html = base + html
+		}
+		data = []byte(html)
+	}
+
+	for k, vs := range resp.Header {
+		switch strings.ToLower(k) {
+		case "content-length", "content-encoding", "transfer-encoding", "connection",
+			"x-frame-options", "content-security-policy", "set-cookie":
+			continue
+		case "location":
+			for _, v := range vs {
+				c.Writer.Header().Add(k, rewriteRechargeProxyLocation(v, host, prefix))
+			}
+		default:
+			for _, v := range vs {
+				c.Writer.Header().Add(k, v)
+			}
+		}
+	}
+	for _, ck := range resp.Cookies() {
+		ck.Name = rechargeProxyCookiePrefix + ck.Name
+		ck.Domain = ""
+		ck.Path = prefix + "/"
+		ck.SameSite = http.SameSiteLaxMode
+		http.SetCookie(c.Writer, ck)
+	}
+	c.Data(resp.StatusCode, resp.Header.Get("Content-Type"), data)
+}
+
+func rewriteRechargeProxyLocation(loc, host, prefix string) string {
+	u, err := url.Parse(loc)
+	if err != nil {
+		return loc
+	}
+	if u.Host == "" {
+		if strings.HasPrefix(u.Path, "/") {
+			u.Path = prefix + u.Path
+		}
+		return u.String()
+	}
+	if validRechargeProxyHost(u.Host) {
+		u.Scheme = ""
+		u.Host = ""
+		u.Path = "/api/v1/recharge-proxy/" + u.Host + u.Path
+		return u.String()
+	}
+	return loc
+}

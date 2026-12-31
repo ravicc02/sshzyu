@@ -23,6 +23,8 @@ const showKey = ref(false)
 let timer
 const path = computed(() => route.path.replace(/^\/docs/, ''))
 const isSkills = computed(() => path.value.startsWith('/skills'))
+// 一键卡只在快速开始（首页）放，其他页不放
+const showCard = computed(() => path.value === '/' || path.value === '/index.html')
 const cardTitle = computed(() => isSkills.value ? '让 Agent 一键安装' : '让 Agent 一键接入')
 const cardHint = computed(() => isSkills.value
   ? '点这里复制安装指令发给编程 Agent，它会按本页完成 Skills 安装。'
@@ -72,7 +74,7 @@ async function copyPrompt() {
   <div class="doc-meta">
     <span>文档 / {{ group }} / {{ page.title }}</span>
   </div>
-  <div class="agent-card" :class="{ copied, failed }" role="button" tabindex="0"
+  <div v-if="showCard" class="agent-card" :class="{ copied, failed }" role="button" tabindex="0"
        :aria-label="copied ? '已复制接入指令' : '复制接入指令给编程 Agent'"
        @click="copyPrompt" @keydown.enter.prevent="copyPrompt" @keydown.space.prevent="copyPrompt">
     <div class="agent-main">

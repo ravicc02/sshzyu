@@ -11,7 +11,7 @@
         </div>
       </div>
       <div class="tenant-recharge-shell">
-        <iframe :src="storefrontRechargeUrl" :title="t('storefrontRecharge.frameTitle')" class="tenant-recharge-frame" allowfullscreen></iframe>
+        <iframe :src="embedUrl" :title="t('storefrontRecharge.frameTitle')" class="tenant-recharge-frame" allowfullscreen></iframe>
         <div v-if="showHint" class="tenant-recharge-blank" role="status">
           <span>{{ t('customPage.embedBlankHint') }}</span>
           <a :href="storefrontRechargeUrl" target="_blank" rel="noopener noreferrer">{{ t('customPage.openInNewTab') }}</a>
@@ -31,10 +31,12 @@ import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { storefrontRechargeUrl } from '@/composables/useReseller'
+import { rechargeEmbedUrl } from '@/utils/resellerRecharge'
+import { computed } from 'vue'
 
 const { t } = useI18n()
-// wzyp 等充值页的 WAF 挑战页也会触发 iframe load，无法靠 load 判断是否真加载；
-// 6 秒后给一条不挡内容的兜底提示，白屏时用户能直接新窗口打开。
+const embedUrl = computed(() => rechargeEmbedUrl(storefrontRechargeUrl.value))
+// wzyp 走同源代理嵌入（直嵌被 WAF 挑战挡成空白）；6 秒后给一条不挡内容的兜底提示。
 const showHint = ref(false)
 let hintTimer: ReturnType<typeof setTimeout> | null = null
 onMounted(() => { hintTimer = setTimeout(() => { showHint.value = true }, 6000) })

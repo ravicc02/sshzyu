@@ -13,3 +13,20 @@ export function resellerRechargeUrl(value: string): string {
     return ''
   }
 }
+
+// wzyp 充值页直嵌 iframe 会被 WAF 挑战挡成空白，走本站同源代理转发显示；
+// 其他域名保持直嵌。新窗口打开仍用原链接。
+export function rechargeEmbedUrl(value: string): string {
+  const raw = resellerRechargeUrl(value)
+  if (!raw) return ''
+  try {
+    const url = new URL(raw)
+    const host = url.hostname.toLowerCase()
+    if (host === 'wzyp.cn' || host.endsWith('.wzyp.cn')) {
+      return `/api/v1/recharge-proxy/${host}${url.pathname}${url.search}`
+    }
+    return raw
+  } catch {
+    return ''
+  }
+}
