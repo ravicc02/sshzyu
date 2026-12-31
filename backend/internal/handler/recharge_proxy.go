@@ -41,7 +41,7 @@ func validRechargeProxyHost(host string) bool {
 
 var rechargeProxyHeadRe = regexp.MustCompile(`(?i)<head[^>]*>`)
 var rechargeProxyAttrRe = regexp.MustCompile(`(?i)\b(src|href|action)="/([^"]*)`)
-var rechargeProxyRootRe = regexp.MustCompile("([\"'`])/(package|ld|shopApi|shop|item|static|assets|upload|uploads|images)/")
+var rechargeProxyRootRe = regexp.MustCompile("([\"'`])/(package|ld|shopApi|static|assets|upload|uploads|images)/")
 
 // RechargeProxy 转发 /api/v1/recharge-proxy/<host>/<path...> 到 https://<host>/<path...>
 func RechargeProxy(c *gin.Context) {
