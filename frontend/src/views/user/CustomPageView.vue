@@ -93,6 +93,26 @@
           </div>
         </div>
 
+        <!-- Recharge center: the checkout site blocks framing (X-Frame-Options/CSP),
+             so never render a white iframe; open it in a new tab instead. -->
+        <div v-else-if="isRechargeCenter" class="flex h-full items-center justify-center p-10 text-center">
+          <div class="max-w-md">
+            <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 dark:bg-dark-700">
+              <Icon name="externalLink" size="lg" class="text-gray-400" />
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ menuItem.label }}</h3>
+            <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">{{ t('customPage.rechargeDesc') }}</p>
+            <p class="mt-1 break-all text-xs text-gray-400 dark:text-dark-500">{{ rechargeHost }}</p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <a :href="embeddedUrl" target="_blank" rel="noopener noreferrer" class="btn btn-primary min-h-[44px]">
+                <Icon name="externalLink" size="sm" class="mr-1.5" :stroke-width="2" />
+                {{ t('customPage.rechargeOpen') }}
+              </a>
+              <RouterLink to="/redeem" class="btn btn-secondary min-h-[44px]">{{ t('customPage.rechargeRedeem') }}</RouterLink>
+            </div>
+          </div>
+        </div>
+
         <!-- Iframe embed mode -->
         <div v-else ref="embedShell" class="custom-embed-shell">
           <a
@@ -115,19 +135,16 @@
             {{ t('customPage.openInNewTab') }}
           </a>
           <iframe
-            v-if="isRechargeCenter"
             :src="embeddedUrl"
             :title="menuItem.label"
             class="custom-embed-frame"
-            referrerpolicy="no-referrer"
-            sandbox="allow-forms allow-scripts allow-popups allow-popups-to-escape-sandbox"
-          ></iframe>
-          <iframe
-            v-else
-            :src="embeddedUrl"
-            class="custom-embed-frame"
             allowfullscreen
+            @load="embedLoaded = true"
           ></iframe>
+          <div v-if="showEmbedHint" class="custom-embed-hint" role="status">
+            <span>{{ t('customPage.embedBlankHint') }}</span>
+            <a :href="embeddedUrl" target="_blank" rel="noopener noreferrer" class="font-semibold underline underline-offset-2">{{ t('customPage.openInNewTab') }}</a>
+          </div>
         </div>
       </div>
     </div>
@@ -136,7 +153,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
@@ -291,6 +308,19 @@ const embeddedUrl = computed(() => {
     locale.value,
   )
 })
+
+const rechargeHost = computed(() => {
+  try { return new URL(embeddedUrl.value).host } catch { return '' }
+})
+const embedLoaded = ref(false)
+const showEmbedHint = ref(false)
+let embedHintTimer: ReturnType<typeof setTimeout> | null = null
+watch(embeddedUrl, () => {
+  embedLoaded.value = false
+  showEmbedHint.value = false
+  if (embedHintTimer) clearTimeout(embedHintTimer)
+  embedHintTimer = setTimeout(() => { if (!embedLoaded.value) showEmbedHint.value = true }, 6000)
+}, { immediate: true })
 
 const isValidUrl = computed(() => {
   if (isMarkdownMode.value) return false
@@ -483,6 +513,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (embedHintTimer) clearTimeout(embedHintTimer)
   buttonResizeObserver?.disconnect()
   markdownRequestVersion++
   if (themeObserver) {
@@ -568,6 +599,11 @@ onUnmounted(() => {
   @apply shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/80 dark:supports-[backdrop-filter]:bg-dark-800/80;
   touch-action: none;
   user-select: none;
+}
+
+.custom-embed-hint {
+  @apply absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-xs;
+  @apply bg-gray-900/85 text-white shadow-lg backdrop-blur dark:bg-white/90 dark:text-gray-900;
 }
 
 .custom-embed-frame {

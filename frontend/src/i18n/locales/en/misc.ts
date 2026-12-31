@@ -199,6 +199,7 @@ export default {
     redeemAction: 'Redeem balance',
     frameTitle: 'Reseller recharge page',
     openAction: 'Open recharge page in a new tab',
+    embedDesc: 'The recharge page cannot be embedded and will open in a new tab. Redeem your balance back here after purchase.',
     needCode: 'Need a redemption code?',
     goRecharge: 'Go to recharge'
   },
@@ -209,6 +210,10 @@ export default {
     notFoundDesc: 'This custom page does not exist or has been removed.',
     notConfiguredTitle: 'Page URL not configured',
     notConfiguredDesc: 'The URL for this custom page has not been properly configured.',
+    rechargeDesc: 'The recharge page cannot be embedded and will open in a new tab. Redeem your balance back here after purchase.',
+    rechargeOpen: 'Open recharge center in a new tab',
+    rechargeRedeem: 'Redeem balance',
+    embedBlankHint: 'Page staying blank? The site may block embedding.',
     tableOfContents: 'Contents',
     copyCode: 'Copy',
     copiedCode: 'Copied',

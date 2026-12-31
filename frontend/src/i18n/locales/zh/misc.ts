@@ -197,6 +197,7 @@ export default {
     redeemAction: '兑换余额',
     frameTitle: '代理店铺充值页面',
     openAction: '在新窗口打开充值页',
+    embedDesc: '充值页不支持站内嵌入，将在新窗口打开。购买后回到本站兑换余额。',
     needCode: '还没有兑换码？',
     goRecharge: '去充值'
   },
@@ -207,6 +208,10 @@ export default {
     notFoundDesc: '该自定义页面不存在或已被删除。',
     notConfiguredTitle: '页面链接未配置',
     notConfiguredDesc: '该自定义页面的 URL 未正确配置。',
+    rechargeDesc: '充值页不支持站内嵌入，将在新窗口打开。购买后回到本站兑换余额。',
+    rechargeOpen: '新窗口打开充值中心',
+    rechargeRedeem: '兑换余额',
+    embedBlankHint: '页面长时间空白？对方站点可能禁止嵌入。',
     tableOfContents: '目录',
     copyCode: '复制',
     copiedCode: '已复制',

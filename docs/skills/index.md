@@ -4,7 +4,7 @@ title: Skills
 
 # Skills
 
-时雨API 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频和短剧生产能力。发行包：[sshzyu-media.zip](/docs/install/sshzyu-media.zip)。
+时雨API 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频和短剧生产能力。发行包：[sshzyu-media.zip](/install/sshzyu-media.zip)。
 
 套件共 14 个入口：
 
@@ -31,7 +31,7 @@ title: Skills
 
 ## 手动安装
 
-1. 下载 [sshzyu-media.zip](/docs/install/sshzyu-media.zip) 并解压。
+1. 下载 [sshzyu-media.zip](/install/sshzyu-media.zip) 并解压。
 2. 检查目标 Skill 目录是否已有同名技能；有冲突先决定保留还是替换。
 3. 把 `skills/` 下每个技能目录放到同一安装根，确认 `<安装根>/<技能名>/SKILL.md` 存在。`sshzyu-media`、`sshzyu-image`、`sshzyu-video` 必须同根，缺失会导致视频技能直接退出；`short-drama-*` 可独立安装。
 4. NewMax 用户用应用内正式 Skill 安装器安装该 ZIP。

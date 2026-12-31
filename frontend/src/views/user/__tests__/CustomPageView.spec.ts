@@ -13,7 +13,7 @@ const { appStore, route } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/components/layout/AppLayout.vue', () => ({ default: { template: '<div><slot /></div>' } }))
-vi.mock('vue-router', () => ({ useRoute: () => route }))
+vi.mock('vue-router', () => ({ useRoute: () => route, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, locale: { value: 'en' } }) }))
 vi.mock('@/stores', () => ({ useAppStore: () => appStore }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAdmin: false, user: { id: 7 }, token: 'test-token' }) }))
@@ -82,16 +82,17 @@ describe('custom page open button', () => {
     vi.unstubAllGlobals()
   })
 
-  it('embeds only the configured checkout address without session parameters', () => {
+  it('opens the recharge center in a new tab instead of a blocked iframe', () => {
     route.params.id = MAIN_RECHARGE_MENU
     const url = 'https://store.example.org/checkout'
-    appStore.cachedPublicSettings.custom_menu_items = [{ id: MAIN_RECHARGE_MENU, url }]
+    appStore.cachedPublicSettings.custom_menu_items = [{ id: MAIN_RECHARGE_MENU, url, label: '充值中心' }]
     const wrapper = mountPage()
-    const iframe = wrapper.get('iframe')
-    expect(iframe.attributes('src')).toBe(url)
-    expect(iframe.attributes('sandbox')).toContain('allow-forms')
-    expect(iframe.attributes('referrerpolicy')).toBe('no-referrer')
-    expect(wrapper.get('.custom-open-fab').attributes('href')).toBe(url)
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.text()).toContain('customPage.rechargeDesc')
+    const open = wrapper.findAll('a').find((a) => a.attributes('href') === url)
+    expect(open?.attributes('target')).toBe('_blank')
+    expect(open?.attributes('rel')).toBe('noopener noreferrer')
+    expect(wrapper.text()).toContain('store.example.org')
   })
 
   it.each([undefined, false, true])('honors the per-menu hide button setting %s while keeping the iframe', (hidden) => {
