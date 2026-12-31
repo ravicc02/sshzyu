@@ -1,18 +1,18 @@
 <template>
   <div>
     <div v-if="state === 'loading'" class="flex flex-wrap items-center gap-2" aria-busy="true">
-      <div class="h-10 w-64 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700" />
-      <div class="h-10 w-28 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700" />
+      <div class="h-10 w-64 animate-pulse rounded-full bg-gray-100 dark:bg-[#262626]" />
+      <div class="h-10 w-28 animate-pulse rounded-full bg-gray-100 dark:bg-[#262626]" />
     </div>
     <div v-else-if="state === 'empty'" class="flex flex-wrap items-center gap-3">
       <p class="text-sm text-gray-500 dark:text-gray-400">还没有 API 密钥，先创建一把再导入。</p>
-      <RouterLink to="/keys" class="btn btn-primary">+ 创建密钥</RouterLink>
+      <RouterLink to="/keys" class="inline-flex h-10 items-center rounded-full bg-gray-900 px-5 text-sm font-semibold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200">+ 创建密钥</RouterLink>
     </div>
     <div v-else class="flex flex-wrap items-center gap-2">
-      <select v-model="selectedId" class="input w-64 max-w-full" aria-label="选择 API 密钥" @change="emitSelected">
+      <select v-model="selectedId" class="h-10 w-72 max-w-full rounded-full border border-gray-300 bg-white px-4 text-sm text-gray-900 outline-none transition focus:border-gray-900 dark:border-[#3a3a3a] dark:bg-[#171717] dark:text-white dark:focus:border-white" aria-label="选择 API 密钥" @change="emitSelected">
         <option v-for="k in keys" :key="k.id" :value="k.id">{{ k.name }} · {{ mask(k.key) }}</option>
       </select>
-      <RouterLink to="/keys" class="btn btn-secondary">+ 创建密钥</RouterLink>
+      <RouterLink to="/keys" class="inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-medium text-gray-900 ring-1 ring-gray-300 transition hover:bg-gray-50 dark:bg-transparent dark:text-white dark:ring-[#3a3a3a] dark:hover:bg-[#262626]">+ 创建密钥</RouterLink>
     </div>
     <p v-if="error" class="mt-2 text-sm text-red-600 dark:text-red-400">{{ error }}</p>
   </div>

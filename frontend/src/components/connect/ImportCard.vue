@@ -1,25 +1,23 @@
 <template>
-  <section class="card p-5 sm:p-6">
-    <h2 class="text-base font-semibold text-gray-900 dark:text-white">使用 {{ toolName }} 导入</h2>
-    <p class="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">
-      把时雨API 作为一个服务商导入 {{ toolName }}，各 Agent 共用所选密钥、走原生接口。浏览器弹窗时选择「打开」。
-    </p>
-
-    <div v-if="!hidePicker" class="mt-4">
-      <KeyPicker ref="picker" @update:key="ownKey = $event" />
-    </div>
-
-    <div class="mt-5">
+  <section class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-[#262626] dark:bg-[#171717] sm:p-6">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div class="min-w-0 max-w-[480px]">
+        <h3 class="text-[15px] font-semibold text-gray-900 dark:text-white">{{ heading }}</h3>
+        <p class="mt-1.5 text-sm leading-6 text-gray-500 dark:text-gray-400">
+          把时雨API 作为一个服务商导入 {{ toolName }}，各 Agent 共用所选密钥、走原生接口。
+        </p>
+      </div>
       <button
-        class="rounded-full bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
+        class="h-10 shrink-0 rounded-full bg-gray-900 px-5 text-sm font-semibold text-white transition hover:bg-gray-700 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200"
         @click="importWithKey"
-      >
-        导入到 {{ toolName }}
-      </button>
+      >导入到 {{ toolName }}</button>
+    </div>
+    <div v-if="!hidePicker" class="mt-4">
+      <KeyPicker @update:key="ownKey = $event" />
     </div>
     <p v-if="hint" class="mt-3 text-sm text-amber-600 dark:text-amber-400">{{ hint }}</p>
-    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">
-      还没有 {{ toolName }}？
+    <p class="mt-4 text-[13px] leading-5 text-gray-500 dark:text-gray-400">
+      浏览器询问时，请选择「打开」。还没有 {{ toolName }}？
       <a :href="downloadUrl" target="_blank" rel="noopener" class="font-medium text-gray-900 underline-offset-2 hover:underline dark:text-white">点此下载</a>
     </p>
   </section>
@@ -35,11 +33,14 @@ const props = defineProps<{
   toolName: string
   downloadUrl: string
   ccApp?: string
+  agentSlug?: string
+  /** 总览页用「一键导入到 X」，Agent 页用「使用 X 导入」 */
+  oneClick?: boolean
   hidePicker?: boolean
   externalKey?: string | null
 }>()
 
-const picker = ref<InstanceType<typeof KeyPicker> | null>(null)
+const heading = computed(() => props.oneClick ? `一键导入到 ${props.toolName}` : `使用 ${props.toolName} 导入`)
 const ownKey = ref<string | null>(null)
 const apiKey = computed(() => props.externalKey ?? ownKey.value)
 const hint = ref('')
@@ -50,12 +51,8 @@ function importWithKey() {
     return
   }
   hint.value = ''
-  const url =
-    props.tool === 'magpie'
-      ? buildMagpieDeeplink(apiKey.value)
-      : buildCcSwitchDeeplink(props.ccApp, apiKey.value)
-  window.location.href = url
+  window.location.href = props.tool === 'magpie'
+    ? buildMagpieDeeplink(apiKey.value, props.agentSlug)
+    : buildCcSwitchDeeplink(props.ccApp, apiKey.value)
 }
-
-defineExpose({ apiKey })
 </script>
