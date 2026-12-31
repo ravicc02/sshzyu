@@ -47,42 +47,29 @@
     <main v-else>
       <section class="home-hero" aria-labelledby="home-title">
         <div class="hero-intro">
-          <div class="hero-emblem" aria-hidden="true">
-            <svg v-if="!siteLogo" viewBox="0 0 380 264" fill="none">
-              <circle class="emblem-orbit" cx="190" cy="132" r="118" />
-              <path class="emblem-orbit" d="M310 55a143 143 0 0 1 0 154M70 209a143 143 0 0 1 0-154" />
-              <g class="emblem-satellite"><path class="emblem-orbit-trail" d="M190 14a118 118 0 0 1 59 15.8" /><circle cx="249" cy="29.8" r="3.5" /></g>
-              <path class="emblem-secondary" d="M240 71h-71a40 40 0 0 0 0 80h37a19 19 0 0 1 0 38h-69" />
-              <path class="emblem-primary" d="M137 189h69a40 40 0 0 0 0-80h-37a19 19 0 0 1 0-38h71" />
-              <circle class="emblem-node" cx="246" cy="71" r="5.5" />
-              <circle class="emblem-node-ring" cx="246" cy="71" r="10" />
-              <path class="emblem-tick" d="M190 7v8M190 249v8M65 132h8M307 132h8" />
-            </svg>
-            <img v-else :src="siteLogo" alt="" class="hero-custom-logo" />
-          </div>
-          <p class="hero-welcome">{{ copy.welcome }}</p>
-          <h1 id="home-title">{{ siteName }}</h1>
-          <p class="hero-subtitle">{{ siteSubtitle }}</p>
-          <p class="hero-description">{{ copy.description }}</p>
+          <h1 id="home-title">{{ copy.heroTitle }}</h1>
+          <p class="hero-subtitle">{{ copy.heroSubtitle }}</p>
           <div class="hero-actions">
-            <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="home-primary-action">{{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}<Icon name="arrowRight" size="md" /></router-link>
-            <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="home-text-action">{{ t('home.viewDocs') }}<Icon name="arrowRight" size="sm" /></a>
+            <router-link :to="isAuthenticated ? dashboardPath : '/login'" class="hero-btn hero-btn-primary">{{ copy.enterConsole }}<Icon name="arrowRight" size="md" /></router-link>
+            <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="hero-btn hero-btn-secondary">{{ t('home.viewDocs') }}</a>
           </div>
-        </div>
-        <a class="hero-explore" href="#connections">{{ copy.explore }}<Icon name="arrowDown" size="sm" /></a>
-        <nav class="hero-section-nav" :aria-label="copy.sections">
-          <a href="#home-title" class="is-current" :aria-label="copy.home" :title="copy.home"></a>
-          <a href="#connections" :aria-label="t('home.features.unifiedGateway')" :title="t('home.features.unifiedGateway')"></a>
-          <a href="#workspace" :aria-label="copy.workspaceLabel" :title="copy.workspaceLabel"></a>
-        </nav>
-      </section>
-
-      <section class="provider-band" :aria-label="t('home.providers.title')">
-        <div class="provider-marquee">
-          <div class="provider-track">
-            <div v-for="(provider, index) in marqueeProviders" :key="`${provider}-${index}`" class="provider-item" :aria-hidden="index >= providers.length || undefined">
-              <BrandIcon :brand="provider" :size="22" /><span>{{ provider }}</span><span class="provider-supported"><Icon name="check" size="sm" />{{ t('home.providers.supported') }}</span>
+          <div class="tool-marquee" :aria-label="copy.toolsLabel">
+            <div class="tool-row tool-row-left">
+              <div class="tool-track">
+                <span v-for="(tool, index) in marqueeRow1" :key="`r1-${tool}-${index}`" class="tool-chip" :aria-hidden="index >= toolRow1.length || undefined"><BrandIcon :brand="tool" :size="16" />{{ tool }}</span>
+              </div>
             </div>
+            <div class="tool-row tool-row-right">
+              <div class="tool-track">
+                <span v-for="(tool, index) in marqueeRow2" :key="`r2-${tool}-${index}`" class="tool-chip" :aria-hidden="index >= toolRow2.length || undefined"><BrandIcon :brand="tool" :size="16" />{{ tool }}</span>
+              </div>
+            </div>
+          </div>
+          <p class="hero-compat">{{ copy.compat }}</p>
+          <div class="hero-import">
+            <router-link to="/connect/cc-switch" class="tool-chip tool-chip-link"><BrandIcon brand="cc-switch" :size="16" />CC Switch</router-link>
+            <router-link to="/connect/magpie" class="tool-chip tool-chip-link"><BrandIcon brand="magpie" :size="16" />magpie</router-link>
+            <span class="hero-import-note">{{ copy.importNote }}</span>
           </div>
         </div>
       </section>
@@ -163,7 +150,7 @@ const isHomeContentUrl = computed(() => {
 })
 const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   navigation: '主导航', sections: '页面章节', home: '首页', welcome: '欢迎使用',
-  description: '连接所需的模型，专注想做的事。', explore: '向下探索', connectionLabel: '统一接入',
+  description: '连接所需的模型，专注想做的事。', explore: '向下探索', connectionLabel: '统一接入', heroTitle: '一个密钥，畅用多个 AI 模型', heroSubtitle: '统一大模型网关 · GPT 低至 0.12x / Claude 0.7x · 注册即用，按量计费', enterConsole: '进入控制台', toolsLabel: '支持的工具', compat: '兼容所有支持 OpenAI、Anthropic 或 Gemini 协议的编程 Agent 与客户端，控制台向导自动填好地址与密钥。', importNote: '支持一键直接导入',
   yourApplication: '你的应用', oneConnection: '一个 API 入口',
   diagramDescription: '你的应用通过统一 API 入口，依次连接 Claude、GPT、Gemini 和 Grok。',
   pauseMotion: '暂停页面动效', resumeMotion: '播放页面动效',
@@ -171,7 +158,7 @@ const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   workspaceDescription: '从模型接入到用量查看，让日常操作清晰、直接。', closingTitle: '开始你的下一次连接。',
 } : {
   navigation: 'Main navigation', sections: 'Page sections', home: 'Home', welcome: 'WELCOME TO',
-  description: 'Connect to the models you need. Focus on what you create.', explore: 'Explore', connectionLabel: 'ONE CONNECTION',
+  description: 'Connect to the models you need. Focus on what you create.', explore: 'Explore', connectionLabel: 'ONE CONNECTION', heroTitle: 'One key for every AI model', heroSubtitle: 'Unified model gateway · GPT from 0.12x / Claude 0.7x · Pay as you go', enterConsole: 'Open console', toolsLabel: 'Supported tools', compat: 'Works with every coding agent and client speaking OpenAI, Anthropic or Gemini protocols.', importNote: 'One-click import supported',
   yourApplication: 'Your application', oneConnection: 'One API gateway',
   diagramDescription: 'Your application connects to Claude, GPT, Gemini and Grok in sequence through one API gateway.',
   pauseMotion: 'Pause page animations', resumeMotion: 'Play page animations',
@@ -185,9 +172,11 @@ const connectionRoutes = [
   { id: 'gemini', label: 'Gemini', y: 158, path: 'M102 124H358Q382 124 382 148Q382 158 406 158H445' },
   { id: 'grok', label: 'Grok', y: 226, path: 'M102 124H358Q382 124 382 148V202Q382 226 406 226H445' },
 ]
-// Providers actually served by the station's groups; duplicated once for a seamless marquee loop.
-const providers = ['Claude', 'GPT', 'Gemini', 'Grok', 'DeepSeek', 'GLM', 'Kimi']
-const marqueeProviders = [...providers, ...providers]
+// Tool marquee rows; each duplicated once for a seamless loop.
+const toolRow1 = ['Claude Code', 'Codex', 'DeepSeek Harness', 'pi', 'Gemini CLI', 'OpenCode', 'Claude Desktop']
+const toolRow2 = ['Cursor', 'VS Code', 'OpenClaw', 'Chatbox', 'Kelivo', 'RikkaHub', 'Cherry Studio']
+const marqueeRow1 = [...toolRow1, ...toolRow1]
+const marqueeRow2 = [...toolRow2, ...toolRow2]
 const motionPaused = ref(false)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 const githubUrl = 'https://github.com/Wei-Shaw/sub2api'
@@ -240,44 +229,36 @@ onMounted(() => {
 .home-nav-console { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; margin-left: 5px; padding: 8px 14px; border-radius: 11px; background: var(--home-ink); color: var(--home-canvas); font-size: 12px; font-weight: 500; transition: opacity 160ms; }
 .home-nav-console:hover { opacity: .82; }
 .home-user-initial { display: flex; width: 18px; height: 18px; align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; }
-.home-hero { position: relative; width: 100%; min-height: min(830px, calc(100svh - 68px)); display: flex; align-items: center; justify-content: center; padding: 35px 0 98px; text-align: center; background-image: linear-gradient(var(--home-grid) 1px, transparent 1px), linear-gradient(90deg, var(--home-grid) 1px, transparent 1px); background-size: 28px 28px; }
-.hero-intro { width: min(900px, 100%); margin: 0 auto; padding: 0 24px; animation: home-enter 600ms both; }
-.hero-emblem { width: clamp(235px, 28vw, 340px); height: clamp(165px, 19.5vw, 236px); margin: 0 auto 21px; display: flex; align-items: center; justify-content: center; }
-.hero-emblem svg { width: 100%; height: 100%; overflow: visible; }
-.hero-custom-logo { width: 130px; height: 130px; object-fit: contain; animation: brand-breathe 4.8s ease-in-out infinite; }
-.emblem-orbit, .emblem-tick { stroke: var(--home-line); stroke-width: 1; }
-.emblem-primary { stroke: var(--home-ink); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 470; animation: emblem-draw 1000ms 100ms both; }
-.emblem-secondary { stroke: var(--home-ink); stroke-opacity: .28; stroke-width: 2; stroke-linecap: round; }
-.emblem-node { fill: var(--home-accent); }
-.emblem-satellite { fill: var(--home-accent); transform-origin: 190px 132px; animation: emblem-orbit 16s linear infinite; }
-.emblem-orbit-trail { stroke: var(--home-accent); stroke-width: 1.5; stroke-linecap: round; opacity: .38; }
-.emblem-node-ring { fill: none; stroke: var(--home-accent); stroke-width: 1; transform-box: fill-box; transform-origin: center; animation: emblem-signal 4.8s ease-out infinite; }
-.hero-welcome { margin: 0 0 11px; color: var(--home-accent); font-size: 11px; font-weight: 500; letter-spacing: .13em; }
-.home-hero h1 { margin: 0; font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, 'PingFang SC', serif; font-size: clamp(57px, 6.4vw, 84px); line-height: 1.07; font-weight: 500; letter-spacing: -.045em; overflow-wrap: anywhere; }
-.hero-subtitle { margin: 20px auto 0; max-width: 650px; font-size: clamp(18px, 2.1vw, 22px); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.hero-description { margin: 11px auto 0; color: var(--home-muted); font-size: 13px; line-height: 1.8; }
-.hero-actions { margin-top: 28px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 24px; }
-.home-primary-action { display: inline-flex; justify-content: center; align-items: center; gap: 12px; min-height: 46px; padding: 12px 20px; border-radius: 13px; background: #0071e3; color: #fff; font-size: 13px; font-weight: 500; line-height: 1.45; transition: background 160ms, transform 160ms; }
-.home-primary-action:hover { background: #0062c6; }
-.home-primary-action:active { transform: scale(.985); }
-.home-primary-action :deep(svg), .home-text-action :deep(svg), .hero-explore :deep(svg) { transition: transform 180ms; }
-.home-primary-action:hover :deep(svg), .home-text-action:hover :deep(svg) { transform: translateX(3px); }
-.home-text-action { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--home-accent); font-size: 13px; font-weight: 500; }
-.hero-explore { position: absolute; bottom: 27px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; flex-direction: column; gap: 10px; padding: 8px 12px; color: var(--home-muted); font-size: 10px; letter-spacing: .08em; }
-.hero-explore:hover :deep(svg) { transform: translateY(3px); }
-.hero-section-nav { position: absolute; right: 33px; top: 50%; display: flex; flex-direction: column; gap: 8px; }
-.hero-section-nav a { position: relative; display: block; width: 24px; height: 24px; }
-.hero-section-nav a::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--home-line); transition: background 160ms; }
-.hero-section-nav .is-current::after, .hero-section-nav a:hover::after { background: var(--home-accent); }
+.home-hero { position: relative; width: 100%; padding: 88px 0 72px; text-align: center; background-image: linear-gradient(var(--home-grid) 1px, transparent 1px), linear-gradient(90deg, var(--home-grid) 1px, transparent 1px); background-size: 28px 28px; }
+:global(.dark .home-hero) { background-color: #09090b; }
+.hero-intro { width: min(1152px, 100%); margin: 0 auto; padding: 0 24px; animation: home-enter 600ms both; }
+.home-hero h1 { margin: 0; font-size: clamp(34px, 5vw, 60px); line-height: 1.15; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
+.hero-subtitle { margin: 24px auto 0; max-width: 672px; color: var(--home-muted); font-size: 18px; line-height: 1.65; }
+.hero-actions { margin-top: 36px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.hero-btn { display: inline-flex; justify-content: center; align-items: center; gap: 10px; height: 48px; padding: 0 28px; border-radius: 999px; font-size: 15px; font-weight: 500; transition: opacity 160ms, transform 160ms; }
+.hero-btn:active { transform: scale(.985); }
+.hero-btn-primary { background: #171717; color: #fff; }
+:global(.dark .hero-btn-primary) { background: #fafafa; color: #09090b; }
+.hero-btn-primary:hover { opacity: .85; }
+.hero-btn-secondary { background: #fff; color: var(--home-ink); border: 1px solid var(--home-line); }
+:global(.dark .hero-btn-secondary) { background: transparent; border-color: #3f3f46; }
+.hero-btn-secondary:hover { opacity: .8; }
+.tool-marquee { width: min(960px, 100%); margin: 56px auto 0; display: flex; flex-direction: column; gap: 16px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.tool-row { overflow: hidden; }
+.tool-track { display: flex; width: max-content; gap: 12px; padding-right: 12px; }
+.tool-row-left .tool-track { animation: tool-marquee-left 55s linear infinite; }
+.tool-row-right .tool-track { animation: tool-marquee-right 45s linear infinite; }
+.tool-marquee:hover .tool-track { animation-play-state: paused; }
+@keyframes tool-marquee-left { to { transform: translateX(-50%); } }
+@keyframes tool-marquee-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+.tool-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: 999px; background: #fff; border: 1px solid var(--home-line); font-size: 14px; font-weight: 500; white-space: nowrap; }
+:global(.dark .tool-chip) { background: #18181b; border-color: #27272a; }
+.hero-compat { margin: 36px auto 0; max-width: 820px; color: var(--home-muted); font-size: 14px; line-height: 1.7; }
+.hero-import { margin-top: 20px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.tool-chip-link { color: var(--home-ink); transition: opacity 160ms; }
+.tool-chip-link:hover { opacity: .8; }
+.hero-import-note { color: var(--home-muted); font-size: 13px; }
 .section-inner { width: min(1152px, 100%); margin: 0 auto; padding-left: 32px; padding-right: 32px; }
-.provider-band { padding: 28px 0; border-top: 1px solid var(--home-line); border-bottom: 1px solid var(--home-line); overflow: hidden; }
-.provider-marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
-.provider-track { display: flex; width: max-content; animation: provider-marquee 36s linear infinite; }
-.provider-marquee:hover .provider-track { animation-play-state: paused; }
-.provider-item { flex: none; width: 240px; display: flex; flex-direction: column; align-items: center; gap: 9px; border-right: 1px solid var(--home-line); }
-@keyframes provider-marquee { to { transform: translateX(-50%); } }
-.provider-item > span:nth-child(2) { font-size: 23px; line-height: 1.3; font-weight: 500; letter-spacing: -.7px; }
-.provider-supported { display: inline-flex; align-items: center; gap: 5px; color: var(--home-muted); font-size: 10px; }
 .home-connections { display: grid; grid-template-columns: .85fr 1.15fr; gap: 70px; align-items: center; padding-top: 92px; padding-bottom: 92px; scroll-margin-top: 36px; }
 .home-eyebrow { display: flex; align-items: center; gap: 12px; margin: 0 0 22px; color: var(--home-muted); font-size: 11px; font-weight: 500; letter-spacing: .04em; }
 .home-eyebrow > span { color: var(--home-accent); font-variant-numeric: tabular-nums; }
@@ -350,21 +331,14 @@ onMounted(() => {
   .home-nav-link, .home-icon-link { width: 32px; padding: 0; }
   .home-nav-console { min-height: 34px; padding: 7px 10px; font-size: 11px; gap: 5px; }
   .home-user-initial, .home-nav-console > :deep(svg) { display: none; }
-  .home-hero { min-height: calc(100svh - 64px); padding-top: 29px; padding-bottom: 91px; }
-  .hero-emblem { width: 235px; height: 163px; margin-bottom: 24px; }
-  .hero-welcome { font-size: 10px; }
-  .home-hero h1 { font-size: clamp(49px, 13.5vw, 70px); }
-  .hero-subtitle { font-size: 18px; margin-top: 17px; }
-  .hero-description { font-size: 12px; max-width: 260px; margin-top: 11px; }
-  .hero-actions { margin-top: 24px; gap: 18px; }
-  .hero-section-nav { display: none; }
-  .hero-explore { bottom: 19px; }
+  .home-hero { padding-top: 48px; padding-bottom: 56px; }
+  .home-hero h1 { font-size: clamp(28px, 8.4vw, 40px); white-space: normal; }
+  .hero-subtitle { font-size: 15px; margin-top: 18px; }
+  .hero-actions { margin-top: 28px; }
+  .tool-marquee { margin-top: 40px; }
   .home-primary-action { min-height: 44px; padding: 12px 17px; font-size: 12px; border-radius: 12px; }
   .home-text-action { font-size: 12px; }
   .section-inner { padding-left: 24px; padding-right: 24px; }
-  .provider-band { padding-top: 23px; padding-bottom: 23px; }
-  .provider-item { width: 168px; }
-  .provider-item > span:nth-child(2) { font-size: 23px; }
   .home-connections { grid-template-columns: 1fr; gap: 36px; padding-top: 48px; padding-bottom: 43px; }
   .home-eyebrow { margin-bottom: 16px; }
   .section-heading h2 { font-size: 29px; }
@@ -386,10 +360,6 @@ onMounted(() => {
   .home-closing h2 { font-size: 25px; margin-bottom: 24px; }
   .footer-inner { min-height: 100px; flex-direction: column; justify-content: center; align-items: flex-start; gap: 5px; padding-top: 20px; padding-bottom: 20px; line-height: 1.6; }
   .compact-main { padding-top: 48px; padding-bottom: 48px; }
-}
-@media (max-height: 720px) and (min-width: 641px) {
-  .home-hero { min-height: 650px; }
-  .hero-emblem { width: 265px; height: 184px; margin-bottom: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
