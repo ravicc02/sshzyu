@@ -280,7 +280,7 @@ const sidebarNavRef = ref<HTMLElement | null>(null)
 let mobileReturnFocus: HTMLElement | null = null
 const isDark = ref(document.documentElement.classList.contains('dark'))
 
-const homePath = computed(() => isAdmin.value ? '/admin/dashboard' : '/dashboard')
+const homePath = computed(() => isAdmin.value && !isStorefront.value ? '/admin/dashboard' : '/dashboard')
 
 type NavigationSpace = 'admin' | 'personal'
 interface NavigationSection {
@@ -819,6 +819,8 @@ const ChevronDownIcon = {
 // which handles the opt-in vs opt-out fallback when settings haven't loaded
 // yet. Admin-only flags (not in public settings) stay inline below.
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
+const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
+const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
 const flagPayment = makeSidebarFlag(FeatureFlags.payment)
 const flagHostedAccounts = makeSidebarFlag(FeatureFlags.hostedAccounts)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
@@ -1076,15 +1078,29 @@ const personalSections = computed(() => groupNavigation(isAdmin.value ? personal
   { id: 'account', label: dockText.value.account, paths: ['/hosted-accounts', '/purchase', '/subscriptions', '/orders', '/redeem', '/lottery', '/affiliate', '/profile', '/reseller'] }
 ], 'personal'))
 
+// 子站导航与主站个人空间同套（personalSections 分组），仅去掉主站专属项：
+// 账号托管（进主站池子）、购买/订单（主站支付，子站走充值嵌入页）、开通分站、主站自定义菜单。
+// 另补主站侧边栏没有直达入口的可用渠道/模型广场。
+const storefrontSections = computed((): NavigationSection[] => {
+  const excluded = new Set(['/hosted-accounts', '/purchase', '/orders', '/reseller'])
+  const items = userNavItems.value.filter((item) => !excluded.has(item.path) && !item.path.startsWith('/custom/'))
+  items.push(
+    { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, featureFlag: flagAvailableChannels },
+    { path: '/model-plaza', label: t('nav.modelPlaza'), icon: PriceTagIcon, featureFlag: flagModelPlaza },
+  )
+  if (storefrontRechargeUrl.value) {
+    items.push({ path: '/recharge', label: t('nav.recharge'), icon: RechargeSubscriptionIcon })
+  }
+  return groupNavigation(applyFeatureFlags(items), [
+    { id: 'overview', label: dockText.value.overview, paths: ['/dashboard'] },
+    { id: 'work', label: dockText.value.work, paths: ['/agent', '/keys', '/usage', '/monitor', '/available-channels', '/model-plaza', '/connect'] },
+    { id: 'image', label: dockText.value.image, paths: ['/image-playground', '/image-studio', '/batch-image'] },
+    { id: 'account', label: dockText.value.account, paths: ['/recharge', '/subscriptions', '/redeem', '/lottery', '/affiliate', '/profile'] }
+  ], 'personal')
+})
+
 const visibleNavSections = computed((): NavigationSection[] => {
-  if (isStorefront.value) return [{ id: 'customer', label: dockText.value.work, items: [
-    { path: '/dashboard', label: '总览', icon: DashboardIcon },
-    { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    { path: '/usage', label: t('nav.usage'), icon: ChartIcon },
-    ...(storefrontRechargeUrl.value ? [{ path: '/recharge', label: t('nav.recharge'), icon: RechargeSubscriptionIcon }] : []),
-    { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon },
-    { path: '/profile', label: '个人主页', icon: UserIcon }
-  ] }]
+  if (isStorefront.value) return storefrontSections.value
   if (!isAdmin.value && appStore.backendModeEnabled) return []
   let sections = personalSections.value
   if (isAdmin.value) {
@@ -1244,7 +1260,7 @@ onMounted(() => {
   window.addEventListener('resize', syncDockViewport)
   window.addEventListener('keydown', handleDrawerKeydown)
   if (hasPanel.value && (!route.meta.reseller || route.meta.requiresAdmin)) void loadReseller()
-  if (!isStorefront.value) void refreshBatchImageAccess()
+  void refreshBatchImageAccess()
   if (isAdmin.value && !isStorefront.value) {
     adminSettingsStore.fetch()
   }

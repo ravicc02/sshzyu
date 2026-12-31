@@ -39,7 +39,8 @@ func issue(ctx context.Context, tx *sql.Tx, tid int64, face, count int) (string,
 }
 func restock(ctx context.Context, tx *sql.Tx, tid int64, face int) error {
 	var count int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM redeem_codes WHERE tenant_id=$1 AND value=$2 AND status='unused'`, tid, face).Scan(&count); err != nil {
+	// Unsold inventory only: a sold, unredeemed code is no longer for sale.
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM redeem_codes WHERE tenant_id=$1 AND value=$2 AND status='unused' AND sold_at IS NULL`, tid, face).Scan(&count); err != nil {
 		return err
 	}
 	if count >= LowStock {

@@ -152,8 +152,11 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		return
 	}
 	allowedGroupIDs := make(map[int64]struct{}, len(userGroups))
+	groupRates := make(map[int64]float64, len(userGroups))
 	for i := range userGroups {
 		allowedGroupIDs[userGroups[i].ID] = struct{}{}
+		// GetAvailableGroups 在子站返回零售倍率；渠道侧分组倍率是主站价，不能直出。
+		groupRates[userGroups[i].ID] = userGroups[i].RateMultiplier
 	}
 
 	channels, err := h.channelService.ListAvailable(c.Request.Context())
@@ -169,6 +172,11 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 			continue
 		}
 		visibleGroups := filterUserVisibleGroups(ch.Groups, allowedGroupIDs)
+		for i := range visibleGroups {
+			if rate, ok := groupRates[visibleGroups[i].ID]; ok {
+				visibleGroups[i].RateMultiplier = rate
+			}
+		}
 		if len(visibleGroups) == 0 {
 			continue
 		}

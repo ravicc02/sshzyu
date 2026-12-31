@@ -56,7 +56,7 @@
         <LocaleSwitcher v-if="!route.meta.reseller" />
 
         <!-- Subscription Progress (for users with active subscriptions) -->
-        <SubscriptionProgressMini v-if="user && !isStorefront && !route.meta.reseller" class="workspace-subscriptions" />
+        <SubscriptionProgressMini v-if="user && !route.meta.reseller" class="workspace-subscriptions" />
 
         <!-- Balance Display -->
         <div

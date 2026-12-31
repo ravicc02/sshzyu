@@ -41,11 +41,11 @@
           >
             <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
           </button>
-          <button v-if="!isStorefront" @click="goBatchKeys" class="btn btn-secondary">
+          <button @click="goBatchKeys" class="btn btn-secondary">
             <Icon name="key" size="md" class="mr-1.5" />
             {{ t('keys.batchKeys') }}
           </button>
-          <div v-if="!isStorefront" class="relative" ref="columnDropdownRef">
+          <div class="relative" ref="columnDropdownRef">
             <button
               @click="showColumnDropdown = !showColumnDropdown"
               class="btn btn-secondary px-2 md:px-3"
@@ -104,7 +104,6 @@
                 {{ maskApiKey(value) }}
               </code>
               <button
-                v-if="!isStorefront"
                 @click="copyToClipboard(value, row.id)"
                 class="rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
                 :class="
@@ -437,7 +436,7 @@
           <template #cell-actions="{ row }">
             <div class="flex items-center gap-1">
               <router-link
-                v-if="!isStorefront && imageStudioKeyRoute(row)"
+                v-if="imageStudioKeyRoute(row)"
                 :to="imageStudioKeyRoute(row) || '/image-studio'"
                 data-testid="image-studio-key-link"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
@@ -447,7 +446,6 @@
               </router-link>
               <!-- Use Key Button -->
               <button
-                v-if="!isStorefront"
                 @click="openUseKeyModal(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
               >
@@ -539,7 +537,7 @@
           />
         </div>
 
-        <fieldset v-if="!isStorefront" data-tour="key-form-provider">
+        <fieldset data-tour="key-form-provider">
           <legend class="input-label">{{ t('keys.providerLabel') }}</legend>
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label
@@ -648,7 +646,7 @@
         </div>
 
         <!-- Smart routing: ordered candidate groups, first is primary -->
-        <div v-if="!isStorefront" class="space-y-3">
+        <div class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.smartRouting') }}</label>
             <button
@@ -759,7 +757,7 @@
         </div>
 
         <!-- More settings: optional limits, collapsed by default -->
-        <div v-if="!isStorefront" class="border-t border-gray-100 pt-4 dark:border-dark-700">
+        <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
           <button
             type="button"
             class="flex w-full items-center justify-between gap-3 text-left"
@@ -773,9 +771,9 @@
             <svg class="h-4 w-4 flex-shrink-0 text-gray-400 transition-transform" :class="showMoreSettings ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
           </button>
         </div>
-        <div v-if="!isStorefront && showMoreSettings" class="space-y-5">
+        <div v-if="showMoreSettings" class="space-y-5">
         <!-- Custom Key Section (only for create) -->
-        <div v-if="!showEditModal && !isStorefront" class="space-y-3">
+        <div v-if="!showEditModal" class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
             <button
@@ -817,7 +815,7 @@
         </div>
 
         <!-- IP Restriction Section -->
-        <div v-if="!isStorefront" class="space-y-3">
+        <div class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
             <button
@@ -863,7 +861,7 @@
         </div>
 
         <!-- Quota Limit Section -->
-        <div v-if="!isStorefront" class="space-y-3">
+        <div class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.quotaLimit') }}</label>
             <button
@@ -950,7 +948,7 @@
         </div>
 
         <!-- Rate Limit Section -->
-        <div v-if="!isStorefront" class="space-y-3">
+        <div class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
             <button
@@ -1145,7 +1143,7 @@
         </div>
 
         <!-- Expiration Section -->
-        <div v-if="!isStorefront" class="space-y-3">
+        <div class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.expiration') }}</label>
             <button
@@ -1300,7 +1298,7 @@
 
     <BaseDialog v-if="isStorefront" :show="!!createdKey" title="API 密钥已创建" @close="createdKey = ''">
       <div class="space-y-4 break-all text-sm text-gray-800 dark:text-gray-100">
-        <p>完整密钥仅显示一次，请立即复制并妥善保管。</p>
+        <p>请复制并妥善保管，也可在密钥列表中随时查看。</p>
         <code class="block rounded-lg bg-gray-100 p-3 dark:bg-dark-900">{{ createdKey }}</code>
         <button class="btn btn-primary" type="button" @click="clipboardCopy(createdKey)">复制密钥</button>
         <p>OpenAI　{{ endpoint }}/v1</p><p>Anthropic　{{ endpoint }}</p>
@@ -1607,9 +1605,7 @@ const toggleColumn = (key: string) => {
 const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 
 const columns = computed<Column[]>(() =>
-  allColumns.value.filter((col) => isStorefront.value
-    ? ['name','key','group','status','last_used_at','created_at','actions'].includes(col.key)
-    : ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
+  allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
 )
 
 const apiKeys = ref<ApiKey[]>([])
@@ -1876,9 +1872,8 @@ const createProviderOptions = computed(() => KEY_GROUP_PROVIDERS.map((value) => 
   count: groups.value.filter((group) => getKeyGroupProviderForGroup(group) === value).length
 })))
 
-const formGroupOptions = computed(() => isStorefront.value
-  ? groupOptions.value
-  : groupOptions.value.filter((group) => getKeyGroupProviderForGroup(group) === createProvider.value)
+const formGroupOptions = computed(() =>
+  groupOptions.value.filter((group) => getKeyGroupProviderForGroup(group) === createProvider.value)
 )
 
 // Smart routing candidate editor. route_group_ids is the ordered candidate

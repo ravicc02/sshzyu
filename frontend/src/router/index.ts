@@ -1009,7 +1009,16 @@ router.beforeEach(async (to, _from, next) => {
     if (!(await refreshBatchImageAccess())) return next('/dashboard')
   }
   if (to.name === 'ResellerRecharge' && !storefrontRechargeUrl.value) return next(isStorefront.value ? '/redeem' : '/dashboard')
-  if (isStorefront.value && !['/login','/register','/email-verify','/dashboard','/keys','/usage','/profile','/redeem','/recharge'].includes(to.path)) {
+  // 子站放行主站用户页全套；主站专属页（购买/订单/支付、账号托管、开通分站、
+  // 管理后台、主站自定义页、首页）不在内，充值走子站 /recharge 嵌入页。
+  if (isStorefront.value && ![
+    '/login', '/register', '/email-verify', '/forgot-password', '/reset-password',
+    '/dashboard', '/keys', '/batch-keys', '/agent', '/usage', '/monitor',
+    '/available-channels', '/model-plaza',
+    '/image-playground', '/image-studio', '/batch-image',
+    '/subscriptions', '/redeem', '/recharge', '/lottery', '/affiliate',
+    '/profile', '/settings/mcp', '/oauth/mcp/authorize',
+  ].includes(to.path) && !to.path.startsWith('/connect/') && to.path !== '/connect') {
     return next('/dashboard')
   }
   if (to.path === '/setup') {

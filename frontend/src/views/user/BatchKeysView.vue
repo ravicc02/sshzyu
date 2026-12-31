@@ -288,6 +288,14 @@
       </template>
     </BaseDialog>
 
+    <BaseDialog v-if="isStorefront" :show="createdKeys.length > 0" title="API 密钥已创建" @close="createdKeys = []">
+      <div class="space-y-4 text-sm text-gray-800 dark:text-gray-100">
+        <p>请复制并妥善保管，也可在密钥列表中随时查看。</p>
+        <code class="block max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-gray-100 p-3 dark:bg-dark-900">{{ createdKeys.join('\n') }}</code>
+        <button class="btn btn-primary" type="button" @click="copyToClipboard(createdKeys.join('\n'), t('batchKeys.copied', { count: createdKeys.length }))">复制全部密钥</button>
+      </div>
+    </BaseDialog>
+
     <ConfirmDialog
       :show="showDeleteDialog"
       :title="t('batchKeys.deleteSelected')"
@@ -315,6 +323,7 @@ import type { APIKeyBatchSummary, CreateAPIKeyBatchRequest } from '@/api/batchKe
 import type { ApiKey, Group, UpdateApiKeyRequest } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
+import { isStorefront } from '@/composables/useReseller'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime } from '@/utils/format'
 import { maskApiKey } from '@/utils/maskApiKey'
@@ -324,6 +333,7 @@ import { formatTokenQuota, inferTokenQuotaUnit, TOKEN_UNIT_FACTORS, tokenAmountT
 const { t } = useI18n()
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
+const createdKeys = ref<string[]>([])
 
 const batches = ref<APIKeyBatchSummary[]>([])
 const groups = ref<Group[]>([])
@@ -507,7 +517,10 @@ async function submitCreate() {
     if (editedId) {
       await loadBatchKeys(editedId)
       appStore.showSuccess(t('batchKeys.editSuccess'))
-    } else appStore.showSuccess(t('batchKeys.createSuccess', { count: response.items.length }))
+    } else {
+      if (isStorefront.value) createdKeys.value = response.items.map((key) => key.key)
+      appStore.showSuccess(t('batchKeys.createSuccess', { count: response.items.length }))
+    }
   } catch (error) {
     appStore.showError(extractApiErrorMessage(error, t(editingBatchId.value ? 'batchKeys.editFailed' : 'batchKeys.createFailed')))
   } finally {

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -157,6 +158,16 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	}
 
 	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
+	if reseller.ID(c.Request.Context()) > 0 {
+		// 子站只展示零售价：分组倍率换成零售倍率（userRates 即 CustomerRates），
+		// 渠道倍率是主站渠道价，不直出。未定价分组本就不在可见集合内。
+		for i := range visible {
+			if rate, ok := userRates[visible[i].ID]; ok {
+				visible[i].RateMultiplier = rate
+			}
+			visible[i].ChannelRateMultipliers = nil
+		}
+	}
 
 	// 广场可匿名访问，分组文案随请求语言变化，提示中间缓存按语言区分。
 	// 追加而非覆盖：CORS 中间件已为具体来源写入 Vary: Origin。

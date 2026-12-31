@@ -14,7 +14,7 @@ export interface Code { id: number; code: string; face: number; batch: string; i
 export interface Debit { id: number; time: string; request: string; user: number; customer: string; official: number; model: string; take: number; retail: number; debit: number; cost: number; margin: number }
 export interface Redemption { id: number; time: string; user: number; customer: string; value: number; code: string }
 export interface Fund { id: number; time: string; action: 'open' | 'transfer' | 'withdraw'; amount: number; method: string; status: 'completed' | 'paid' | 'pending' | 'rejected'; handled: string | null; remark: string }
-export interface Customer { id: number; email: string; name: string; joined: string; balance: number; recharged: number; status: string; keys: number; requests: number; spent: number; lastActive: string | null; lastLogin: string | null; notes: string; signupSource: string; totp: boolean; concurrency: number; rpm: number }
+export interface Customer { id: number; email: string; name: string; joined: string; balance: number; grantOutstanding: number; recharged: number; status: string; keys: number; requests: number; spent: number; lastActive: string | null; lastLogin: string | null; notes: string; signupSource: string; totp: boolean; concurrency: number; rpm: number }
 export interface Summary {
   id: number; ownerId: number; name: string; email: string; brandName: string; domain: string; status: Status; manualStatus: Status; opened: string
   balance: number; minimum: number; prepaid: number; distribution: number; monthlyDistribution: number; pending: number; lowStock: number

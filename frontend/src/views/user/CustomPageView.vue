@@ -96,7 +96,7 @@
         <!-- Iframe embed mode -->
         <div v-else ref="embedShell" class="custom-embed-shell">
           <a
-            v-if="!menuItem.hide_open_button"
+            v-if="!menuItem.hide_open_button || isRechargeCenter"
             ref="openButton"
             :href="embeddedUrl"
             target="_blank"
@@ -142,7 +142,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
 import { buildEmbeddedUrl, detectTheme } from '@/utils/embedded-url'
-import { MAIN_RECHARGE_MENU, rechargeEmbedUrl, resellerRechargeUrl } from '@/utils/resellerRecharge'
+import { MAIN_RECHARGE_MENU, resellerRechargeUrl } from '@/utils/resellerRecharge'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
@@ -289,7 +289,8 @@ const embeddedUrl = computed(() => {
   )
 })
 
-const frameUrl = computed(() => isRechargeCenter.value ? rechargeEmbedUrl(embeddedUrl.value) : embeddedUrl.value)
+// 充值中心直接 iframe 嵌入充值站（用户自己 IP 加载），新窗口按钮兜底。
+const frameUrl = computed(() => embeddedUrl.value)
 
 const embedLoaded = ref(false)
 const showEmbedHint = ref(false)

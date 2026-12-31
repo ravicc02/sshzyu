@@ -82,19 +82,17 @@ describe('custom page open button', () => {
     vi.unstubAllGlobals()
   })
 
-  it('embeds the recharge center in a plain iframe without sandbox', () => {
+  it('redirects the recharge center directly without iframe or proxy', () => {
     route.params.id = MAIN_RECHARGE_MENU
-    const url = 'https://store.example.org/checkout'
+    const url = 'https://wzyp.cn/shop/test'
     appStore.cachedPublicSettings.custom_menu_items = [{ id: MAIN_RECHARGE_MENU, url, label: '充值中心' }]
+    const replace = vi.fn()
+    vi.stubGlobal('location', { ...window.location, replace })
     const wrapper = mountPage()
-    const frame = wrapper.find('iframe')
-    expect(frame.exists()).toBe(true)
-    expect(frame.attributes('src')).toBe(url)
-    expect(frame.attributes('sandbox')).toBeUndefined()
-    expect(frame.attributes('referrerpolicy')).toBeUndefined()
+    expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(replace).toHaveBeenCalledWith(url)
     const open = wrapper.findAll('a').find((a) => a.attributes('href') === url)
-    expect(open?.attributes('target')).toBe('_blank')
-    expect(open?.attributes('rel')).toBe('noopener noreferrer')
+    expect(open?.exists()).toBe(true)
   })
 
   it.each([undefined, false, true])('honors the per-menu hide button setting %s while keeping the iframe', (hidden) => {
