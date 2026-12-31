@@ -77,8 +77,8 @@ func (s *Store) Bind(ctx context.Context, tid int64, raw string) error {
 		if err = tx.QueryRowContext(ctx, `SELECT count(*) FROM reseller_domains WHERE tenant_id=$1`, tid).Scan(&n); err != nil {
 			return err
 		}
-		if n >= 2 {
-			return conflict("请先完成当前域名变更。")
+		if n >= 1 {
+			return conflict("每分站只能绑定 1 个域名，请先解绑当前域名。")
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO reseller_domains(tenant_id,host,challenge) VALUES($1,$2,$3)`, tid, host, "sshzyu-"+challenge)
 		var dbErr *pq.Error
