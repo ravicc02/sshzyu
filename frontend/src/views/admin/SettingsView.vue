@@ -7245,45 +7245,27 @@
           </div>
         </div>
 
-        <!-- Reseller (代理分售) feature card -->
+        <!-- 其他功能汇总卡 -->
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">代理分售</h2>
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">其他功能</h2>
           </div>
-          <div class="space-y-5 p-6">
-            <div class="flex items-center justify-between">
+          <div class="divide-y divide-gray-100 dark:divide-dark-700">
+            <div class="flex items-center justify-between px-6 py-5">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">启用代理分售</label>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">关闭时代理入口与代理管理接口一并关闭，已绑定域名子站的客户访问不受影响。</p>
               </div>
               <Toggle v-model="form.reseller_enabled" />
             </div>
-          </div>
-        </div>
-
-        <!-- Agent (平台 Agent) feature card -->
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Agent</h2>
-          </div>
-          <div class="space-y-5 p-6">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between px-6 py-5">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">启用 Agent</label>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">关闭时 Agent 入口、页面与接口一并关闭。</p>
               </div>
               <Toggle v-model="form.agent_enabled" />
             </div>
-          </div>
-        </div>
-
-        <!-- Lottery (抽奖) feature card -->
-        <div class="card">
-          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">抽奖</h2>
-          </div>
-          <div class="space-y-5 p-6">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between px-6 py-5">
               <div>
                 <label class="text-sm font-medium text-gray-700 dark:text-gray-300">启用抽奖</label>
                 <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">关闭时抽奖入口、页面与用户接口一并关闭，管理员抽奖管理不受影响。</p>
