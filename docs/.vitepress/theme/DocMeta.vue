@@ -23,8 +23,8 @@ const showKey = ref(false)
 let timer
 const path = computed(() => route.path.replace(/^\/docs/, ''))
 const isSkills = computed(() => path.value.startsWith('/skills'))
-// 一键卡只在快速开始（首页）放，其他页不放
-const showCard = computed(() => path.value === '/' || path.value === '/index.html')
+// 一键卡只在快速开始和 Skills 页放，其他页不放
+const showCard = computed(() => path.value === '/' || path.value === '/index.html' || isSkills.value)
 const cardTitle = computed(() => isSkills.value ? '让 Agent 一键安装' : '让 Agent 一键接入')
 const cardHint = computed(() => isSkills.value
   ? '点这里复制安装指令发给编程 Agent，它会按本页完成 Skills 安装。'

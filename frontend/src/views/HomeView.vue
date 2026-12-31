@@ -246,7 +246,7 @@ async function loadPlaza() {
   try {
     const data = await getHomePricing()
     plazaGroups.value = [...(data.groups || [])]
-      .filter(g => g.models?.length)
+      .filter(g => g.models?.length && g.name.trim().toLowerCase() !== 'sd')
       .sort((a, b) => effectiveRate(a) - effectiveRate(b))
     selectedGroupId.value = plazaGroups.value[0]?.id ?? null
   } catch {

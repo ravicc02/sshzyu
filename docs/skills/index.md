@@ -4,15 +4,6 @@ title: Skills
 
 # Skills
 
-时雨API 媒体 Skill 套件让 AI 编程工具直接调用本站生图、视频和短剧生产能力。发行包：[sshzyu-media.zip](/install/sshzyu-media.zip)。
-
-套件共 14 个入口：
-
-- 总入口：`sshzyu-media`
-- 生图：`sshzyu-image`
-- 视频：`sshzyu-video`
-- 短剧：11 个 `short-drama-*` 阶段技能
-
 ## 功能
 
 | 入口 | 能做什么 | 对 AI 说 |
@@ -33,14 +24,6 @@ title: Skills
 | `short-drama-review` | 审片检查画面与节奏 | 「审一遍成片，列出问题」 |
 
 付费生成前，技能会先向你确认。
-
-## 手动安装
-
-1. 下载 [sshzyu-media.zip](/install/sshzyu-media.zip) 并解压。
-2. 检查目标 Skill 目录是否已有同名技能；有冲突先决定保留还是替换。
-3. 把 `skills/` 下每个技能目录放到同一安装根，确认 `<安装根>/<技能名>/SKILL.md` 存在。`sshzyu-media`、`sshzyu-image`、`sshzyu-video` 必须同根，缺失会导致视频技能直接退出；`short-drama-*` 可独立安装。
-4. NewMax 用户用应用内正式 Skill 安装器安装该 ZIP。
-5. 配置凭据：图片读 `sshzyu-image/.env` 的 `SSHZYU_API_KEY`（也支持环境变量），视频只读 `sshzyu-video/.env` 的 `SSHZYU_VIDEO_API_KEY`，两者须用不同分组的 API 密钥。
 
 ## 安装后验证
 
