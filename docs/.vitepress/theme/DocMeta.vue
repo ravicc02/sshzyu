@@ -19,6 +19,7 @@ const group = computed(() => {
 const copied = ref(false)
 const failed = ref(false)
 const apiKey = ref('')
+const videoKey = ref('')
 const showKey = ref(false)
 let timer
 const path = computed(() => route.path.replace(/^\/docs/, ''))
@@ -27,7 +28,7 @@ const isSkills = computed(() => path.value.startsWith('/skills'))
 const showCard = computed(() => path.value === '/' || path.value === '/index.html' || isSkills.value)
 const cardTitle = computed(() => isSkills.value ? '让 Agent 一键安装' : '让 Agent 一键接入')
 const cardHint = computed(() => isSkills.value
-  ? '点这里复制安装指令发给编程 Agent，它会按本页完成 Skills 安装。'
+  ? '点这里复制安装指令发给编程 Agent，它会完成 Skills 安装并配好 env。'
   : '点这里复制一段指令发给编程 Agent，它会按时雨API文档完成配置。')
 const prompt = computed(() => {
   const key = apiKey.value.trim()
@@ -36,7 +37,11 @@ const prompt = computed(() => {
     : '密钥在 https://sshzyu.com/keys 创建后用环境变量 SSHZYU_API_KEY 注入，不要写死在代码里。'
   const pageUrl = `https://sshzyu.com/docs${path.value}`
   if (isSkills.value) {
-    return `请帮我安装时雨API媒体 Skill 套件：先打开 ${pageUrl} ，严格按页面的一键安装提示词执行，安装前先确认我的 Skill 安装根目录，有同名冲突先停下来问我，不要静默覆盖；凭据按页面说明配置，不要把 Key 输出到对话或日志里。`
+    const vk = videoKey.value.trim()
+    const envPart = (key || vk)
+      ? `装好后把 env 配好：${key ? `在 sshzyu-image/.env 写入 SSHZYU_API_KEY=${key}；` : ''}${vk ? `在 sshzyu-video/.env 写入 SSHZYU_VIDEO_API_KEY=${vk}；` : ''}.env 只放本机，不要提交到仓库，也不要把 Key 输出到对话或日志里。`
+      : '装好后提醒我在 https://sshzyu.com/keys 创建生图、视频分组的密钥，再分别写入 sshzyu-image/.env 的 SSHZYU_API_KEY 和 sshzyu-video/.env 的 SSHZYU_VIDEO_API_KEY，不要把 Key 输出到对话或日志里。'
+    return `请帮我安装时雨API媒体 Skill 套件：先打开 ${pageUrl} ，严格按页面说明执行，安装前先确认我的 Skill 安装根目录，有同名冲突先停下来问我，不要静默覆盖。${envPart}最后运行 doctor 验证各技能就绪。`
   }
   if (path.value.startsWith('/image')) {
     return `请帮我接入时雨API生图接口：先看 ${pageUrl} ，Base URL https://sshzyu.com/v1。${keyPart}按文档用生图分组的模型发一次最小测试请求验证能通，再改我的项目配置。`
@@ -95,11 +100,21 @@ async function copyPrompt() {
         {{ copied ? '已复制' : '复制' }}
       </button>
     </div>
-    <div v-if="!isSkills" class="agent-key" @click.stop>
+    <div class="agent-key" @click.stop>
       <button class="key-toggle" type="button" @click="showKey = !showKey">
-        {{ apiKey.trim() ? '密钥已填入指令' : '填入我的密钥（可选）' }} {{ showKey ? '▴' : '▾' }}
+        {{ (apiKey.trim() || videoKey.trim()) ? '密钥已填入指令' : '填入我的密钥（可选）' }} {{ showKey ? '▴' : '▾' }}
       </button>
-      <input v-if="showKey" v-model="apiKey" type="password" autocomplete="off" spellcheck="false"
+      <template v-if="showKey && isSkills">
+        <label class="key-label">生图密钥（可选）
+          <input v-model="apiKey" type="password" autocomplete="off" spellcheck="false"
+                 placeholder="sk-… 只在本页内存，不上传不保存" />
+        </label>
+        <label class="key-label">视频密钥（可选）
+          <input v-model="videoKey" type="password" autocomplete="off" spellcheck="false"
+                 placeholder="sk-… 只在本页内存，不上传不保存" />
+        </label>
+      </template>
+      <input v-else-if="showKey" v-model="apiKey" type="password" autocomplete="off" spellcheck="false"
              placeholder="粘贴 sk-… 密钥，指令里自动替换（只在本页内存，不上传不保存）" />
     </div>
   </div>
@@ -141,6 +156,8 @@ async function copyPrompt() {
 .dark .copy-pill:hover { background: #332a14; }
 .dark .copied .copy-pill { color: #8fd8a4; border-color: #3f7a4d; background: #122016; }
 .agent-key { margin-top: 10px; }
+.key-label { display: block; margin-top: 10px; font-size: 12.5px; color: var(--vp-c-text-2); }
+.key-label input { margin-top: 6px; }
 .key-toggle {
   border: 0; background: none; padding: 2px 0; cursor: pointer;
   font-size: 12.5px; color: #9a6b12;
