@@ -82,15 +82,15 @@ describe('custom page open button', () => {
     vi.unstubAllGlobals()
   })
 
-  it('redirects the recharge center directly without iframe or proxy', () => {
+  it('embeds the recharge center directly without proxy or redirect', () => {
     route.params.id = MAIN_RECHARGE_MENU
     const url = 'https://wzyp.cn/shop/test'
     appStore.cachedPublicSettings.custom_menu_items = [{ id: MAIN_RECHARGE_MENU, url, label: '充值中心' }]
     const replace = vi.fn()
     vi.stubGlobal('location', { ...window.location, replace })
     const wrapper = mountPage()
-    expect(wrapper.find('iframe').exists()).toBe(false)
-    expect(replace).toHaveBeenCalledWith(url)
+    expect(wrapper.get('iframe').attributes('src')).toBe(url)
+    expect(replace).not.toHaveBeenCalled()
     const open = wrapper.findAll('a').find((a) => a.attributes('href') === url)
     expect(open?.exists()).toBe(true)
   })
