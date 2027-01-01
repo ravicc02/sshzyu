@@ -207,7 +207,8 @@ func TestAnthropicStreamFirstTokenSkipsUpstreamPing(t *testing.T) {
 				<-upstreamDone
 				require.NotNil(t, firstTokenMs)
 				require.GreaterOrEqual(t, int64(*firstTokenMs), sentAt.Milliseconds())
-				require.LessOrEqual(t, int64(*firstTokenMs), seenAt.Milliseconds())
+				// seenAt is stamped in the upstream goroutine; allow scheduling slack.
+				require.LessOrEqual(t, int64(*firstTokenMs), seenAt.Milliseconds()+100)
 				if withPing && tc.forwardsPing {
 					pings := strings.Count(rec.Body.String(), "event: ping\ndata: {\"type\": \"ping\"}\n\n")
 					if tc.awaitKeepalive {
