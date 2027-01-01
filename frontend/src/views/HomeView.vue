@@ -110,7 +110,6 @@
         <div class="wrap orbit-intro">
           <div>
             <h2 id="orbit-title">{{ tr('各家模型，', 'Many models, ') }}<span>{{ tr('都围着你转。', 'one workspace.') }}</span></h2>
-            <p class="lead">{{ tr('写代码、读文档、生成图片，按任务选模型。点一下图标，看看每家有哪些模型可用。', 'Pick a model for coding, reading docs or creating images. Select an icon to preview available models.') }}</p>
           </div>
         </div>
         <div ref="orbitStage" class="orbit-stage" @pointerdown="startOrbitDrag" @pointermove="moveOrbitDrag"
@@ -137,7 +136,6 @@
         <div class="wrap split">
           <div>
             <h2>{{ tr('各家模型，', 'Pick a model. ') }}<span>{{ tr('各有拿手好戏。', 'Put it to work.') }}</span></h2>
-            <p class="lead">{{ tr('读日志、改接口、补测试。', 'Read logs, revise APIs or write tests.') }}</p>
           </div>
           <article ref="agentCard" class="agent-chat" aria-labelledby="agent-card-title" @focusin="agentIntroPlaying = false">
             <div class="agent-bar">
@@ -188,10 +186,8 @@ SELECT … FROM users        8 ms × 100</pre>
 
       <section id="pricing" class="wrap block home-pricing" aria-labelledby="pricing-title">
         <h2 id="pricing-title">{{ tr('输入 100 万 Token，', '1M input tokens, ') }}<span>{{ tr(minimumInputPrice + ' 起。', 'from ' + minimumInputPrice + '.') }}</span></h2>
-        <p class="lead">{{ tr('输入、输出、缓存分开计价，用多少扣多少。不强制订阅。', 'Input, output and cache are priced separately, and you pay for what you use. No subscription required.') }}</p>
         <div class="price-sheet">
           <table aria-labelledby="pricing-title" aria-describedby="price-note">
-            <caption>{{ tr('人民币 / 100 万 Token', 'CNY per 1M tokens') }}</caption>
             <thead>
               <tr>
                 <th scope="col">{{ tr('模型', 'Model') }}</th>
@@ -215,17 +211,18 @@ SELECT … FROM users        8 ms × 100</pre>
             </tbody>
           </table>
         </div>
-        <div class="price-actions">
-          <router-link v-if="modelPlazaEnabled" to="/model-plaza" class="hero-btn primary">{{ tr('查看全部模型', 'See all models') }}</router-link>
-          <a class="hero-btn secondary" :href="docsLink('guide/pricing')" target="_blank" rel="noopener noreferrer">{{ tr('计费说明', 'Pricing guide') }}</a>
+        <div v-if="modelPlazaEnabled" class="price-actions">
+          <router-link to="/model-plaza" class="hero-btn primary">{{ tr('查看全部模型', 'See all models') }}</router-link>
         </div>
         <p id="price-note" class="price-note">
           {{ tr('价格可能变动，按请求开始时的价格扣费。表中为各模型最低倍率公开分组的首档标准价。', 'Prices can change. You pay the price in effect when a request starts. This table shows the first standard tier for each model’s lowest-multiplier public group.') }}
         </p>
       </section>
 
-      <section class="wrap closing">
-        <h2>{{ tr('下一个想法，', 'Your next idea, ') }}<span>{{ tr('从一行代码开始。', 'one line at a time.') }}</span></h2>
+      <section id="closing" class="wrap closing" aria-labelledby="closing-title">
+        <h2 id="closing-title" ref="closingTitle" class="closing-title" :class="{ 'closing-title-entered': closingTitleEntered }">
+          <span>{{ tr('下一个想法，', 'Your next idea,') }}</span> <span class="closing-title-accent">{{ tr('从一行代码开始。', 'one line at a time.') }}</span>
+        </h2>
         <p class="lead">{{ copy.description }}</p>
         <router-link :to="startPath" class="hero-btn primary">{{ startLabel }}</router-link>
       </section>
@@ -578,6 +575,19 @@ watch(agentCard, (card, _, onCleanup) => {
     agentIntroPlaying.value = true
   }, { threshold: .22 })
   observer.observe(card)
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+const closingTitle = ref<HTMLElement | null>(null)
+const closingTitleEntered = ref(false)
+watch(closingTitle, (title, _, onCleanup) => {
+  if (!title || closingTitleEntered.value || typeof IntersectionObserver === 'undefined') return
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < .4) return
+    observer.disconnect()
+    if (!motionPaused.value) closingTitleEntered.value = true
+  }, { threshold: .4 })
+  observer.observe(title)
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
@@ -1081,7 +1091,6 @@ watch(orbitStage, (stage, _, cleanup) => {
 
 .model-orbit { position: relative; isolation: isolate; overflow: clip; padding-top: 80px; }
 .orbit-intro { position: relative; z-index: 2; pointer-events: none; text-align: center; }
-.orbit-intro .lead { max-width: 34em; margin: 16px auto 0; text-wrap: balance; }
 .orbit-stage {
   position: relative;
   isolation: isolate;
@@ -1120,7 +1129,6 @@ watch(orbitStage, (stage, _, cleanup) => {
   .orbit-intro { display: flex; align-items: center; min-height: 736px; text-align: left; }
   .orbit-intro > div { max-width: min(35vw, 448px); }
   .orbit-intro h2 span { display: block; }
-  .orbit-intro .lead { max-width: min(30vw, 384px); margin-left: 0; text-wrap: pretty; }
   .orbit-stage { --orbit-center: 68%; position: absolute; inset: 0; height: auto; }
 }
 
@@ -1186,9 +1194,8 @@ watch(orbitStage, (stage, _, cleanup) => {
 .motion-paused .agent-thread > *, .motion-paused .agent-answer { animation: none; }
 
 /* Model prices and closing */
-.price-sheet { margin-top: 40px; }
+.price-sheet { margin-top: clamp(24px, 3vw, 36px); }
 .price-sheet table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
-.price-sheet caption { padding-bottom: 12px; text-align: left; color: var(--home-muted); font-size: 14px; }
 .price-sheet th, .price-sheet td { text-align: right; border-bottom: 1px solid var(--home-line); padding: 16px 12px; }
 .price-sheet thead th { border-top: 1px solid var(--home-line); padding-block: 12px; color: var(--home-muted); font-size: 14px; font-weight: 500; }
 .price-sheet th:first-child { width: 48%; padding-inline-start: 0; text-align: left; }
@@ -1203,6 +1210,8 @@ watch(orbitStage, (stage, _, cleanup) => {
 .price-note { max-width: 42rem; margin-top: 24px; color: var(--home-muted); font-size: 14px; line-height: 1.65; }
 .closing { text-align: center; padding-block: 32px 160px; }
 .brand-home .closing h2 { max-width: 896px; margin-inline: auto; font-size: 60px; }
+.closing-title > span { display: inline-block; max-width: 100%; }
+.brand-home .closing-title > span:first-child { color: inherit; }
 .closing .lead { margin-inline: auto; }
 .closing .primary { margin-top: 36px; }
 .footer-main { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, .7fr)); gap: 48px; padding-top: 64px; padding-bottom: 56px; }
@@ -1230,8 +1239,14 @@ watch(orbitStage, (stage, _, cleanup) => {
 @keyframes emblem-signal { 0%, 70%, 100% { opacity: 0; transform: scale(.65); } 15% { opacity: .65; } 55% { opacity: 0; transform: scale(1.65); } }
 
 @media (prefers-reduced-motion: no-preference) {
+  .closing-title-entered > span { animation: closing-title-enter .7s cubic-bezier(.2, .75, .3, 1) backwards; }
+  .closing-title-entered > .closing-title-accent { animation-delay: .16s; }
+  @keyframes closing-title-enter {
+    from { opacity: .25; transform: translateY(20px); filter: blur(5px); }
+    to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
   @supports (animation-timeline: view()) {
-    .brand-home:not(.motion-paused) :is(h2, .lead) {
+    .brand-home:not(.motion-paused) :is(h2:not(.closing-title), .lead) {
       animation: emerge linear both;
       animation-timeline: view();
       animation-range: entry 12px entry 210px;
