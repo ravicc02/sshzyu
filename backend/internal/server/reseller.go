@@ -204,6 +204,9 @@ type resellerInput struct {
 	Amount    decimal.Decimal
 	Remark    string
 	Reason    string
+	// Admin opening mode: "direct" (no fee) or "charge" (standard fee).
+	// Empty keeps the legacy charged opening.
+	Mode string `json:"mode"`
 	// Customer management. Amounts and rates accept JSON strings or numbers.
 	Direction   string                     `json:"direction"`
 	OperationID string                     `json:"operationId"`
@@ -327,7 +330,14 @@ func adminReseller(ctx context.Context, c *gin.Context, s *reseller.Store, uid i
 		if c.Request.Method == "GET" {
 			return s.List(ctx)
 		}
-		b.Tenant, err = s.Open(ctx, b.User, uid, b.Rates)
+		switch b.Mode {
+		case "", "charge":
+			b.Tenant, err = s.OpenAdmin(ctx, b.User, uid, b.Rates, true)
+		case "direct":
+			b.Tenant, err = s.OpenAdmin(ctx, b.User, uid, b.Rates, false)
+		default:
+			return nil, &reseller.Error{Status: 400, Message: "开通方式仅支持直接开通或扣费开通。"}
+		}
 	case "/tenants/:tenant":
 		return s.Detail(ctx, positiveID(c.Param("tenant")))
 	case "/tenants/:tenant/customers/:id":

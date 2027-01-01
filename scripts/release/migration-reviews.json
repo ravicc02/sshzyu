@@ -163,5 +163,10 @@
     "checksum": "9f32ce2c31cf4e3a1308957af4959bf7c28e0ed6748ec39b4e2e3b88da372338",
     "risk": "backward-compatible",
     "description": "Reseller customer management: add users.reseller_grant_outstanding (default 0), reseller_customer_transfers and reseller_customer_events audit tables, and reseller_settlements.grant_consumed (default 0). Additive only; existing balances, settlements and distribution are unchanged. New backend code reads the new column, so the migration must apply before the new binary serves traffic (startup migrations run first)."
+  },
+  "279_reseller_direct_opening.sql": {
+    "checksum": "b10b2f393b2a4042e9371750dbc3de12dc01e61ad3e8ee4afe7f97c0ff6ddf8f",
+    "risk": "backward-compatible",
+    "description": "Reseller admin direct opening: relax reseller_funds amount check from >0 to >=0 so a zero-fee opening audit row can be recorded. No data rewrite; existing rows unchanged."
   }
 }

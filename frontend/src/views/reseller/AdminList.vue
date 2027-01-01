@@ -43,14 +43,21 @@
         </label>
         <p v-if="!choices.length && !searching" class="text-xs text-gray-500 dark:text-gray-400">暂无匹配的未开通账号，请更换关键词。</p>
         <p v-if="selected" class="break-all text-sm text-gray-700 dark:text-gray-200">{{ selected.email }}</p>
-        <p class="text-sm text-gray-600 dark:text-gray-300">从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。</p>
-        <p v-if="selected && selected.balance < 100" role="alert" class="text-sm text-red-600 dark:text-red-400">账号主余额不足 100，请先充值。</p>
+        <div>
+          <span class="input-label">开通方式</span>
+          <div class="mt-1 grid grid-cols-2 gap-2" role="radiogroup" aria-label="开通方式">
+            <button type="button" role="radio" :aria-checked="mode === 'direct'" class="rounded-lg border px-3 py-2 text-left text-sm" :class="mode === 'direct' ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'border-gray-200 text-gray-600 dark:border-dark-600 dark:text-gray-300'" @click="mode = 'direct'">直接开通<span class="block text-xs opacity-75">不扣费，无余额门槛</span></button>
+            <button type="button" role="radio" :aria-checked="mode === 'charge'" class="rounded-lg border px-3 py-2 text-left text-sm" :class="mode === 'charge' ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'border-gray-200 text-gray-600 dark:border-dark-600 dark:text-gray-300'" @click="mode = 'charge'">扣费开通<span class="block text-xs opacity-75">扣 50 解锁费，余额需 ≥100</span></button>
+          </div>
+        </div>
+        <p class="text-sm text-gray-600 dark:text-gray-300">{{ mode === 'direct' ? '直接开通不扣除解锁费。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。' : '从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。' }}</p>
+        <p v-if="mode === 'charge' && selected && selected.balance < 100" role="alert" class="text-sm text-red-600 dark:text-red-400">账号主余额不足 100，请先充值，或改用直接开通。</p>
         <p v-if="formError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ formError }}</p>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
           <button type="button" class="btn btn-secondary" @click="close">取消</button>
-          <button class="btn btn-primary" form="reseller-open" :disabled="!selected || searching || saving || selected.balance < 100">确认扣费并开通</button>
+          <button class="btn btn-primary" form="reseller-open" :disabled="!selected || searching || saving || (mode === 'charge' && selected.balance < 100)">{{ mode === 'direct' ? '确认直接开通' : '确认扣费并开通' }}</button>
         </div>
       </template>
     </BaseDialog>
@@ -91,7 +98,7 @@ function badge(row: Summary): { kind: string; label: string } {
   return { kind: 'active', label: '正常' }
 }
 onMounted(load)
-const creating=ref(false),searching=ref(false),query=ref(''),owner=ref<number|''>('')
+const creating=ref(false),searching=ref(false),query=ref(''),owner=ref<number|''>(''),mode=ref<'direct'|'charge'>('charge')
 const choices=ref<Candidate[]>([])
 const selected=computed(()=>choices.value.find(u=>u.id===owner.value))
 const ownerOptions=computed(()=>[{value:'',label:'选择账号'},...choices.value.map(u=>({value:u.id,label:u.name+' · '+money(u.balance)}))])
@@ -106,11 +113,11 @@ async function candidates(){
 function queueSearch(){++ticket;clearTimeout(timer);owner.value='';choices.value=[];formError.value='';searching.value=true;timer=setTimeout(candidates,250)}
 onBeforeUnmount(()=>{++ticket;clearTimeout(timer)})
 function close(){if(!saving.value) creating.value=false}
-function open(){clearTimeout(timer);creating.value=true;query.value='';owner.value='';formError.value='';void candidates()}
+function open(){clearTimeout(timer);creating.value=true;query.value='';owner.value='';mode.value='charge';formError.value='';void candidates()}
 function create(){
-  if(!selected.value || selected.value.balance<100) return
+  if(!selected.value || (mode.value==='charge' && selected.value.balance<100)) return
   void save(async()=>{
-    const t=await panel<Tenant>('/admin/tenants','POST',{user:owner.value})
+    const t=await panel<Tenant>('/admin/tenants','POST',{user:owner.value,mode:mode.value})
     creating.value=false
     await router.push({path:'/admin/resellers/detail',query:{id:t.id}})
   })

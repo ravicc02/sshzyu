@@ -50,12 +50,23 @@ func restock(ctx context.Context, tx *sql.Tx, tid int64, face int) error {
 	return err
 }
 func (s *Store) Open(ctx context.Context, uid, actor int64, prices map[int64]decimal.Decimal) (int64, error) {
-	return s.OpenApplication(ctx, uid, actor, prices, "", "")
+	return s.openApplication(ctx, uid, actor, prices, "", "", true)
+}
+
+// OpenAdmin opens a storefront for an admin. charge=false is a direct
+// opening: no unlock fee and no minimum-balance requirement. charge=true
+// keeps the standard fee and balance threshold.
+func (s *Store) OpenAdmin(ctx context.Context, uid, actor int64, prices map[int64]decimal.Decimal, charge bool) (int64, error) {
+	return s.openApplication(ctx, uid, actor, prices, "", "", charge)
 }
 
 // OpenApplication opens a storefront, recording the application name and
 // reason in the tenant brand when the owner applies themselves.
 func (s *Store) OpenApplication(ctx context.Context, uid, actor int64, prices map[int64]decimal.Decimal, name, reason string) (int64, error) {
+	return s.openApplication(ctx, uid, actor, prices, name, reason, true)
+}
+
+func (s *Store) openApplication(ctx context.Context, uid, actor int64, prices map[int64]decimal.Decimal, name, reason string, charge bool) (int64, error) {
 	name = strings.TrimSpace(name)
 	reason = strings.TrimSpace(reason)
 	if (name == "") != (reason == "") {
@@ -80,11 +91,15 @@ func (s *Store) OpenApplication(ctx context.Context, uid, actor int64, prices ma
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if balance.LessThan(decimal.NewFromInt(OpenAt)) {
-			return conflict("主余额至少需要 100，开通扣除 50 后须保留 50。")
-		}
-		if _, err = tx.ExecContext(ctx, `UPDATE users SET balance=balance-50,updated_at=now() WHERE id=$1`, uid); err != nil {
-			return err
+		fee := 0
+		if charge {
+			if balance.LessThan(decimal.NewFromInt(OpenAt)) {
+				return conflict("主余额至少需要 100，开通扣除 50 后须保留 50。")
+			}
+			fee = Fee
+			if _, err = tx.ExecContext(ctx, `UPDATE users SET balance=balance-50,updated_at=now() WHERE id=$1`, uid); err != nil {
+				return err
+			}
 		}
 		brand, err := json.Marshal(Brand{Name: name, ApplicationReason: reason})
 		if err != nil {
@@ -93,7 +108,7 @@ func (s *Store) OpenApplication(ctx context.Context, uid, actor int64, prices ma
 		if err = tx.QueryRowContext(ctx, `INSERT INTO reseller_tenants(owner_id,opened_by,brand) VALUES($1,$2,$3) RETURNING id`, uid, actor, string(brand)).Scan(&tid); err != nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_funds(tenant_id,action,amount,status,actor_id,operation_id) VALUES($1,'open',50,'completed',$2,'open')`, tid, actor); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_funds(tenant_id,action,amount,status,actor_id,operation_id) VALUES($1,'open',$3,'completed',$2,'open')`, tid, actor, fee); err != nil {
 			return err
 		}
 		if len(prices) > 0 {

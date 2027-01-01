@@ -101,6 +101,7 @@ func TestMigrationsUpgradeOfficial016From015PreservesCustomData(t *testing.T) {
 		"276_reseller_tenants.sql":                      true,
 		"277_api_key_smart_routing.sql":                 true,
 		"278_reseller_customer_management.sql":          true,
+		"279_reseller_direct_opening.sql":               true,
 	}
 	files, err := fs.Glob(dbmigrations.FS, "*.sql")
 	require.NoError(t, err)
