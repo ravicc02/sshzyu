@@ -100,6 +100,7 @@ func TestMigrationsUpgradeOfficial016From015PreservesCustomData(t *testing.T) {
 		"249_mcp_oauth.sql":                                  true,
 		"276_reseller_tenants.sql":                      true,
 		"277_api_key_smart_routing.sql":                 true,
+		"278_reseller_customer_management.sql":          true,
 	}
 	files, err := fs.Glob(dbmigrations.FS, "*.sql")
 	require.NoError(t, err)
