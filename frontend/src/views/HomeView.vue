@@ -979,6 +979,11 @@ watch(orbitStage, (stage, _, cleanup) => {
   --mono: 'Rain Mono', Consolas, 'Microsoft YaHei', monospace;
   --lift: 0 18px 36px -22px #172b502e, 0 4px 10px -6px #172b5012;
   --tint: color-mix(in srgb, var(--home-accent) 8%, transparent);
+  --home-section-fade: clamp(84px, 9vw, 144px);
+  --home-section-edge: 10px;
+  --home-section-mask: linear-gradient(to bottom,
+    transparent var(--home-section-edge), #000 var(--home-section-fade),
+    #000 calc(100% - var(--home-section-fade)), transparent calc(100% - var(--home-section-edge)));
   min-height: 100vh;
   color: var(--home-ink);
   background: var(--home-canvas);
@@ -1039,7 +1044,8 @@ watch(orbitStage, (stage, _, cleanup) => {
 /* Brand and code sample */
 .home-hero, .scene { position: relative; isolation: isolate; }
 .home-hero { text-align: center; padding: clamp(24px, 4vh, 40px) 0 72px; }
-.sky::before, .scene::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; mask-size: cover; mask-position: center; }
+.sky::before, .sky::after, .scene::before, .terminal::after, .orbit-stage::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sky::before, .scene::before { mask-size: cover; mask-position: center; }
 .sky::before {
   top: -56px;
   height: max(920px, 92%);
@@ -1047,6 +1053,11 @@ watch(orbitStage, (stage, _, cleanup) => {
   mask-size: max(125%, 820px) 100%;
   mask-repeat: no-repeat;
   background: radial-gradient(ellipse 78% 70% at 50% 22%, var(--home-accent), transparent 85%);
+}
+.sky::after {
+  top: auto;
+  height: var(--home-section-fade);
+  background: linear-gradient(transparent, var(--home-canvas) calc(100% - var(--home-section-edge)));
 }
 .hero-emblem { margin: 0 auto 5px; width: 192px; height: 133px; display: grid; place-items: center; }
 .hero-emblem svg { width: 100%; height: 100%; overflow: visible; }
@@ -1141,11 +1152,15 @@ watch(orbitStage, (stage, _, cleanup) => {
 .orbit-intro .lead { max-width: 34em; margin: 16px auto 0; text-wrap: balance; }
 .orbit-stage {
   position: relative;
+  isolation: isolate;
   height: 430px;
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
   --orbit-center: 50%;
+}
+.orbit-stage::before {
+  mask-image: var(--home-section-mask);
   background: radial-gradient(ellipse 54% 60% at var(--orbit-center) 70%,
     color-mix(in srgb, var(--home-accent) 13%, transparent), transparent 80%),
     radial-gradient(ellipse 75% 49% at var(--orbit-center) 84%,
@@ -1153,7 +1168,7 @@ watch(orbitStage, (stage, _, cleanup) => {
 }
 .orbit-stage:active { cursor: grabbing; }
 .orbit-plane, .orbit-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.orbit-canvas { display: block; mask-image: linear-gradient(transparent, #000 10% 90%, transparent); }
+.orbit-canvas { display: block; mask-image: var(--home-section-mask); }
 .orbit-node { position: absolute; left: 0; top: 0; z-index: var(--orbit-layer, 1); opacity: var(--orbit-depth, 0); display: grid; place-items: center; width: 39px; height: 39px; border: 1px solid color-mix(in srgb, var(--home-accent) 28%, var(--home-line)); border-radius: 31%; background: color-mix(in srgb, var(--panel) 83%, var(--home-accent)); color: var(--home-ink); box-shadow: inset 0 1px 0 #ffffff22, 0 8px 26px -13px var(--home-accent); pointer-events: auto; cursor: pointer; transition: box-shadow .2s, border-color .2s; }
 .orbit-node :deep(svg), .orbit-node :deep(img) { width: 48%; height: auto; pointer-events: none; }
 .orbit-node[aria-expanded="true"], .orbit-node:focus-visible { z-index: 30; opacity: 1; border-color: var(--home-accent); box-shadow: 0 0 24px color-mix(in srgb, var(--home-accent) 34%, transparent); }
@@ -1181,7 +1196,12 @@ watch(orbitStage, (stage, _, cleanup) => {
 .scene { overflow: clip; }
 .scene::before { background: var(--home-accent); opacity: .16; }
 .terminal { padding-block: 144px; }
-.terminal::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--home-canvas), transparent), linear-gradient(var(--home-canvas), transparent 24% 75%, var(--home-canvas)); z-index: -1; }
+.terminal::after {
+  background: linear-gradient(to bottom,
+      var(--home-canvas) var(--home-section-edge), transparent var(--home-section-fade),
+      transparent calc(100% - var(--home-section-fade)), var(--home-canvas) calc(100% - var(--home-section-edge))),
+    linear-gradient(to right, var(--home-canvas), transparent);
+}
 .split { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 48px; }
 .split > * { min-width: 0; }
 .split h2 span { display: block; }
@@ -1256,7 +1276,6 @@ watch(orbitStage, (stage, _, cleanup) => {
 .brand-home .closing h2 { max-width: 896px; margin-inline: auto; font-size: 60px; }
 .closing .lead { margin-inline: auto; }
 .closing .primary { margin-top: 36px; }
-.home-footer { border-top: 1px solid var(--home-line); }
 .footer-main { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, .7fr)); gap: 48px; padding-top: 64px; padding-bottom: 56px; }
 .footer-brand p { margin: 18px 0 0; max-width: 300px; color: var(--home-muted); font-size: 13px; line-height: 1.8; }
 .footer-col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
