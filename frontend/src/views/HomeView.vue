@@ -422,6 +422,7 @@ const modelPrices = [
   { name: 'claude-fable-5-2', platform: 'anthropic', input: 5.6, output: 28, cacheRead: 0.14 },
   { name: 'claude-haiku-5-5', platform: 'anthropic', input: 0.07, output: 0.35, cacheRead: 0.007 },
   { name: 'claude-opus-5-5', platform: 'anthropic', input: 2.8, output: 14, cacheRead: 0.14 },
+  { name: 'claude-opus-5-6', platform: 'anthropic', input: 6.72, output: 33.6, cacheRead: 0.336 },
   { name: 'claude-sonnet-5-5', platform: 'anthropic', input: 1.4, output: 7, cacheRead: 0.07 },
   { name: 'gemini-4-argon', platform: 'gemini', input: 3.2, output: 16, cacheRead: 0.16 },
   { name: 'gemini-4-carbon', platform: 'gemini', input: 3.2, output: 16, cacheRead: 0.16 },
