@@ -144,16 +144,12 @@
               </a>
             </div>
           </div>
-          <article class="agent-chat" :aria-label="tr('Agent 对话示例', 'Agent conversation demo')">
+          <article ref="agentCard" class="agent-chat" aria-labelledby="agent-card-title" @focusin="agentIntroPlaying = false">
             <div class="agent-bar">
               <Icon name="terminal" size="md" aria-hidden="true" />
-              <strong>{{ tr('订单列表优化', 'Optimize orders') }}</strong>
-              <span>{{ tr('示例', 'Demo') }}</span>
-              <button type="button" @click="replayAgent">
-                <Icon name="refresh" size="sm" aria-hidden="true" />{{ tr('重播', 'Replay') }}
-              </button>
+              <strong id="agent-card-title">{{ tr('订单列表优化', 'Optimize orders') }}</strong>
             </div>
-            <div :key="agentReplay" class="agent-thread" :class="{ replaying: agentReplay > 0 }">
+            <div class="agent-thread" :class="{ 'agent-intro-playing': agentIntroPlaying }">
               <p class="agent-prompt">{{ tr('订单列表打开太慢了，帮我优化一下。返回的字段别动。', 'The orders page is slow. Can you speed it up without changing the response fields?') }}</p>
               <div class="agent-identity">
                 <img :src="siteLogo || BRAND_LOGO" alt="" width="22" height="22" />
@@ -180,7 +176,8 @@ SELECT … FROM users        8 ms × 100</pre>
                 <code class="diff-add">+ orders = Order.objects.select_related("user")</code>
               </details>
               <p>{{ tr('同一页 100 笔订单，查询从 101 次降到 1 次。返回字段不变。', 'The same 100 orders now take one query instead of 101. The response fields are unchanged.') }}</p>
-              <button v-if="!agentFollowUp" type="button" class="agent-follow" @click="agentFollowUp = true">
+              <button v-if="!agentFollowUp" type="button" class="agent-follow" @click="sendAgentFollowUp"
+                @animationend.self="agentIntroPlaying = false" @animationcancel.self="agentIntroPlaying = false">
                 {{ followUpPrompt }}<span><Icon name="arrowUp" size="sm" aria-hidden="true" /></span>
               </button>
               <div aria-live="polite">
@@ -276,6 +273,11 @@ SELECT … FROM users        8 ms × 100</pre>
     </footer>
   </div>
 </template>
+
+<script lang="ts">
+// Keep this across routes in the same tab and reset it on a full page load.
+let agentIntroPlayed = false
+</script>
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
@@ -549,13 +551,26 @@ const toolRows = [
 ]
 
 // Local demo only. The home page never submits a request to Agent.
-const agentReplay = ref(0)
+const agentCard = ref<HTMLElement | null>(null)
+const agentIntroPlaying = ref(false)
 const agentFollowUp = ref(false)
 const followUpPrompt = computed(() => tr('怎么防止以后又变慢？', 'How do we prevent a regression?'))
-function replayAgent() {
-  agentFollowUp.value = false
-  agentReplay.value++
+function sendAgentFollowUp() {
+  agentIntroPlaying.value = false
+  agentFollowUp.value = true
 }
+watch(agentCard, (card, _, onCleanup) => {
+  if (!card || agentIntroPlayed || typeof IntersectionObserver === 'undefined') return
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < .22) return
+    observer.disconnect()
+    agentIntroPlayed = true
+    if (motionPaused.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches || card.contains(document.activeElement)) return
+    agentIntroPlaying.value = true
+  }, { threshold: .22 })
+  observer.observe(card)
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
 
 // Group the public catalog by provider for the interactive model preview.
 const orbitPlatforms = computed(() => {
@@ -1125,12 +1140,11 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
   overflow-wrap: anywhere;
 }
 :global(.dark .agent-chat) { --added: #77d7a7; --removed: #ff959e; }
-.agent-bar, .agent-bar button, .agent-identity, .agent-chat summary, .agent-follow { display: flex; align-items: center; gap: 9px; }
-.agent-bar { padding: 10px 24px; font-size: 14px; border-bottom: 1px solid var(--home-line); }
+.agent-bar, .agent-identity, .agent-chat summary, .agent-follow { display: flex; align-items: center; gap: 9px; }
+.agent-bar { min-height: 55px; padding: 10px 24px; font-size: 14px; border-bottom: 1px solid var(--home-line); }
 .agent-bar strong, .agent-identity strong { font-weight: 600; }
-.agent-bar span, .agent-bar button, .agent-identity span, .agent-log { color: var(--home-muted); font-size: 13px; }
-.agent-bar button { min-height: 34px; margin-left: auto; gap: 5px; }
-.agent-bar button:hover, .agent-chat summary:hover { color: var(--home-accent); }
+.agent-identity span, .agent-log { color: var(--home-muted); font-size: 13px; }
+.agent-chat summary:hover { color: var(--home-accent); }
 .agent-thread { padding: 22px 24px 24px; }
 .agent-prompt { margin: 0 0 18px auto; max-width: 90%; width: fit-content; padding: 10px 15px; border-radius: 16px 16px 4px; background: var(--tint); }
 .agent-identity img { border-radius: 6px; }
@@ -1152,13 +1166,13 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 .agent-follow:hover { border-color: var(--home-accent); }
 .agent-follow span { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--home-ink); color: var(--panel); }
 .agent-thread [aria-live] .agent-prompt { margin-top: 20px; }
-.agent-answer, .replaying > :not([aria-live]) { animation: chat-enter .32s ease-out backwards; }
-.replaying > :nth-child(2) { animation-delay: .4s; }
-.replaying > :nth-child(3) { animation-delay: .7s; }
-.replaying > :nth-child(4) { animation-delay: 1.1s; }
-.replaying > :nth-child(5) { animation-delay: 1.65s; }
-.replaying > :nth-child(6) { animation-delay: 2.2s; }
-.replaying > :nth-child(7) { animation-delay: 2.45s; }
+.agent-answer, .agent-intro-playing > :not([aria-live]) { animation: chat-enter .32s ease-out backwards; }
+.agent-intro-playing > :nth-child(2) { animation-delay: .4s; }
+.agent-intro-playing > :nth-child(3) { animation-delay: .7s; }
+.agent-intro-playing > :nth-child(4) { animation-delay: 1.1s; }
+.agent-intro-playing > :nth-child(5) { animation-delay: 1.65s; }
+.agent-intro-playing > :nth-child(6) { animation-delay: 2.2s; }
+.agent-intro-playing > :nth-child(7) { animation-delay: 2.45s; }
 @keyframes chat-enter { from { opacity: 0; transform: translateY(6px); } }
 .motion-paused .agent-thread > *, .motion-paused .agent-answer { animation: none; }
 
