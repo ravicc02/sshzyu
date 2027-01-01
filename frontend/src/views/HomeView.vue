@@ -420,6 +420,7 @@ const modelPrices = [
   { name: 'gpt-6.1-terra', platform: 'openai', input: 0.24, output: 1.2, cacheRead: 0.012 },
   { name: 'gpt-6.2-astra', platform: 'openai', input: 0.96, output: 4.8, cacheRead: 0.048 },
   { name: 'gpt-6.2-sol', platform: 'openai', input: 0.24, output: 1.2, cacheRead: 0.012 },
+  { name: 'gpt-6.3-astra', platform: 'openai', input: 0.96, output: 4.8, cacheRead: 0.048 },
   { name: 'claude-fable-5-1', platform: 'anthropic', input: 7, output: 35, cacheRead: 0.175 },
   { name: 'claude-fable-5-2', platform: 'anthropic', input: 5.6, output: 28, cacheRead: 0.14 },
   { name: 'claude-haiku-5-5', platform: 'anthropic', input: 0.07, output: 0.35, cacheRead: 0.007 },
