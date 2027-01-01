@@ -1059,9 +1059,9 @@ watch(orbitStage, (stage, _, cleanup) => {
   height: var(--home-section-fade);
   background: linear-gradient(transparent, var(--home-canvas) calc(100% - var(--home-section-edge)));
 }
-.hero-emblem { margin: 0 auto 5px; width: 192px; height: 133px; display: grid; place-items: center; }
+.hero-emblem { margin: 0 auto 5px; width: 240px; height: 166px; display: grid; place-items: center; }
 .hero-emblem svg { width: 100%; height: 100%; overflow: visible; }
-.hero-custom-logo { width: 108px; height: 108px; object-fit: contain; animation: brand-breathe 4.8s ease-in-out infinite; }
+.hero-custom-logo { width: 135px; height: 135px; object-fit: contain; animation: brand-breathe 4.8s ease-in-out infinite; }
 .emblem-orbit, .emblem-tick { stroke: var(--home-line); stroke-width: 1; }
 .emblem-primary { stroke: var(--home-ink); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 470; animation: emblem-draw 1000ms 100ms both; }
 .emblem-secondary { stroke: var(--home-ink); stroke-opacity: .28; stroke-width: 2; stroke-linecap: round; }
@@ -1345,8 +1345,8 @@ watch(orbitStage, (stage, _, cleanup) => {
   .home-nav { padding-inline: 5px; }
   .home-brand { gap: 6px; font-size: 16px; }
   .home-brand-mark { width: 26px; height: 26px; }
-  .hero-emblem { width: 164px; height: 114px; }
-  .hero-custom-logo { width: 96px; height: 96px; }
+  .hero-emblem { width: 205px; height: 142px; }
+  .hero-custom-logo { width: 120px; height: 120px; }
   .home-nav-actions { gap: 0; }
   .home-nav-actions :deep(.relative > button) { padding-inline: 4px; }
   .home-user-initial, .brand-home:not(.compact-home) .home-nav-console { display: none; }
