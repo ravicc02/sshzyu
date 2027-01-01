@@ -16,20 +16,14 @@ function isLocaleCode(value: string): value is LocaleCode {
   return value === 'en' || value === 'zh'
 }
 
-function getDefaultLocale(): LocaleCode {
+function getDefaultLocale(preferEnglish = false): LocaleCode {
   const saved = localStorage.getItem(LOCALE_KEY)
   if (saved && isLocaleCode(saved)) {
     return saved
   }
-
-  // 测试环境（jsdom）或非浏览器宿主可能没有 navigator.language，退回默认语言。
-  const browserLang = typeof navigator !== 'undefined' && typeof navigator.language === 'string'
-    ? navigator.language.toLowerCase()
-    : ''
-  if (browserLang.startsWith('zh')) {
+  if (!preferEnglish && typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('zh')) {
     return 'zh'
   }
-
   return DEFAULT_LOCALE
 }
 
@@ -56,9 +50,10 @@ export async function loadLocaleMessages(locale: LocaleCode): Promise<void> {
   loadedLocales.add(locale)
 }
 
-export async function initI18n(): Promise<void> {
-  const current = getLocale()
+export async function initI18n(preferEnglish = false): Promise<void> {
+  const current = getDefaultLocale(preferEnglish)
   await loadLocaleMessages(current)
+  i18n.global.locale.value = current
   document.documentElement.setAttribute('lang', current)
 }
 

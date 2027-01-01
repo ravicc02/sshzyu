@@ -1,0 +1,34 @@
+.brand-sky {
+  --brand-sky-canvas: #fafaf8;
+  --brand-sky-accent: #1264db;
+  position: relative;
+  isolation: isolate;
+}
+
+.dark .brand-sky {
+  --brand-sky-canvas: #09090b;
+  --brand-sky-accent: #5aa1ff;
+}
+
+.brand-sky::before,
+.brand-sky::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.brand-sky::before {
+  top: var(--brand-sky-top, -56px);
+  height: var(--brand-sky-height, max(920px, 92%));
+  mask: url('./brand-sky.webp') center / max(125%, 820px) 100% no-repeat;
+  background: radial-gradient(ellipse 78% 70% at 50% 22%, var(--brand-sky-accent), transparent 85%);
+  opacity: .29;
+}
+
+.brand-sky::after {
+  bottom: 0;
+  height: var(--home-section-fade, clamp(84px, 9vw, 144px));
+  background: linear-gradient(transparent, var(--brand-sky-canvas) calc(100% - var(--home-section-edge, 10px)));
+}

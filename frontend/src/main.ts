@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import { Chart as ChartJS } from 'chart.js'
 import App from './App.vue'
 import router from './router'
-import i18n, { initI18n } from './i18n'
+import i18n from './i18n'
 import { useAppStore } from '@/stores/app'
 import { updateFavicon } from '@/utils/branding'
 import { BRAND_LOGO, resolveBrandName } from '@/utils/brandIdentity'
@@ -84,8 +84,6 @@ async function bootstrap() {
   // Set document title immediately after config is loaded
   document.title = `${resolveBrandName(appStore.siteName)} - AI API Gateway`
   updateFavicon(appStore.siteLogo || BRAND_LOGO)
-
-  await initI18n()
 
   app.use(router)
   app.use(i18n)

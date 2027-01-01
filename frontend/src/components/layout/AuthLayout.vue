@@ -1,5 +1,5 @@
 <template>
-  <div class="auth-shell">
+  <div class="auth-shell" :class="{ 'brand-sky': brandSky }">
     <header class="auth-header">
       <router-link to="/" class="auth-home-link" :aria-label="siteName">
         <img :src="siteLogo || BRAND_LOGO" alt="" />
@@ -35,6 +35,8 @@ import { sanitizeUrl } from '@/utils/url'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import { BRAND_LOGO, resolveBrandName, resolveBrandSubtitle } from '@/utils/brandIdentity'
 
+defineProps<{ brandSky?: boolean }>()
+
 const appStore = useAppStore()
 const { t } = useI18n()
 
@@ -53,6 +55,7 @@ onMounted(() => {
 <style scoped>
 .auth-shell { --auth-ink: #1d1d1f; --auth-muted: #6e6e73; --auth-line: #e5e5e7; --auth-surface: #fff; --auth-canvas: #f5f5f7; display: flex; min-height: 100svh; flex-direction: column; background: var(--auth-canvas); color: var(--auth-ink); font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif; -webkit-font-smoothing: antialiased; }
 :global(.dark .auth-shell) { --auth-ink: #f5f5f7; --auth-muted: #a1a1a6; --auth-line: #343437; --auth-surface: #232325; --auth-canvas: #18181a; }
+.auth-shell.brand-sky { --auth-canvas: var(--brand-sky-canvas); --brand-sky-top: 0px; --brand-sky-height: 100%; }
 .auth-header { display: flex; align-items: center; justify-content: space-between; min-height: 72px; padding: 16px 36px; }
 .auth-home-link { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: var(--auth-ink); font-size: 15px; font-weight: 600; letter-spacing: -.35px; }
 .auth-home-link img { width: 27px; height: 27px; object-fit: contain; border-radius: 8px; flex: none; }

@@ -15,6 +15,7 @@ import { resolveCompletedSetupRedirectPath } from './setupRedirect'
 import { resolveRouteDocumentTitle } from './title'
 import { hasPanel, isStorefront, storefrontRechargeUrl, useReseller } from '@/composables/useReseller'
 import { resellerRoutes } from './reseller'
+import { initI18n } from '@/i18n'
 
 /**
  * Route definitions with lazy loading
@@ -962,6 +963,8 @@ function isBackendModePublicRouteAllowed(path: string, hasPendingAuthSession: bo
 router.beforeEach(async (to, _from, next) => {
   // 开始导航加载状态
   navigationLoading.startNavigation()
+
+  await initI18n(to.name === 'Home' || to.name === 'Login')
 
   const authStore = useAuthStore()
 
