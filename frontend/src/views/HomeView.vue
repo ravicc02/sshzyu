@@ -187,25 +187,17 @@ SELECT … FROM users        8 ms × 100</pre>
       </section>
 
       <section id="pricing" class="wrap block home-pricing" aria-labelledby="pricing-title">
-        <h2 id="pricing-title">{{ tr('模型价格，', 'Model pricing, ') }}<span>{{ tr('按 Token 计费。', 'per token.') }}</span></h2>
-        <p class="lead">{{ tr('输入、输出和缓存读取分开计价。', 'Input, output and cache reads are priced separately.') }}</p>
-        <div class="price-sheet" :aria-busy="priceState === 'loading'">
-          <p v-if="priceState === 'loading' || (!appStore.publicSettingsLoaded && priceState !== 'error')" class="price-status" role="status">{{ tr('正在加载模型价格…', 'Loading model prices…') }}</p>
-          <p v-else-if="priceState === 'error'" class="price-status" role="alert">
-            {{ tr('暂时无法加载模型价格。', 'Could not load model prices.') }}
-            <button type="button" @click="priceRetry++">{{ tr('重试', 'Retry') }}</button>
-          </p>
-          <p v-else-if="!modelPlazaEnabled" class="price-status">{{ tr('模型价格暂未开放。', 'Model prices are currently unavailable.') }}</p>
-          <p v-else-if="pricingNeedsLogin" class="price-status">{{ tr('登录后可查看模型价格。', 'Sign in to see model prices.') }}</p>
-          <p v-else-if="priceState === 'ready' && !modelPrices.length" class="price-status">{{ tr('暂无按 Token 计费的模型。', 'No token-priced models are available.') }}</p>
-          <table v-else-if="modelPrices.length" aria-labelledby="pricing-title" aria-describedby="price-note">
-            <caption>{{ tr('每百万 Token 单价', 'Prices per million tokens') }}</caption>
+        <h2 id="pricing-title">{{ tr('输入 100 万 Token，', '1M input tokens, ') }}<span>{{ tr(minimumInputPrice + ' 起。', 'from ' + minimumInputPrice + '.') }}</span></h2>
+        <p class="lead">{{ tr('输入、输出、缓存分开计价，用多少扣多少。不强制订阅。', 'Input, output and cache are priced separately, and you pay for what you use. No subscription required.') }}</p>
+        <div class="price-sheet">
+          <table aria-labelledby="pricing-title" aria-describedby="price-note">
+            <caption>{{ tr('人民币 / 100 万 Token', 'CNY per 1M tokens') }}</caption>
             <thead>
               <tr>
                 <th scope="col">{{ tr('模型', 'Model') }}</th>
                 <th scope="col">{{ tr('输入', 'Input') }}</th>
                 <th scope="col">{{ tr('输出', 'Output') }}</th>
-                <th scope="col" class="price-cache">{{ tr('缓存读取', 'Cache read') }}</th>
+                <th scope="col" class="price-cache">{{ tr('缓存输入', 'Cached input') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -216,20 +208,19 @@ SELECT … FROM users        8 ms × 100</pre>
                     <span>{{ row.name }}</span>
                   </span>
                 </th>
-                <td class="price-input">{{ row.input }}</td>
-                <td>{{ row.output }}</td>
-                <td class="price-cache">{{ row.cacheRead }}</td>
+                <td class="price-input">{{ formatHomePrice(row.input) }}</td>
+                <td>{{ formatHomePrice(row.output) }}</td>
+                <td class="price-cache">{{ formatHomePrice(row.cacheRead) }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-if="modelPlazaEnabled" class="price-actions">
-          <router-link v-if="pricingNeedsLogin" :to="{ path: '/login', query: { redirect: '/home#pricing' } }" class="hero-btn primary">{{ tr('登录查看价格', 'Sign in to see pricing') }}</router-link>
-          <router-link v-else to="/model-plaza" class="hero-btn primary">{{ tr('查看模型广场', 'View model plaza') }}</router-link>
+        <div class="price-actions">
+          <router-link v-if="modelPlazaEnabled" to="/model-plaza" class="hero-btn primary">{{ tr('查看全部模型', 'See all models') }}</router-link>
           <a class="hero-btn secondary" :href="docsLink('guide/pricing')" target="_blank" rel="noopener noreferrer">{{ tr('计费说明', 'Pricing guide') }}</a>
         </div>
-        <p v-if="showModelPlazaEntry && modelPrices.length" id="price-note" class="price-note">
-          {{ tr('每个模型取生效倍率最低分组的标准时段首档价格。阶梯、参考视频和分时价格详见模型广场。', 'Each model shows the first standard-rate tier of its lowest-multiplier group. See the Model Plaza for context tiers, reference-video rates and time-based prices.') }}
+        <p id="price-note" class="price-note">
+          {{ tr('价格可能变动，按请求开始时的价格扣费。表中为各模型最低倍率公开分组的首档标准价。', 'Prices can change. You pay the price in effect when a request starts. This table shows the first standard tier for each model’s lowest-multiplier public group.') }}
         </p>
       </section>
 
@@ -299,9 +290,8 @@ import Icon from '@/components/icons/Icon.vue'
 import BrandIcon from '@/components/common/BrandIcon.vue'
 import { sanitizeUrl } from '@/utils/url'
 import { BRAND_LOGO, BRAND_NAME, resolveBrandName, resolveBrandSubtitle } from '@/utils/brandIdentity'
-import { getHomePricing, getModelPlaza, type HomePricingGroup, type ModelPlazaGroup, type PlazaModel } from '@/api/modelPlaza'
-import { BILLING_MODE_TOKEN, VIDEO_TOKEN_NO_REFERENCE_LABEL, isVideoTokenReferenceLabel } from '@/constants/channel'
-import { formatScaled, resolveIntervalPrices, type PriceCurrency } from '@/utils/pricing'
+import { getHomePricing, type HomePricingGroup } from '@/api/modelPlaza'
+import { formatScaled } from '@/utils/pricing'
 
 const { t, locale } = useI18n()
 const authStore = useAuthStore()
@@ -359,8 +349,7 @@ const isDark = ref(document.documentElement.classList.contains('dark'))
 const githubUrl = 'https://github.com/Wei-Shaw/sub2api'
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const modelPlazaRequiresAuth = computed(() => appStore.cachedPublicSettings?.model_plaza_require_auth === true)
-const pricingNeedsLogin = computed(() => modelPlazaRequiresAuth.value && !isAuthenticated.value)
-const showModelPlazaEntry = computed(() => modelPlazaEnabled.value && !pricingNeedsLogin.value)
+const showModelPlazaEntry = computed(() => modelPlazaEnabled.value && (isAuthenticated.value || !modelPlazaRequiresAuth.value))
 const isAdmin = computed(() => authStore.isAdmin)
 const dashboardPath = computed(() => isAdmin.value ? '/admin/dashboard' : '/dashboard')
 const userInitial = computed(() => {
@@ -425,89 +414,31 @@ async function loadPublicModels() {
   }
 }
 
-type TokenPriceCandidate = {
-  model: PlazaModel & { pricing: NonNullable<PlazaModel['pricing']> }
-  group: ModelPlazaGroup
-  rate: number
+// Production pricing snapshot, 2027-01-01. CNY per 1M tokens at the site's 1:1 recharge rate.
+const modelPrices = [
+  { name: 'gpt-6.1-sol', platform: 'openai', input: 0.24, output: 1.2, cacheRead: 0.012 },
+  { name: 'gpt-6.1-terra', platform: 'openai', input: 0.24, output: 1.2, cacheRead: 0.012 },
+  { name: 'gpt-6.2-astra', platform: 'openai', input: 0.96, output: 4.8, cacheRead: 0.048 },
+  { name: 'gpt-6.2-sol', platform: 'openai', input: 0.24, output: 1.2, cacheRead: 0.012 },
+  { name: 'claude-fable-5-1', platform: 'anthropic', input: 7, output: 35, cacheRead: 0.175 },
+  { name: 'claude-fable-5-2', platform: 'anthropic', input: 5.6, output: 28, cacheRead: 0.14 },
+  { name: 'claude-haiku-5-5', platform: 'anthropic', input: 0.07, output: 0.35, cacheRead: 0.007 },
+  { name: 'claude-opus-5-5', platform: 'anthropic', input: 2.8, output: 14, cacheRead: 0.14 },
+  { name: 'claude-sonnet-5-5', platform: 'anthropic', input: 1.4, output: 7, cacheRead: 0.07 },
+  { name: 'gemini-4-argon', platform: 'gemini', input: 3.2, output: 16, cacheRead: 0.16 },
+  { name: 'gemini-4-carbon', platform: 'gemini', input: 3.2, output: 16, cacheRead: 0.16 },
+  { name: 'gemini-4-hydrogen', platform: 'gemini', input: 1.2, output: 6, cacheRead: 0.06 },
+  { name: 'gemini-4-neon', platform: 'gemini', input: 2.4, output: 12, cacheRead: 0.12 },
+  { name: 'deepseek-v4.1-flash', platform: 'deepseek', input: 0.8, output: 3.2, cacheRead: 0.016 },
+  { name: 'glm-5.3-flash', platform: 'zhipu', input: 0.32, output: 1.12, cacheRead: 0.092 },
+  { name: 'kimi-k3.1-pro', platform: 'kimi', input: 5.2, output: 27.2, cacheRead: 0.52 },
+]
+
+function formatHomePrice(value: number): string {
+  return formatScaled(value, 1, 2, 'cny')
 }
 
-const priceGroups = ref<ModelPlazaGroup[]>([])
-const priceState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
-const priceRetry = ref(0)
-const priceCurrencies = new Set(['deepseek', 'zhipu', 'kimi', 'minimax'])
-const modelNameOrder = new Intl.Collator('en', { numeric: true })
-
-function priceMultiplier(group: ModelPlazaGroup, model: TokenPriceCandidate['model']): number {
-  if (group.video_rate_independent && model.pricing.intervals.some(tier => isVideoTokenReferenceLabel(tier.tier_label) && tier.output_price != null)) {
-    return group.video_rate_multiplier ?? 1
-  }
-  const channelRate = group.platform === 'composite' ? group.channel_rate_multipliers?.[model.platform] : undefined
-  return channelRate ?? group.user_rate_multiplier ?? group.rate_multiplier
-}
-
-const modelPrices = computed(() => {
-  const lowestGroups = new Map<string, TokenPriceCandidate>()
-  for (const group of priceGroups.value) {
-    for (const model of group.models) {
-      if (model.pricing?.billing_mode !== BILLING_MODE_TOKEN) continue
-      const pricedModel = { ...model, pricing: model.pricing }
-      const rate = priceMultiplier(group, pricedModel)
-      if (!Number.isFinite(rate) || rate < 0) continue
-      const existing = lowestGroups.get(model.name)
-      if (!existing || rate < existing.rate || (rate === existing.rate && group.id < existing.group.id)) {
-        lowestGroups.set(model.name, { model: pricedModel, group, rate })
-      }
-    }
-  }
-
-  return [...lowestGroups.values()]
-    .sort((a, b) => modelNameOrder.compare(a.model.name, b.model.name))
-    .map(({ model, rate }) => {
-      const { pricing } = model
-      const tiers = [...pricing.intervals].sort((a, b) => a.min_tokens - b.min_tokens)
-      const firstTier = tiers.find(tier => tier.tier_label === VIDEO_TOKEN_NO_REFERENCE_LABEL) ?? tiers[0]
-      const standardPrices = firstTier ? resolveIntervalPrices(firstTier, pricing) : pricing
-      const currency: PriceCurrency = priceCurrencies.has(model.platform.toLowerCase()) ? 'cny' : 'usd'
-      const perMillion = (value: number | null | undefined) =>
-        value == null || !Number.isFinite(value) ? '—' : formatScaled(value * rate, 1_000_000, 2, currency)
-      return {
-        name: model.name,
-        platform: model.platform,
-        input: perMillion(standardPrices.input_price),
-        output: perMillion(standardPrices.output_price),
-        cacheRead: perMillion(standardPrices.cache_read_price),
-      }
-    })
-})
-
-watch([showModelPlazaEntry, compactHomeEnabled, hasHomeContent, locale, priceRetry, () => authStore.user?.id],
-  async (_, __, onCleanup) => {
-    if (compactHomeEnabled.value || hasHomeContent.value) return
-    const request = new AbortController()
-    onCleanup(() => request.abort())
-    priceGroups.value = []
-    priceState.value = 'loading'
-    if (!appStore.publicSettingsLoaded) {
-      const settings = await appStore.fetchPublicSettings()
-      if (request.signal.aborted) return
-      if (!settings) {
-        priceState.value = 'error'
-        return
-      }
-    }
-    if (!showModelPlazaEntry.value) {
-      priceState.value = 'idle'
-      return
-    }
-    try {
-      const result = await getModelPlaza({ signal: request.signal })
-      if (request.signal.aborted) return
-      priceGroups.value = result.groups
-      priceState.value = 'ready'
-    } catch {
-      if (!request.signal.aborted) priceState.value = 'error'
-    }
-  }, { immediate: true, flush: 'post' })
+const minimumInputPrice = formatHomePrice(Math.min(...modelPrices.map(row => row.input)))
 
 const protocols = ['OpenAI', 'Anthropic', 'Gemini']
 const protocol = ref(0)
@@ -1266,9 +1197,6 @@ watch(orbitStage, (stage, _, cleanup) => {
 .price-sheet .price-cache { color: var(--home-muted); font-weight: 500; }
 .price-model { display: flex; align-items: center; gap: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .price-model-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--home-soft); }
-.price-status { padding-block: 18px; border-block: 1px solid var(--home-line); color: var(--home-muted); }
-.price-status button { margin-inline-start: 8px; color: var(--home-accent); }
-.price-status button:hover { text-decoration: underline; }
 .price-actions { margin-top: 32px; }
 .price-actions .hero-btn { border-radius: 11px; padding-inline: 20px; }
 .price-note { max-width: 42rem; margin-top: 24px; color: var(--home-muted); font-size: 14px; line-height: 1.65; }
