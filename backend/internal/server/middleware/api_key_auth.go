@@ -103,6 +103,13 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 
 		// ── 2. 验证 Key 存在 ─────────────────────────────────────────
 
+		taskRead := false
+		if reseller.ID(c.Request.Context()) > 0 {
+			if look := TenantTaskLookup(c); look.Kind != "" {
+				taskRead = true
+				c.Request = c.Request.WithContext(reseller.WithLookup(c.Request.Context(), look))
+			}
+		}
 		apiKey, err := apiKeyService.GetByKey(c.Request.Context(), apiKeyString)
 		if err != nil {
 			var re *reseller.Error
@@ -173,11 +180,15 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		}
 		// 智能路由：先按候选顺序选出本请求实际命中的分组，后续分组可用性/
 		// 订阅/余额/分发/计费全部以命中组为准。非智能路由 Key 原样通过。
-		apiKey = resolveSmartRouteKey(c, apiKeyService, apiKey)
-		if abortIfAPIKeyGroupUnavailable(c, apiKey) {
+		apiKey, err = resolveTenantAdmission(c, apiKeyService, apiKey)
+		if err != nil || apiKey == nil {
+			AbortWithError(c, 403, "RESELLER_OFFER_UNAVAILABLE", "当前密钥没有可用的分组或报价。")
 			return
 		}
-		if abortIfAPIKeyGroupNotAllowed(c, apiKey) {
+		if !taskRead && abortIfAPIKeyGroupUnavailable(c, apiKey) {
+			return
+		}
+		if !taskRead && abortIfAPIKeyGroupNotAllowed(c, apiKey) {
 			return
 		}
 		ctx := context.WithValue(c.Request.Context(), ctxkey.UserID, apiKey.User.ID)
@@ -188,7 +199,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 		// Async image task polling only reads data that already belongs to the
 		// authenticated key and must remain available after the completed
 		// generation consumes the key's remaining balance.
-		skipBilling := c.Request.URL.Path == "/v1/usage" ||
+		skipBilling := taskRead || c.Request.URL.Path == "/v1/usage" ||
 			billingInfoRequest ||
 			isAsyncImageTaskRead(c.Request.Method, c.Request.URL.Path) ||
 			isStagedFileDelete(c.Request.Method, c.Request.URL.Path)

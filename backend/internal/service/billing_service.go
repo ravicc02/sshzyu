@@ -209,6 +209,10 @@ type UsageTokens struct {
 
 // CostBreakdown 费用明细
 type CostBreakdown struct {
+	// Capture the actual unit before presentation code relabels any video
+	// charge as "video". Surcharges are distinct from the primary meter.
+	Meter                     CostMeter
+	Surcharges                []CostMeter
 	InputCost                 float64 // 文本输入费用（不含图片输入，图片输入单独记入 ImageInputCost）
 	ImageInputCost            float64 // 图片输入 token 费用（如 gpt-image-2 图片编辑）
 	OutputCost                float64
@@ -2092,6 +2096,15 @@ func (s *BillingService) CalculateCostUnified(input CostInput) (*CostBreakdown, 
 	}
 	if err == nil && breakdown != nil {
 		breakdown.BillingMode = string(resolved.Mode)
+		if resolved.Mode == BillingModeToken || resolved.Mode == "" {
+			breakdown.Meter = CostMeter{Unit: "token", Model: input.Model, Source: resolved.Source, Quantity: float64(input.Tokens.InputTokens + input.Tokens.OutputTokens + input.Tokens.CacheCreationTokens + input.Tokens.CacheReadTokens + input.Tokens.ImageInputTokens + input.Tokens.ImageOutputTokens)}
+			if input.VideoTokenBilling || HasVideoTokenPriceIntervals(resolved.Intervals) {
+				breakdown.Meter.Quantity = float64(input.Tokens.OutputTokens)
+				if iv := VideoTokenPriceInterval(resolved.Intervals, input.VideoHasReference); iv != nil {
+					breakdown.Meter.Spec = iv.TierLabel
+				}
+			}
+		}
 		if breakdown.BillingMode == "" {
 			breakdown.BillingMode = string(BillingModeToken)
 		}
@@ -2398,8 +2411,12 @@ func (s *BillingService) calculatePerRequestCost(resolved *ResolvedPricing, inpu
 
 	totalCost := unitPrice * units
 	actualCost := totalCost * input.RateMultiplier
-
+	unit := meterUnit(resolved.Mode)
+	if input.SizeTier == "tts" || input.SizeTier == "stt" || input.SizeTier == "realtime" {
+		unit = "other"
+	}
 	return &CostBreakdown{
+		Meter:      CostMeter{Unit: unit, Model: input.Model, Spec: input.SizeTier, Quantity: units, Source: resolved.Source, Missing: unitPrice == 0 && (resolved.channelPricing == nil || resolved.channelPricing.PerRequestPrice == nil)},
 		TotalCost:  totalCost,
 		ActualCost: actualCost,
 	}, nil
@@ -2712,6 +2729,7 @@ func (s *BillingService) CalculateWebSearchCost(callCount int, groupPrice *float
 		rateMultiplier = 0
 	}
 	return &CostBreakdown{
+		Meter:       CostMeter{Unit: "request", Model: "web_search", Source: "web_search", Quantity: float64(callCount)},
 		TotalCost:   totalCost,
 		ActualCost:  totalCost * rateMultiplier,
 		BillingMode: string(BillingModePerRequest),
@@ -2740,6 +2758,7 @@ func (s *BillingService) CalculateSearchCost(numCalls int, groupPricePer1k *floa
 	unit := pricePer1k / 1000.0
 	total := unit * float64(numCalls)
 	return &CostBreakdown{
+		Meter:       CostMeter{Unit: "request", Model: "search", Source: "search", Quantity: float64(numCalls)},
 		TotalCost:   total,
 		ActualCost:  total * rateMultiplier,
 		BillingMode: string(BillingModePerRequest),
@@ -2786,6 +2805,7 @@ func (s *BillingService) CalculateAudioCost(mode string, durationOrUnits float64
 	}
 	total := unitPrice * durationOrUnits
 	return &CostBreakdown{
+		Meter:       CostMeter{Unit: "other", Model: mode, Source: "audio", Quantity: durationOrUnits},
 		TotalCost:   total,
 		ActualCost:  total * rateMultiplier,
 		BillingMode: string(BillingModePerRequest),
@@ -2817,6 +2837,7 @@ func (s *BillingService) CalculateImageCost(model string, imageSize string, imag
 	actualCost := totalCost * rateMultiplier
 
 	return &CostBreakdown{
+		Meter:       CostMeter{Unit: "image", Model: model, Source: "image", Spec: imageSize, Quantity: float64(imageCount)},
 		TotalCost:   totalCost,
 		ActualCost:  actualCost,
 		BillingMode: string(BillingModeImage),
@@ -2846,6 +2867,7 @@ func (s *BillingService) CalculateVideoCost(model string, resolution string, vid
 	actualCost := totalCost * rateMultiplier
 
 	return &CostBreakdown{
+		Meter:       CostMeter{Unit: "second", Model: model, Source: "video", Spec: resolution, Quantity: float64(videoCount * durationSeconds)},
 		TotalCost:   totalCost,
 		ActualCost:  actualCost,
 		BillingMode: string(BillingModeVideo),

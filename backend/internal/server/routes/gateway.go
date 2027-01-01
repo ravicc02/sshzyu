@@ -78,6 +78,10 @@ func RegisterGatewayRoutes(
 		dispatchOpenAICompatibleCountTokens(c, h.OpenAIGateway.CountTokens, h.OpenAIGateway.GrokCountTokens, h.Gateway.CountTokens)
 	}
 	codexModelsHandler := func(c *gin.Context) {
+		if key, ok := middleware.GetAPIKeyFromContext(c); ok && key.ResellerQuote != nil {
+			h.Gateway.Models(c)
+			return
+		}
 		dispatchCodexModelsGateway(c, h.OpenAIGateway.CodexModels, h.Gateway.CodexModels)
 	}
 	modelsHandler := func(c *gin.Context) {

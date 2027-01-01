@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/shopspring/decimal"
 )
 
 const (
@@ -88,6 +87,7 @@ type Site struct {
 	Enabled bool   `json:"enabled"`
 }
 type Store struct {
+	Cards      CardSource
 	DB         *sql.DB
 	Redis      redis.UniversalClient
 	MainHosts  map[string]bool
@@ -246,86 +246,6 @@ func lockTenant(ctx context.Context, tx *sql.Tx, tid int64) (int64, string, erro
 	return owner, state, err
 }
 
-type Quote struct {
-	TenantID, OwnerID, GroupID int64
-	Take, Retail               decimal.Decimal
-}
-
-func (q Quote) Amounts(official float64) (debit, cost, margin decimal.Decimal) {
-	base := decimal.NewFromFloat(official).Round(10)
-	debit = base.Mul(q.Retail).Round(8)
-	cost = base.Mul(q.Take).Round(8)
-	margin = debit.Sub(cost)
-	return
-}
-
-// Quote resolves the admission price for one tenant request. Retail is the
-// customer's own group rate (user_group_rate_multipliers) when one is set,
-// otherwise the tenant retail rate; either way debit = official * Retail and
-// margin = debit - official * Take. A customer rate below the current take
-// rate fails with ErrPrice, pausing only that customer and group.
-func (s *Store) Quote(ctx context.Context, tid, uid, kid, gid int64) (*Quote, error) {
-	q := &Quote{TenantID: tid, GroupID: gid}
-	var enabled, funded bool
-	err := s.DB.QueryRowContext(ctx, `SELECT r.owner_id,r.take,coalesce(cr.rate_multiplier,r.retail),t.status='active' AND u.balance>=50, c.balance>0
- FROM reseller_current_rates r JOIN reseller_tenants t ON t.id=r.tenant_id
- JOIN users u ON u.id=t.owner_id JOIN users c ON c.id=$2 AND c.tenant_id=t.id AND c.status='active' AND c.deleted_at IS NULL
- JOIN api_keys k ON k.id=$3 AND k.user_id=c.id AND k.tenant_id=t.id AND k.group_id=r.group_id AND k.deleted_at IS NULL
- LEFT JOIN user_group_rate_multipliers cr ON cr.user_id=c.id AND cr.group_id=r.group_id
- WHERE r.tenant_id=$1 AND r.group_id=$4`, tid, uid, kid, gid).Scan(&q.OwnerID, &q.Take, &q.Retail, &enabled, &funded)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrDenied
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !enabled {
-		return nil, ErrUnavailable
-	}
-	if !funded {
-		return nil, ErrBalance
-	}
-	if q.Take.Sign() <= 0 || q.Retail.LessThan(q.Take) {
-		return nil, ErrPrice
-	}
-	return q, nil
-}
-func (s *Store) CustomerRates(ctx context.Context, tid int64) (map[int64]float64, error) {
-	return s.CustomerRatesFor(ctx, tid, 0)
-}
-
-// CustomerRatesFor returns the effective rate per group for one customer:
-// their own group rate when set, otherwise the tenant retail rate. Groups
-// whose effective rate is below the take rate are omitted (unavailable).
-func (s *Store) CustomerRatesFor(ctx context.Context, tid, uid int64) (map[int64]float64, error) {
-	rates := map[int64]float64{}
-	rows, err := s.DB.QueryContext(ctx, `SELECT r.group_id,coalesce(cr.rate_multiplier,r.retail)
- FROM reseller_current_rates r
- LEFT JOIN user_group_rate_multipliers cr ON cr.user_id=$2 AND cr.group_id=r.group_id
- WHERE r.tenant_id=$1 AND coalesce(cr.rate_multiplier,r.retail)>=r.take AND r.take>0`, tid, uid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id int64
-		var rate float64
-		if err = rows.Scan(&id, &rate); err != nil {
-			return nil, err
-		}
-		rates[id] = rate
-	}
-	return rates, rows.Err()
-}
-func (s *Store) CheckGroup(ctx context.Context, tid, gid int64) bool {
-	return s.CheckGroupFor(ctx, tid, 0, gid)
-}
-func (s *Store) CheckGroupFor(ctx context.Context, tid, uid, gid int64) bool {
-	var ok bool
-	return s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM reseller_current_rates r
- LEFT JOIN user_group_rate_multipliers cr ON cr.user_id=$3 AND cr.group_id=r.group_id
- WHERE r.tenant_id=$1 AND r.group_id=$2 AND coalesce(cr.rate_multiplier,r.retail)>=r.take AND r.take>0)`, tid, gid, uid).Scan(&ok) == nil && ok
-}
 func validHTTPS(raw string) bool {
 	if raw == "" {
 		return true

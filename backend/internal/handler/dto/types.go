@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
@@ -105,6 +106,7 @@ type APIKey struct {
 }
 
 type Group struct {
+	SaleItems      []reseller.SaleItem         `json:"sale_items,omitempty"`
 	ID             int64                       `json:"id"`
 	Name           string                      `json:"name"`
 	Description    string                      `json:"description"`

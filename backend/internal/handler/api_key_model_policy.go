@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	middleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -32,6 +33,20 @@ func (h *GatewayHandler) UserGroupModels(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "private, no-store")
 	c.Set(string(middleware.ContextKeyAPIKey), &service.APIKey{UserID: subject.UserID, GroupID: &groupID, Group: group})
+	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
+		quotes, err := scope.Store.CustomerQuotes(c.Request.Context(), scope.Site.ID, subject.UserID, []int64{groupID})
+		if err != nil {
+			response.InternalError(c, "无法读取本站报价。")
+			return
+		}
+		q, ok := quotes[groupID]
+		if !ok {
+			response.Forbidden(c, "分组未上架。")
+			return
+		}
+		writeModelsList(c, group.Platform, q.Models())
+		return
+	}
 	if group.Platform == service.PlatformOpenAI && group.CodexModelsManifestConfig.Enabled {
 		h.pinnedOpenAIModels(c, group)
 		return

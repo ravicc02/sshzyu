@@ -156,7 +156,20 @@ func (r *usageBillingRepository) applyBatchImageBalanceHold(
 		return &service.BatchImageBalanceHoldResult{Applied: false}, nil
 	}
 
-	result, err := apply(ctx, tx, cmd)
+	var result *service.BatchImageBalanceHoldResult
+	if cmd.ResellerQuote != nil {
+		result, err = tenantBatchHold(ctx, tx, cmd)
+	} else {
+		// A pre-cutover tenant job without a snapshot is not a main-site debit.
+		var tenant bool
+		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND tenant_id IS NOT NULL)`, cmd.UserID).Scan(&tenant); err != nil {
+			return nil, err
+		}
+		if tenant && cmd.RequestID != service.BatchImageReleaseRequestID(cmd.BatchID) {
+			return nil, reseller.ErrMeter
+		}
+		result, err = apply(ctx, tx, cmd)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -192,6 +205,13 @@ func (r *usageBillingRepository) applyUsageBillingEffects(ctx context.Context, t
 	if cmd.ResellerQuote != nil {
 		if cmd.SubscriptionID != nil || cmd.SubscriptionCost > 0 {
 			return reseller.ErrDenied
+		}
+		charge, checkErr := cmd.ResellerQuote.Charge(cmd.OfficialCost, cmd.Model)
+		if checkErr != nil {
+			return checkErr
+		}
+		if charge.Debit.InexactFloat64() != cmd.BalanceCost || cmd.APIKeyQuotaCost != 0 && cmd.APIKeyQuotaCost != cmd.BalanceCost || cmd.APIKeyRateLimitCost != 0 && cmd.APIKeyRateLimitCost != cmd.BalanceCost {
+			return reseller.ErrMeter
 		}
 		remaining, err := reseller.ApplySettlement(ctx, tx, *cmd.ResellerQuote, cmd.UserID, cmd.APIKeyID, cmd.RequestID, cmd.Model, cmd.OfficialCost)
 		if err != nil {

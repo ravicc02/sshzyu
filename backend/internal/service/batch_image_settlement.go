@@ -136,6 +136,13 @@ func (s *BatchImageSettlementService) Settle(ctx context.Context, batchID string
 		return nil, err
 	}
 	actualCost := float64(job.SuccessCount) * unitPrice
+	if q := job.ResellerQuote; q != nil {
+		charge, e := BatchCharge(*q, job.SuccessCount)
+		if e != nil {
+			return nil, e
+		}
+		actualCost = charge.Debit.InexactFloat64()
+	}
 	result.ActualCost = actualCost
 	holdAmount := job.EstimatedCost
 	if job.HoldAmount != nil {
@@ -157,6 +164,9 @@ func (s *BatchImageSettlementService) Settle(ctx context.Context, batchID string
 		return nil, err
 	}
 	s.invalidateAuthCache(ctx, job.UserID)
+	if job.ResellerQuote != nil {
+		s.invalidateAuthCache(ctx, job.ResellerQuote.OwnerID)
+	}
 
 	now := time.Now()
 	outputExpiresAt := now.Add(s.outputRetentionAfterTerminal())
@@ -216,6 +226,11 @@ func (s *BatchImageSettlementService) recordSettlementFailure(ctx context.Contex
 func (s *BatchImageSettlementService) failExhaustedSettlement(ctx context.Context, job *BatchImageJob, message string) error {
 	if s == nil || s.Repo == nil {
 		return ErrBatchImageSettlementBillingFailed
+	}
+	if job.ResellerQuote != nil && job.SuccessCount > 0 {
+		// Delivered units require reconciliation. Never release their entire hold
+		// merely because the worker exhausted transient settlement retries.
+		return ErrBatchImageSettlementBillingFailed.WithCause(errors.New("reseller batch pending reconciliation"))
 	}
 	// 释放指纹必须与其余所有释放点（processor/Cancel/recovery）一致地使用 RequestHash：
 	// 它们共享同一 request id，payloadHash 不同会触发 ErrUsageBillingRequestConflict，
@@ -285,6 +300,25 @@ func (s *BatchImageSettlementService) recordUsageLog(ctx context.Context, job *B
 	if job.GroupRateMultiplierWithoutModel != nil {
 		displayMultiplier := *job.GroupRateMultiplierWithoutModel * job.BatchDiscountMultiplier
 		usageLog.RateMultiplierWithoutModel = &displayMultiplier
+	}
+	if q := job.ResellerQuote; q != nil {
+		if job.SuccessCount == 0 {
+			return
+		}
+		charge, err := BatchCharge(*q, job.SuccessCount)
+		if err != nil {
+			return
+		}
+		usageLog.GroupID = &q.GroupID
+		imageSize = q.Cards[0].Spec
+		usageLog.TotalCost = charge.Base.InexactFloat64()
+		usageLog.ImageOutputCost = usageLog.TotalCost
+		usageLog.UnitPriced = charge.Multiplier == nil
+		usageLog.RateMultiplierWithoutModel = nil
+		if charge.Multiplier != nil {
+			usageLog.RateMultiplier = charge.Multiplier.InexactFloat64()
+			usageLog.RateMultiplierWithoutModel = &usageLog.RateMultiplier
+		}
 	}
 	writeUsageLogBestEffort(ctx, s.UsageLogRepo, usageLog, "service.batch_image_settlement")
 }

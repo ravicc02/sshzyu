@@ -43,7 +43,7 @@ func resellerHost(store *reseller.Store) gin.HandlerFunc {
 			return
 		}
 		if site.ID > 0 {
-			if site.Status != "active" && (strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") || path == "/messages" || path == "/responses") {
+			if site.Status != "active" && (site.Status == "sealed" || middleware.TenantTaskLookup(c).Kind == "") && (strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") || path == "/messages" || path == "/responses") {
 				response.Error(c, 402, reseller.ErrUnavailable.Message)
 				c.Abort()
 				return
@@ -117,7 +117,7 @@ func customerRoute(path string) bool {
 	}
 	// 用量全套、Agent、抽奖、渠道状态 v2 均为本人维度接口，整组放行。
 	// 网关（/v1 等）走密钥认证，租户密钥在 GetByKey 校验租户并套零售报价。
-	return path == "/api/v1/usage" || strings.HasPrefix(path, "/api/v1/usage/") ||
+	return strings.HasPrefix(path, "/api/v3/contents/generations/tasks") || path == "/api/v1/usage" || strings.HasPrefix(path, "/api/v1/usage/") ||
 		strings.HasPrefix(path, "/api/v1/agent/") ||
 		strings.HasPrefix(path, "/api/v1/lottery/") ||
 		strings.HasPrefix(path, "/api/v1/channel-monitor-v2/") ||
@@ -153,7 +153,8 @@ func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware
 		method, path string
 		sensitive    bool
 	}{
-		{"GET", "/me", false}, {"POST", "/unlock", false}, {"PUT", "/pricing", false}, {"PUT", "/brand", false}, {"POST", "/domains", false}, {"DELETE", "/domains", false}, {"POST", "/domains/verify", false}, {"POST", "/codes/sold", false}, {"GET", "/codes/export", false}, {"GET", "/customers/:id", false}, {"POST", "/funds", true},
+		{"GET", "/me", false}, {"GET", "/summary", false},
+		{"GET", "/catalog", false}, {"GET", "/catalog/:group/items", false}, {"GET", "/catalog/changes", false}, {"POST", "/catalog/trial", false}, {"POST", "/catalog/preview", false}, {"PATCH", "/catalog", false}, {"POST", "/unlock", false}, {"PUT", "/pricing", false}, {"PUT", "/brand", false}, {"POST", "/domains", false}, {"DELETE", "/domains", false}, {"POST", "/domains/verify", false}, {"POST", "/codes/sold", false}, {"GET", "/codes/export", false}, {"GET", "/customers/:id", false}, {"POST", "/funds", true},
 		// Customer management, bound to the owner's own tenant. Money
 		// movement and password reset are step-up sensitive like /funds.
 		{"POST", "/customers/:id/balance", true}, {"POST", "/customers/:id/password", true},
@@ -172,6 +173,8 @@ func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware
 		sensitive    bool
 	}{
 		{"GET", "/tenants", false}, {"GET", "/tenants/:tenant", false}, {"GET", "/candidates", false}, {"GET", "/groups", false}, {"GET", "/codes", false}, {"GET", "/stats", false}, {"GET", "/tenants/:tenant/customers/:id", false},
+		{"GET", "/catalog", false}, {"GET", "/catalog/:group/items", false}, {"GET", "/catalog/changes", false}, {"POST", "/catalog/trial", false}, {"POST", "/catalog/preview", false}, {"PATCH", "/catalog", true},
+		{"GET", "/tenants/:tenant/catalog", false}, {"GET", "/tenants/:tenant/catalog/:group/items", false}, {"GET", "/tenants/:tenant/catalog/changes", false}, {"POST", "/tenants/:tenant/catalog/trial", false}, {"POST", "/tenants/:tenant/catalog/preview", false}, {"PATCH", "/tenants/:tenant/catalog", true},
 		{"POST", "/tenants", true}, {"POST", "/rates", true}, {"POST", "/status", true}, {"POST", "/codes", true}, {"POST", "/codes/void", true}, {"POST", "/withdrawals", true},
 		// Admin mirror of customer management; all writes step-up sensitive.
 		{"POST", "/tenants/:tenant/customers/:id/balance", true}, {"POST", "/tenants/:tenant/customers/:id/password", true},
@@ -188,6 +191,8 @@ func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware
 }
 
 type resellerInput struct {
+	Patch reseller.CatalogPatch `json:"patch"`
+	Trial reseller.Trial        `json:"trial"`
 	reseller.Brand
 	User      int64
 	Tenant    int64
@@ -268,8 +273,45 @@ func positiveID(raw string) int64 {
 	return id
 }
 func dispatchReseller(ctx context.Context, c *gin.Context, s *reseller.Store, uid int64, admin bool, route string, b resellerInput) (any, error) {
+	if strings.HasPrefix(route, "/catalog") || strings.HasPrefix(route, "/tenants/:tenant/catalog") {
+		var tid int64
+		var err error
+		if !admin {
+			tid, err = s.Owned(ctx, uid)
+			if err != nil {
+				return nil, err
+			}
+		} else if strings.HasPrefix(route, "/tenants/") {
+			tid = positiveID(c.Param("tenant"))
+			if tid == 0 {
+				return nil, reseller.ErrMissing
+			}
+		}
+		switch strings.TrimPrefix(route, "/tenants/:tenant") {
+		case "/catalog/changes":
+			return s.CatalogHistory(ctx, tid, admin, queryInt(c, "page"))
+		case "/catalog/trial":
+			return s.Trial(ctx, tid, admin, b.Trial)
+		case "/catalog/preview":
+			return s.ChangeCatalog(ctx, uid, tid, admin, false, b.Patch)
+		case "/catalog":
+			if c.Request.Method == http.MethodPatch {
+				return s.ChangeCatalog(ctx, uid, tid, admin, true, b.Patch)
+			}
+		case "/catalog/:group/items":
+			if positiveID(c.Param("group")) == 0 {
+				return nil, reseller.ErrMissing
+			}
+		default:
+			return nil, reseller.ErrMissing
+		}
+		return s.Catalog(ctx, tid, admin, reseller.CatalogFilter{Page: queryInt(c, "page"), Limit: queryInt(c, "limit"), Group: positiveID(c.Param("group")), Provider: c.Query("provider"), Capability: c.Query("capability"), Unit: c.Query("unit"), Search: c.Query("search"), Status: c.Query("status")})
+	}
 	if admin {
 		return adminReseller(ctx, c, s, uid, route, b)
+	}
+	if route == "/summary" {
+		return s.Summary(ctx, uid)
 	}
 	if route == "/me" {
 		return s.Account(ctx, uid)

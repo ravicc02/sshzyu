@@ -122,7 +122,11 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			abortWithGoogleError(c, 401, "User account is not active")
 			return
 		}
-		apiKey = resolveSmartRouteKey(c, apiKeyService, apiKey)
+		apiKey, err = resolveTenantAdmission(c, apiKeyService, apiKey)
+		if err != nil || apiKey == nil {
+			abortWithGoogleError(c, 403, "当前密钥没有可用的分组或报价。")
+			return
+		}
 		// 请求头覆写变量（{{user_id}} 等）的取值来源，与 APIKeyAuth 保持一致。
 		c.Request = c.Request.WithContext(service.WithHeaderOverrideRequestScope(
 			c.Request.Context(), apiKey.User.ID, apiKey.ID, apiKey.GroupID))

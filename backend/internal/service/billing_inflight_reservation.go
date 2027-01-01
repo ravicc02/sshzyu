@@ -761,6 +761,9 @@ func (d inflightEstimateDeps) estimate(ctx context.Context, apiKey *APIKey, req 
 		// 非计量请求（媒体状态查询、custom-voices 等）：无需预留，也不算「无法定价」。
 		return 0, true
 	}
+	if apiKey.ResellerQuote != nil {
+		return d.estimateTenant(ctx, apiKey, req)
+	}
 	primary, _, _ := inflightBillingModelCandidates(ctx, d, apiKey, req.Model)
 	// 预扣倍率与实扣同源：按计费模型（首选候选）应用模型级倍率，避免预扣与实扣偏差。
 	textRate, imageRate := d.rates(ctx, apiKey, firstUsageBillingModel(primary))

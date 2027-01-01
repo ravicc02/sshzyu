@@ -8,6 +8,7 @@ import (
 	"time"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 )
 
 const (
@@ -139,6 +140,7 @@ type BatchImageJob struct {
 	BillableUnitPrice               float64
 	HoldUnitPrice                   float64
 	PricingSnapshotVersion          int
+	ResellerQuote                   *reseller.Quote `json:"-"`
 	Currency                        string
 	HoldID                          *string
 
@@ -205,6 +207,7 @@ type CreateBatchImageJobParams struct {
 	BillableUnitPrice               float64
 	HoldUnitPrice                   float64
 	PricingSnapshotVersion          int
+	ResellerQuote                   *reseller.Quote `json:"-"`
 	Currency                        string
 	HoldID                          *string
 

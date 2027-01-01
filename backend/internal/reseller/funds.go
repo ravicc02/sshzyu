@@ -3,6 +3,7 @@ package reseller
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -16,7 +17,7 @@ import (
 // never use the main-site fallback that permits an overdraft. The quote was
 // captured when the request was authenticated, before contacting the upstream.
 func ApplySettlement(ctx context.Context, tx *sql.Tx, q Quote, uid, kid int64, request, model string, official float64) (float64, error) {
-	if q.TenantID <= 0 || q.OwnerID == uid || q.Take.Sign() <= 0 || q.Retail.LessThan(q.Take) || official < 0 || request == "" {
+	if q.TenantID <= 0 || q.OwnerID == uid || q.Take.Sign() <= 0 || q.CustomerID != uid || q.KeyID != kid || q.GroupID <= 0 || q.Version == "" || official < 0 || request == "" {
 		return 0, ErrPrice
 	}
 	owner, _, err := lockTenant(ctx, tx, q.TenantID)
@@ -26,14 +27,23 @@ func ApplySettlement(ctx context.Context, tx *sql.Tx, q Quote, uid, kid int64, r
 	if owner != q.OwnerID {
 		return 0, ErrDenied
 	}
-	debit, cost, margin := q.Amounts(official)
+	charge, err := q.Charge(official, model)
+	if err != nil {
+		return 0, err
+	}
+	debit, cost, margin := charge.Debit, charge.Cost, charge.Margin
+	if q.TaskID != "" {
+		if err = settleTask(ctx, tx, q, request); err != nil {
+			return 0, err
+		}
+	}
 	// Balance the owner granted from the main wallet was already paid for at
 	// grant time; consuming it here offsets the main-wallet debit instead of
 	// charging the owner twice. Redeem-code balance has no outstanding grant,
 	// so it keeps the original behaviour. The tenant lock serializes grants,
 	// clawbacks and settlements, so this read cannot race another writer.
 	var outstanding decimal.Decimal
-	err = tx.QueryRowContext(ctx, `SELECT reseller_grant_outstanding FROM users WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, uid, q.TenantID).Scan(&outstanding)
+	err = tx.QueryRowContext(ctx, `SELECT reseller_grant_outstanding FROM users WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL FOR UPDATE`, uid, q.TenantID).Scan(&outstanding)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrDenied
 	}
@@ -63,8 +73,19 @@ func ApplySettlement(ctx context.Context, tx *sql.Tx, q Quote, uid, kid int64, r
 	if err != nil {
 		return 0, err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_settlements(tenant_id,customer_id,api_key_id,request_id,group_id,model,official,take,retail,debit,cost,margin,grant_consumed)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, q.TenantID, uid, kid, request, q.GroupID, model, decimal.NewFromFloat(official).Round(10), q.Take, q.Retail, debit, cost, margin, consumed); err != nil {
+	kind := "amount"
+	var take, retail any
+	if charge.Multiplier != nil {
+		kind = "rate"
+		take = q.Take
+		retail = *charge.Multiplier
+	}
+	snapshot, err := json.Marshal(q)
+	if err != nil {
+		return 0, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_settlements(tenant_id,customer_id,api_key_id,request_id,group_id,model,official,take,retail,debit,cost,margin,grant_consumed,pricing_version,pricing_snapshot,unit,spec,quantity,billing_model,charge_kind)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`, q.TenantID, uid, kid, request, q.GroupID, model, charge.Base, take, retail, debit, cost, margin, consumed, q.Version, string(snapshot), charge.Unit, charge.Spec, charge.Quantity, charge.Model, kind); err != nil {
 		return 0, err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE reseller_tenants SET distribution=distribution+$1 WHERE id=$2`, margin, q.TenantID)
@@ -88,16 +109,31 @@ func setPrices(ctx context.Context, tx *sql.Tx, tid, owner, actor int64, rates m
 		}
 		var name string
 		var take decimal.Decimal
-		err := tx.QueryRowContext(ctx, `SELECT name,take FROM reseller_current_rates WHERE tenant_id=$1 AND group_id=$2`, tid, id).Scan(&name, &take)
+		err := tx.QueryRowContext(ctx, `SELECT name,take FROM reseller_editable_rates WHERE tenant_id=$1 AND group_id=$2`, tid, id).Scan(&name, &take)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrPrice
 		}
 		if err != nil {
 			return err
 		}
+		var advanced bool
+		var old decimal.Decimal
+		if err = tx.QueryRowContext(ctx, `SELECT retail,EXISTS(SELECT 1 FROM reseller_price_rules WHERE tenant_id=$1 AND group_id=$2) FROM reseller_editable_rates WHERE tenant_id=$1 AND group_id=$2`, tid, id).Scan(&old, &advanced); err != nil {
+			return err
+		}
+		if advanced {
+			return conflict("该组使用了分项规则，请在分组与定价页修改。")
+		}
+		op, err := randomHex(12)
+		if err != nil {
+			return err
+		}
 		if !wholesale {
 			if rate.LessThan(take) {
 				return conflict(fmt.Sprintf("%s 的零售倍率不能低于 %s×。", name, take))
+			}
+			if err = event(ctx, tx, actor, tid, id, "legacy_retail", "兼容倍率接口", op, old, rate); err != nil {
+				return err
 			}
 			if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_prices(tenant_id,group_id,retail) VALUES($1,$2,$3)
     ON CONFLICT(tenant_id,group_id) DO UPDATE SET retail=excluded.retail,updated_at=now()`, tid, id, rate); err != nil {
@@ -108,8 +144,11 @@ func setPrices(ctx context.Context, tx *sql.Tx, tid, owner, actor int64, rates m
 		if rate.Equal(take) {
 			continue
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO user_group_rate_multipliers(user_id,group_id,rate_multiplier,created_at,updated_at)
-   VALUES($1,$2,$3,now(),now()) ON CONFLICT(user_id,group_id) DO UPDATE SET rate_multiplier=excluded.rate_multiplier,updated_at=now()`, owner, id, rate); err != nil {
+		if err = event(ctx, tx, actor, tid, id, "take", "分售专用拿货价", op, take, rate); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_group_grants(tenant_id,group_id,take) VALUES($1,$2,$3)
+ ON CONFLICT(tenant_id,group_id) DO UPDATE SET take=excluded.take,legacy_owner_rate=false`, tid, id, rate); err != nil {
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_rate_changes(tenant_id,group_id,actor_id,old_rate,new_rate) VALUES($1,$2,$3,$4,$5)`, tid, id, actor, take, rate); err != nil {
@@ -128,12 +167,24 @@ func setPrices(ctx context.Context, tx *sql.Tx, tid, owner, actor int64, rates m
 func (s *Store) SetPrices(ctx context.Context, tid, actor int64, rates map[int64]decimal.Decimal, wholesale bool) error {
 	var uid int64
 	err := transaction(ctx, s.DB, func(tx *sql.Tx) error {
-		owner, _, err := lockTenant(ctx, tx, tid)
+		if err := lockCatalog(ctx, tx); err != nil {
+			return err
+		}
+		owner, state, err := lockTenant(ctx, tx, tid)
 		if err != nil {
 			return err
 		}
 		uid = owner
-		if !wholesale && owner != actor {
+		if wholesale {
+			var allowed bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND role='admin' AND tenant_id IS NULL AND status='active' AND deleted_at IS NULL)`, actor).Scan(&allowed); err != nil {
+				return err
+			}
+			if !allowed {
+				return ErrDenied
+			}
+		}
+		if !wholesale && (owner != actor || state == "sealed") {
 			return ErrDenied
 		}
 		return setPrices(ctx, tx, tid, owner, actor, rates, wholesale)

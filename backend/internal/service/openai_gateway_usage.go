@@ -16,6 +16,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"go.uber.org/zap"
 )
 
@@ -390,6 +391,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		if !isUsagePricingUnavailableError(err) {
 			return err
 		}
+		if apiKey.ResellerQuote != nil {
+			return reseller.ErrPrice
+		}
 		// 定价缺失回到既有的全平台 fail-open 设计：零成本落账 + Warn 告警。
 		// ollama_cloud 的请求期拒绝已前移到上游 I/O 之前的定价预检（见
 		// openai_gateway_ollama_cloud_pricing_preflight.go）；记账阶段拒绝会在
@@ -466,6 +470,12 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		}
 	}
 
+	if q := apiKey.ResellerQuote; q != nil && q.TaskKind == "video" {
+		cost, err = frozenVideoCost(q, result)
+		if err != nil {
+			return err
+		}
+	}
 	// Determine billing type
 	isSubscriptionBilling := subscription != nil && apiKey.Group != nil && apiKey.Group.IsSubscriptionType()
 	billingType := BillingTypeBalance
@@ -477,6 +487,12 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	durationMs := int(result.Duration.Milliseconds())
 	accountRateMultiplier := account.BillingRateMultiplier()
 	requestID := resolveUsageBillingRequestID(ctx, result.RequestID)
+	if q := apiKey.ResellerQuote; q != nil && q.TaskKind == "video" {
+		requestID = StableGrokVideoBillingRequestID(q.TaskID)
+	}
+	if q := apiKey.ResellerQuote; q != nil && q.TaskKind == "image" {
+		requestID = "reseller-image:" + q.TaskID
+	}
 	if result.OpenAIWSMode && AgentInvocationFromContext(ctx) == nil {
 		if upstreamRequestID := strings.TrimSpace(result.RequestID); upstreamRequestID != "" {
 			requestID = upstreamRequestID
@@ -668,6 +684,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {
+		if apiKey.ResellerQuote != nil {
+			return billingErr
+		}
 		usageLog.ActualCost = 0
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.openai_gateway")
 		return billingErr
@@ -738,6 +757,9 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 	pricingAt time.Time,
 ) (*CostBreakdown, error) {
 	billingModel := firstUsageBillingModel(billingModels)
+	if apiKey != nil && apiKey.ResellerQuote != nil && apiKey.ResellerQuote.TaskKind == "video" {
+		return frozenVideoCost(apiKey.ResellerQuote, result)
+	}
 	if result != nil && result.WebSearchCalls > 0 {
 		// Codex alpha/search 网页搜索按次计费：上游不返回 usage/token 字段，单价只取
 		// 分组覆盖价（nil 时默认 0.01 = 官方 $10/1000 次），不参与渠道级模型定价。
@@ -851,6 +873,7 @@ func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(
 		return tokenCost, nil
 	}
 	// Additive: tokens + search surcharge.
+	tokenCost.addSurcharge(searchCost.Meter, searchCost.TotalCost)
 	tokenCost.TotalCost += searchCost.TotalCost
 	tokenCost.ActualCost += searchCost.ActualCost
 	return tokenCost, nil
@@ -1244,6 +1267,9 @@ func (s *OpenAIGatewayService) calculateOpenAIVideoCost(
 			Resolved:        resolved,
 		})
 		if err == nil {
+			if resolved.Mode == BillingModeImage {
+				cost.Meter.Unit = reseller.Request
+			}
 			cost.BillingMode = string(BillingModeVideo)
 			return cost
 		}

@@ -257,7 +257,7 @@ const onboardingStore = useOnboardingStore()
 const adminSettingsStore = useAdminSettingsStore()
 const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
 void refreshBatchImageAccess()
-const { tenant, load: loadReseller } = useReseller()
+const { shopId: tenant, loadIdentity: loadReseller } = useReseller()
 
 const sidebarCollapsed = computed(() => appStore.sidebarCollapsed)
 const mobileOpen = computed(() => appStore.mobileOpen)
@@ -862,7 +862,7 @@ function resellerNav(): NavItem {
       { path: '/reseller/overview', label: '总览', icon: DashboardIcon },
       { path: '/reseller/customers', label: '用户管理', icon: UsersIcon },
       { path: '/reseller/codes', label: '兑换码', icon: TicketIcon },
-      { path: '/reseller/pricing', label: '定价', icon: CreditCardIcon },
+      { path: '/reseller/pricing', label: '分组与定价', icon: CreditCardIcon },
       { path: '/reseller/finance', label: '财务', icon: ChartIcon },
       { path: '/reseller/domain', label: '域名', icon: GlobeIcon },
       { path: '/reseller/settings', label: '店铺设置', icon: CogIcon }
@@ -874,6 +874,7 @@ const resellerAdminNav: NavItem = {
   path: '/admin/resellers', label: '代理管理', icon: UsersIcon, expandOnly: true,
   children: [
     { path: '/admin/resellers', label: '代理列表', icon: UsersIcon },
+    { path: '/admin/resellers/groups', label: '分组分发', icon: CreditCardIcon },
     { path: '/admin/resellers/codes', label: '发码', icon: TicketIcon },
     { path: '/admin/resellers/stats', label: '全局统计', icon: ChartIcon }
   ]

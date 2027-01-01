@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"go.uber.org/zap"
@@ -40,7 +41,21 @@ func prepareVideoAPICompletionBilling(
 		reqLog.Error("video_api.billing_skipped_missing_model", zap.String("request_id", taskRequestID))
 		return nil
 	}
-	mode := h.gatewayService.VideoAPIBillingMode(ctx, apiKey, model)
+	var mode service.BillingMode
+	if apiKey.ResellerQuote != nil {
+		if pending == nil {
+			return nil
+		}
+		if apiKey.TenantVideoUnit() == reseller.Token {
+			mode = service.BillingModeToken
+		}
+		if (mode == service.BillingModeToken && statusResult.Usage.OutputTokens <= 0) || (apiKey.TenantVideoUnit() == reseller.Second && statusResult.VideoDurationSeconds <= 0 && pending.VideoDurationSeconds <= 0) {
+			_ = reseller.From(ctx).Store.TaskState(ctx, *apiKey.ResellerQuote, "review", "完成回执缺少计费数量")
+			return nil
+		}
+	} else {
+		mode = h.gatewayService.VideoAPIBillingMode(ctx, apiKey, model)
+	}
 	if mode == service.BillingModeToken && statusResult.Usage.OutputTokens <= 0 {
 		reqLog.Error("video_api.token_billing_skipped_missing_usage",
 			zap.String("request_id", taskRequestID),

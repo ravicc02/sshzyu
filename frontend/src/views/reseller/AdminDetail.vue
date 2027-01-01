@@ -14,6 +14,7 @@
     </div>
     <template v-if="row">
       <div class="card">
+        <div class="flex justify-end px-6 pt-4"><RouterLink class="btn btn-secondary btn-sm" :to="{path:'/admin/resellers/groups',query:{tenant:row?.id}}">分配分组</RouterLink></div>
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-dark-700">
           <h2 class="font-semibold text-gray-900 dark:text-white">基本信息</h2>
           <AdminStatus :row="row" @changed="setTenant" />

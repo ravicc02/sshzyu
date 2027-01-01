@@ -24,7 +24,12 @@
         <template #cell-status="{ row }">
           <StatusBadge :status="badge(row).kind" :label="badge(row).label" />
         </template>
-        <template #actions="{ row }"><AdminStatus :row="row" @changed="load" /></template>
+        <template #actions="{ row }">
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <RouterLink class="btn btn-secondary btn-sm" :to="{ path: '/admin/resellers/groups', query: { tenant: row.id } }">分配分组</RouterLink>
+            <AdminStatus :row="row" @changed="load" />
+          </div>
+        </template>
         <template #cell-balance="{ row }"><span :class="{ 'text-red-600 dark:text-red-400': low(row) }">{{ money(row.balance) }}</span></template>
         <template #cell-distribution="{ row }">
           {{ money(row.distribution) }}
@@ -43,7 +48,7 @@
         </label>
         <p v-if="!choices.length && !searching" class="text-xs text-gray-500 dark:text-gray-400">暂无匹配的未开通账号，请更换关键词。</p>
         <p v-if="selected" class="break-all text-sm text-gray-700 dark:text-gray-200">{{ selected.email }}</p>
-        <p class="text-sm text-gray-600 dark:text-gray-300">从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。</p>
+        <p class="text-sm text-gray-600 dark:text-gray-300">从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，新获分组待代理确认上架。</p>
         <p v-if="selected && selected.balance < 100" role="alert" class="text-sm text-red-600 dark:text-red-400">账号主余额不足 100，请先充值。</p>
         <p v-if="formError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ formError }}</p>
       </form>

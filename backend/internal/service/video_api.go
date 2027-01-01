@@ -822,8 +822,6 @@ func (s *OpenAIGatewayService) ForwardVideoAPI(
 	if endpoint == VideoAPIEndpointStatus && !cfg.mikoto {
 		respBody = rewriteVideoAPIContentURLs(respBody, cfg, requestID, grokMediaContentProxyURL(c, requestID))
 	}
-	writeGrokMediaResponse(c, resp, respBody, s.responseHeaderFilter)
-
 	result := &OpenAIForwardResult{
 		RequestID:         firstNonEmpty(resp.Header.Get("x-request-id"), resp.Header.Get("request-id")),
 		UpstreamHeaders:   resp.Header,
@@ -861,6 +859,10 @@ func (s *OpenAIGatewayService) ForwardVideoAPI(
 			result.VideoDurationSeconds = meta.DurationSeconds
 		}
 	}
+	if err := persistMediaAdmission(ctx, account.ID, result); err != nil {
+		return nil, err
+	}
+	writeGrokMediaResponse(c, resp, respBody, s.responseHeaderFilter)
 	return result, nil
 }
 

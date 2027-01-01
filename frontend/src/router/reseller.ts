@@ -8,9 +8,10 @@ const pages = [
   ['/reseller/codes', '兑换码管理', 'ResellerCodesView'],
   ['/reseller/finance', '财务', 'ResellerFinanceView'],
   ['/reseller/domain', '自定义域名', 'ResellerDomainView'],
-  ['/reseller/pricing', '分组定价', 'ResellerPricingView'],
+  ['/reseller/pricing', '分组与定价', 'ResellerPricingView'],
   ['/reseller/settings', '店铺设置', 'ResellerSettingsView'],
   ['/admin/resellers', '代理列表', 'AdminList'],
+  ['/admin/resellers/groups', '分组分发', 'AdminGroups'],
   ['/admin/resellers/detail', '代理详情', 'AdminDetail'],
   ['/admin/resellers/codes', '发码', 'AdminCodes'],
   ['/admin/resellers/stats', '全局统计', 'AdminStats']

@@ -594,7 +594,7 @@ func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group 
 
 // Create 创建API Key
 func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIKeyRequest) (*APIKey, error) {
-	if reseller.ID(ctx) > 0 && req.GroupID == nil {
+	if reseller.ID(ctx) > 0 && req.GroupID == nil && (!req.SmartRouting || len(req.RouteGroupIDs) == 0) {
 		return nil, ErrGroupNotAllowed
 	}
 	if err := validateCreateAPIKeyRequest(req); err != nil {
@@ -1004,6 +1004,21 @@ func (s *APIKeyService) GetByID(ctx context.Context, id int64) (*APIKey, error) 
 
 // GetByKey 根据Key字符串获取API Key（用于认证）
 func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, error) {
+	if reseller.ID(ctx) > 0 {
+		if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || !utf8.ValidString(key) {
+			return nil, ErrAPIKeyNotFound
+		}
+		current, err := s.lookupAPIKeyForAuth(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		if current == nil || current.User == nil || current.User.TenantID != reseller.ID(ctx) {
+			return nil, ErrAPIKeyNotFound
+		}
+		current.Key = key
+		s.compileAPIKeyIPRules(current)
+		return s.tenantKey(ctx, current)
+	}
 	k, err := s.lookupByKey(ctx, key)
 	if err != nil || k == nil {
 		return k, err
@@ -1018,26 +1033,7 @@ func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, erro
 	if k.User.TenantID != scope.Site.ID {
 		return nil, ErrAPIKeyNotFound
 	}
-	if scope.Site.ID == 0 {
-		return k, nil
-	}
-	if scope.Store == nil || k.GroupID == nil || k.Group == nil {
-		return nil, ErrAPIKeyNotFound
-	}
-	quote, err := scope.Store.Quote(ctx, scope.Site.ID, k.UserID, k.ID, *k.GroupID)
-	if err != nil {
-		return nil, err
-	}
-	// Never install a request-specific quote in the shared key snapshot.
-	copyKey := *k
-	user := *k.User
-	group := *k.Group
-	group.RateMultiplier = quote.Retail.InexactFloat64()
-	user.AllowedGroups = []int64{group.ID}
-	copyKey.User = &user
-	copyKey.Group = &group
-	copyKey.ResellerQuote = quote
-	return &copyKey, nil
+	return k, nil
 }
 
 func (s *APIKeyService) lookupByKey(ctx context.Context, key string) (*APIKey, error) {
@@ -1226,6 +1222,18 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		}
 		if apiKey.GroupID != nil {
 			apiKey.RouteGroupIDs = append([]int64{*apiKey.GroupID}, rest...)
+			if reseller.ID(ctx) > 0 {
+				user, err := s.userRepo.GetByID(ctx, userID)
+				if err != nil {
+					return nil, err
+				}
+				if len(apiKey.RouteGroupIDs) > MaxSmartRouteGroups {
+					return nil, ErrGroupNotAllowed
+				}
+				if err = s.validateSmartRouteGroups(ctx, user, apiKey.RouteGroupIDs); err != nil {
+					return nil, err
+				}
+			}
 			fields.SmartRouting = true
 		}
 	}

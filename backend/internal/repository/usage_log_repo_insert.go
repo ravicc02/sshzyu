@@ -1286,6 +1286,10 @@ func prepareUsageLogInsert(log *service.UsageLog) usageLogInsertPrepared {
 	log.RequestID = requestID
 
 	rateMultiplier := log.RateMultiplier
+	var rateArg any = rateMultiplier
+	if log.UnitPriced {
+		rateArg = nil
+	}
 	log.SyncRequestTypeAndLegacyFields()
 	requestType := int16(log.RequestType)
 
@@ -1359,7 +1363,7 @@ func prepareUsageLogInsert(log *service.UsageLog) usageLogInsertPrepared {
 			log.CacheReadCost,
 			log.TotalCost,
 			log.ActualCost,
-			rateMultiplier,
+			rateArg,
 			log.AccountRateMultiplier,
 			log.BillingType,
 			requestType,

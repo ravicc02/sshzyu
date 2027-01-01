@@ -94,6 +94,9 @@ func ProvideRouter(
 	})
 
 	store := reseller.New(db, redisClient)
+	if handlers.ModelPlaza != nil {
+		store.Cards = handlers.ModelPlaza.CatalogSource()
+	}
 	if base, err := url.Parse(cfg.Server.FrontendURL); err == nil && base.Hostname() != "" {
 		store.MainHosts[reseller.Host(base.Hostname())] = true
 	}

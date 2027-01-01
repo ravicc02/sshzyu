@@ -11,6 +11,7 @@ import (
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -156,6 +157,12 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 	setOpsRequestContext(c, requestModel, false)
 	setOpsEndpointContext(c, "", int16(service.RequestTypeSync))
 
+	if isGrokVideoCreateEndpoint(endpoint) && apiKey.ResellerQuote != nil {
+		if err := apiKey.ValidateVideoAdmission(c.Request.Context(), endpoint, requestModel, requestInfo.Resolution, videoAPIRequest.HasReferenceVideo); err != nil {
+			h.errorResponse(c, 409, "pricing_unavailable", "该模型、规格或单位没有可用报价。")
+			return
+		}
+	}
 	if endpoint.IsGenerationRequest() {
 		if endpoint.IsVideoAPI() {
 			if err := h.gatewayService.ValidateVideoAPIRequestPricing(c.Request.Context(), apiKey, routingModel, requestInfo.Resolution); err != nil {
@@ -209,16 +216,18 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 	if quotaPlatform == "" {
 		quotaPlatform = platform
 	}
-	if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, quotaPlatform); err != nil {
-		reqLog.Info("grok_media.billing_eligibility_check_failed", zap.Error(err))
-		status, code, message, retryAfter := billingErrorDetails(err)
-		if retryAfter > 0 {
-			c.Header("Retry-After", strconv.Itoa(retryAfter))
+	if apiKey.ResellerTask == nil {
+		if err := h.billingCacheService.CheckBillingEligibility(c.Request.Context(), apiKey.User, apiKey, apiKey.Group, subscription, quotaPlatform); err != nil {
+			reqLog.Info("grok_media.billing_eligibility_check_failed", zap.Error(err))
+			status, code, message, retryAfter := billingErrorDetails(err)
+			if retryAfter > 0 {
+				c.Header("Retry-After", strconv.Itoa(retryAfter))
+			}
+			h.errorResponse(c, status, code, message)
+			return
 		}
-		h.errorResponse(c, status, code, message)
-		return
-	}
 
+	}
 	// 余额模式在途预留（与计费同口径估算；计费任务扣减余额缓存后才释放）。
 	inflightDone, inflightErr := reserveInflightBalance(c, h.billingCacheService, h.gatewayService, apiKey, subscription, grokMediaInflightEstimate(endpoint, routingModel, requestInfo, body))
 	if inflightErr != nil {
@@ -239,9 +248,15 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 	boundLookupAccountID := int64(0)
 	if endpoint.IsVideoLookupRequest() {
 		sessionHash = service.GrokMediaVideoRequestSessionHash(requestID, subject.UserID, apiKey.ID)
-		boundLookupAccountID, err = h.gatewayService.ResolveGrokMediaVideoRequestAccount(
-			c.Request.Context(), apiKey.GroupID, requestID, subject.UserID, apiKey.ID,
-		)
+		if apiKey.ResellerTask != nil {
+			if apiKey.ResellerTask.Quote.TaskID != requestID {
+				h.errorResponse(c, 404, "not_found_error", "Video request not found")
+				return
+			}
+			boundLookupAccountID = apiKey.ResellerTask.Account
+		} else {
+			boundLookupAccountID, err = h.gatewayService.ResolveGrokMediaVideoRequestAccount(c.Request.Context(), apiKey.GroupID, requestID, subject.UserID, apiKey.ID)
+		}
 		if err != nil || boundLookupAccountID <= 0 {
 			reqLog.Info("grok_media.video_lookup_owner_binding_missing", zap.Error(err))
 			h.errorResponse(c, http.StatusNotFound, "not_found_error", "Video request not found")
@@ -266,6 +281,7 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 	if isGrokVideoCreateEndpoint(endpoint) {
 		videoCreateStartedAt = service.GrokVideoPendingCreatedAtNow()
 	}
+	requestCtx = service.WithMediaAdmission(requestCtx, apiKey, endpoint, videoCreateStartedAt)
 	maxAccountSwitches := h.maxAccountSwitches
 	if maxAccountSwitches <= 0 {
 		maxAccountSwitches = 3
@@ -545,7 +561,7 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 		}
 
 		h.gatewayService.ReportOpenAIAccountScheduleResult(account, grokMediaScheduleModel(account, routingModel, result), true, nil)
-		if isGrokVideoCreateEndpoint(endpoint) && strings.TrimSpace(result.ResponseID) != "" {
+		if apiKey.ResellerQuote == nil && isGrokVideoCreateEndpoint(endpoint) && strings.TrimSpace(result.ResponseID) != "" {
 			if err := h.gatewayService.BindGrokMediaVideoRequestAccount(
 				requestCtx, apiKey.GroupID, result.ResponseID, subject.UserID, apiKey.ID, account.ID,
 			); err != nil {
@@ -588,6 +604,9 @@ func (h *OpenAIGatewayHandler) handleGrokMedia(c *gin.Context, endpoint service.
 		}
 		// Status poll OR content download can observe official done+video.url.
 		// Both paths share the same claim key so the customer is charged once.
+		if apiKey.ResellerTask != nil && apiKey.ResellerTask.State == "settled" {
+			return
+		}
 		if endpoint == service.SeedanceEndpointStatus {
 			if billResult := prepareSeedanceCompletionBilling(requestCtx, h, apiKey, subject, requestID, result); billResult != nil {
 				recordGrokMediaUsage(c, h, reqLog, apiKey, subject, subscription, account, billResult, billResult.Model, body, requestID)
@@ -707,6 +726,9 @@ func prepareGrokVideoCompletionBilling(
 	pending, loadErr := h.gatewayService.LoadGrokVideoPendingBilling(ctx, taskRequestID, subject.UserID, apiKey.ID)
 	if loadErr != nil {
 		reqLog.Warn("grok_media.video_pending_billing_load_failed", zap.String("request_id", taskRequestID), zap.Error(loadErr))
+	}
+	if pending == nil && apiKey.ResellerQuote != nil {
+		return nil
 	}
 	if pending == nil {
 		// Status omits resolution; without pending we would silently default to 480p and underbill.
@@ -840,6 +862,16 @@ func recordGrokMediaUsage(
 			payloadForHash = []byte(videoTaskID)
 		}
 	}
+	if q := apiKey.ResellerQuote; q != nil && q.TaskKind == "video" {
+		result.ResponseID = q.TaskID
+		result.RequestID = service.StableGrokVideoBillingRequestID(q.TaskID)
+		if account.Platform == service.PlatformVideo {
+			result.RequestID = service.StableVideoAPIBillingRequestID(q.TaskID)
+		}
+		payloadForHash = []byte(q.TaskID)
+		channelUsageFields.OriginalModel = q.Model
+	}
+	store := reseller.From(c.Request.Context()).Store
 	requestPayloadHash := service.HashUsageRequestPayload(payloadForHash)
 	// This path only submits generated images and claimed video completions.
 	// Seedance bills completion tokens with VideoCount == 0, so the generic
@@ -861,7 +893,9 @@ func recordGrokMediaUsage(
 			SessionID:          sessionID,
 			ChannelUsageFields: channelUsageFields,
 		}); err != nil {
-			if videoTaskID != "" {
+			if q := apiKey.ResellerQuote; q != nil && q.TaskID != "" {
+				_ = store.TaskState(ctx, *q, "review", "计量或分账冲突，待核对")
+			} else if videoTaskID != "" {
 				// A detached billing write can outlive the worker's deadline.
 				// Give claim cleanup its own short, bounded retry window.
 				releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)

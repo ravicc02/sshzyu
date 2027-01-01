@@ -10,7 +10,7 @@ import (
 
 // Model restrictions are an intersection: a key can never widen its group.
 func (k *APIKey) HasModelRestrictions() bool {
-	return k != nil && (len(k.AllowedModels) > 0 || (k.Group != nil && k.Group.ModelAllowlistEnabled()))
+	return k != nil && (k.ResellerQuote != nil || len(k.AllowedModels) > 0 || (k.Group != nil && k.Group.ModelAllowlistEnabled()))
 }
 
 func (k *APIKey) AllowsModel(model string) bool {
@@ -19,6 +19,18 @@ func (k *APIKey) AllowsModel(model string) bool {
 	}
 	if k.Group != nil && !k.Group.ModelAllowlist.Allows(model) {
 		return false
+	}
+	if q := k.ResellerQuote; q != nil && len(q.Cards) > 0 && q.TaskID == "" {
+		allowed := false
+		for _, m := range q.Models() {
+			if strings.EqualFold(model, m) || strings.EqualFold(strings.TrimPrefix(model, "models/"), m) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return false
+		}
 	}
 	if len(k.AllowedModels) == 0 {
 		return true

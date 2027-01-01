@@ -16,6 +16,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"go.uber.org/zap"
 )
 
@@ -79,6 +80,7 @@ type BatchImageReferenceInput struct {
 }
 
 type BatchImageOwner struct {
+	Quote    *reseller.Quote `json:"-"`
 	UserID   int64
 	APIKeyID int64
 	GroupID  *int64
@@ -98,6 +100,7 @@ type BatchImagePublicService struct {
 }
 
 type BatchImagePricingSnapshot struct {
+	Quote               *reseller.Quote `json:"-"`
 	BaseUnitPrice       float64
 	GroupRateMultiplier float64
 	// GroupRateMultiplierWithoutModel 「不含模型级覆盖」的分组/用户图片倍率，仅用于用量记录展示
@@ -309,6 +312,10 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 	accountID := account.ID
 	holdID := BatchImageHoldRequestID(batchID)
 	holdAmount := pricingSnapshot.HoldAmount
+	if pricingSnapshot.Quote != nil {
+		pricingSnapshot.Quote.TaskKind = "batch"
+		pricingSnapshot.Quote.TaskID = batchID
+	}
 	job, err := s.Repo.CreateBatchImageJob(ctx, CreateBatchImageJobParams{
 		BatchID:                         batchID,
 		UserID:                          owner.UserID,
@@ -335,6 +342,7 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		BillableUnitPrice:               pricingSnapshot.BillableUnitPrice,
 		HoldUnitPrice:                   pricingSnapshot.HoldUnitPrice,
 		PricingSnapshotVersion:          1,
+		ResellerQuote:                   pricingSnapshot.Quote,
 		Currency:                        "USD",
 		HoldID:                          &holdID,
 		IdempotencyKey:                  batchImageOptionalStringPtr(idempotencyKey),
@@ -1477,6 +1485,12 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 	}
 	if accountMultiplier < 0 {
 		accountMultiplier = 0
+	}
+	if scope := reseller.From(ctx); scope.Site.ID != 0 {
+		if owner.GroupID == nil || owner.Quote == nil || owner.Quote.ValidateBinding(scope.Site.ID, owner.UserID, owner.APIKeyID, *owner.GroupID) != nil {
+			return nil, ErrBatchImageSettlementPricingMissing
+		}
+		return tenantBatchPrice(*owner.Quote, req.Model, billingSize, len(req.Items), unit, discountMultiplier, holdMultiplier, accountMultiplier)
 	}
 	standardUnitPrice := unit * groupMultiplier * accountMultiplier
 	billableUnitPrice := standardUnitPrice * discountMultiplier

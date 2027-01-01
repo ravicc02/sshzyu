@@ -468,7 +468,7 @@ func scanUsageLog(scanner interface{ Scan(...any) error }) (*service.UsageLog, e
 		cacheReadCost              float64
 		totalCost                  float64
 		actualCost                 float64
-		rateMultiplier             float64
+		rateMultiplier             sql.NullFloat64
 		rateMultiplierWithoutModel sql.NullFloat64
 		accountRateMultiplier      sql.NullFloat64
 		billingType                int16
@@ -602,7 +602,8 @@ func scanUsageLog(scanner interface{ Scan(...any) error }) (*service.UsageLog, e
 		CacheReadCost:              cacheReadCost,
 		TotalCost:                  totalCost,
 		ActualCost:                 actualCost,
-		RateMultiplier:             rateMultiplier,
+		RateMultiplier:             rateMultiplier.Float64,
+		UnitPriced:                 !rateMultiplier.Valid,
 		RateMultiplierWithoutModel: nullFloat64Ptr(rateMultiplierWithoutModel),
 		AccountRateMultiplier:      nullFloat64Ptr(accountRateMultiplier),
 		BillingType:                int8(billingType),
