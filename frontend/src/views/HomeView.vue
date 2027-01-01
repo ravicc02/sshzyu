@@ -137,12 +137,7 @@
         <div class="wrap split">
           <div>
             <h2>{{ tr('各家模型，', 'Pick a model. ') }}<span>{{ tr('各有拿手好戏。', 'Put it to work.') }}</span></h2>
-            <p class="lead">{{ tr('读日志、改接口、补测试。选一个模型，看看它所在的分组和倍率。', 'Read logs, revise APIs or write tests. Pick a model to find its group and rate.') }}</p>
-            <div class="model-picks">
-              <a v-for="vendor in featuredVendors" :key="vendor.brand" :href="'#rate-' + vendor.groupId" @click.prevent="showGroup(vendor.groupId)">
-                <BrandIcon :brand="vendor.brand" :size="18" />{{ vendor.name }}<span aria-hidden="true">↘</span>
-              </a>
-            </div>
+            <p class="lead">{{ tr('读日志、改接口、补测试。', 'Read logs, revise APIs or write tests.') }}</p>
           </div>
           <article ref="agentCard" class="agent-chat" aria-labelledby="agent-card-title" @focusin="agentIntroPlaying = false">
             <div class="agent-bar">
@@ -192,36 +187,50 @@ SELECT … FROM users        8 ms × 100</pre>
       </section>
 
       <section id="pricing" class="wrap block home-pricing" aria-labelledby="pricing-title">
-        <h2 id="pricing-title">{{ tr('选好分组，', 'Choose a group. ') }}<span>{{ tr('看实时倍率。', 'See live rates.') }}</span></h2>
-        <p class="lead">{{ tr('点击分组，查看这把密钥能用的模型。实际费用还取决于模型单价和用量。', 'Select a group to see its models. Charges also depend on the model price and usage.') }}</p>
-        <div class="rate-table" :aria-busy="loadingRates">
-          <div class="rate-caption">
-            {{ copy.pricingTitle }}
-            <button type="button" :disabled="loadingRates" @click="loadPlaza"><Icon name="refresh" size="sm" />{{ loadingRates ? tr('加载中', 'Loading') : tr('刷新', 'Refresh') }}</button>
-          </div>
-          <p v-if="ratesFailed" role="alert">{{ plazaGroups.length ? tr('刷新失败，当前显示上一次的数据。', 'Refresh failed. Showing previous data.') : tr('暂时无法获取分组，请点击刷新重试。', 'Unable to load groups. Please retry.') }}</p>
-          <p v-else-if="!loadingRates && !plazaGroups.length">{{ tr('暂无可展示的分组。', 'No public groups available.') }}</p>
-          <table v-if="plazaGroups.length">
-            <thead><tr><th scope="col">{{ copy.groupColumn }}</th><th scope="col">{{ copy.platformColumn }}</th><th scope="col">{{ copy.rateColumn }}</th><th scope="col">{{ copy.modelsColumn }}</th></tr></thead>
-            <tbody v-for="group in plazaGroups" :key="group.id">
-              <tr :id="'rate-' + group.id" class="rate-item" :class="{ selected: selectedGroupId === group.id }" @click="toggleGroup(group.id)">
-                <th scope="row"><button type="button" :aria-expanded="selectedGroupId === group.id" :aria-controls="'group-' + group.id">
-                  <BrandIcon :brand="platformBrand(group)" :size="19" />{{ group.name }}<Icon name="chevronDown" size="sm" />
-                </button></th>
-                <td>{{ platformLabel(platformBrand(group)) }}</td>
-                <td>{{ formatRate(group.rate_multiplier) }}</td><td>{{ group.models.length }}</td>
+        <h2 id="pricing-title">{{ tr('模型价格，', 'Model pricing, ') }}<span>{{ tr('按 Token 计费。', 'per token.') }}</span></h2>
+        <p class="lead">{{ tr('输入、输出和缓存读取分开计价。', 'Input, output and cache reads are priced separately.') }}</p>
+        <div class="price-sheet" :aria-busy="priceState === 'loading'">
+          <p v-if="priceState === 'loading' || (!appStore.publicSettingsLoaded && priceState !== 'error')" class="price-status" role="status">{{ tr('正在加载模型价格…', 'Loading model prices…') }}</p>
+          <p v-else-if="priceState === 'error'" class="price-status" role="alert">
+            {{ tr('暂时无法加载模型价格。', 'Could not load model prices.') }}
+            <button type="button" @click="priceRetry++">{{ tr('重试', 'Retry') }}</button>
+          </p>
+          <p v-else-if="!modelPlazaEnabled" class="price-status">{{ tr('模型价格暂未开放。', 'Model prices are currently unavailable.') }}</p>
+          <p v-else-if="pricingNeedsLogin" class="price-status">{{ tr('登录后可查看模型价格。', 'Sign in to see model prices.') }}</p>
+          <p v-else-if="priceState === 'ready' && !modelPrices.length" class="price-status">{{ tr('暂无按 Token 计费的模型。', 'No token-priced models are available.') }}</p>
+          <table v-else-if="modelPrices.length" aria-labelledby="pricing-title" aria-describedby="price-note">
+            <caption>{{ tr('每百万 Token 单价', 'Prices per million tokens') }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ tr('模型', 'Model') }}</th>
+                <th scope="col">{{ tr('输入', 'Input') }}</th>
+                <th scope="col">{{ tr('输出', 'Output') }}</th>
+                <th scope="col" class="price-cache">{{ tr('缓存读取', 'Cache read') }}</th>
               </tr>
-              <tr v-show="selectedGroupId === group.id" :id="'group-' + group.id" class="model-list">
-                <td colspan="4"><ul><li v-for="model in group.models" :key="model.name"><BrandIcon :brand="model.platform" :size="15" /><code>{{ model.name }}</code></li></ul></td>
+            </thead>
+            <tbody>
+              <tr v-for="row in modelPrices" :key="row.name">
+                <th scope="row">
+                  <span class="price-model">
+                    <span class="price-model-icon"><BrandIcon :brand="row.platform" :size="18" aria-hidden="true" /></span>
+                    <span>{{ row.name }}</span>
+                  </span>
+                </th>
+                <td class="price-input">{{ row.input }}</td>
+                <td>{{ row.output }}</td>
+                <td class="price-cache">{{ row.cacheRead }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="rate-actions">
-          <router-link v-if="showModelPlazaEntry" to="/model-plaza" class="hero-btn primary">{{ copy.pricingMore }}</router-link>
-          <router-link to="/keys" class="hero-btn primary">{{ tr('创建密钥', 'Create a key') }}</router-link>
+        <div v-if="modelPlazaEnabled" class="price-actions">
+          <router-link v-if="pricingNeedsLogin" :to="{ path: '/login', query: { redirect: '/home#pricing' } }" class="hero-btn primary">{{ tr('登录查看价格', 'Sign in to see pricing') }}</router-link>
+          <router-link v-else to="/model-plaza" class="hero-btn primary">{{ tr('查看模型广场', 'View model plaza') }}</router-link>
           <a class="hero-btn secondary" :href="docsLink('guide/pricing')" target="_blank" rel="noopener noreferrer">{{ tr('计费说明', 'Pricing guide') }}</a>
         </div>
+        <p v-if="showModelPlazaEntry && modelPrices.length" id="price-note" class="price-note">
+          {{ tr('每个模型取生效倍率最低分组的标准时段首档价格。阶梯、参考视频和分时价格详见模型广场。', 'Each model shows the first standard-rate tier of its lowest-multiplier group. See the Model Plaza for context tiers, reference-video rates and time-based prices.') }}
+        </p>
       </section>
 
       <section class="wrap closing">
@@ -280,7 +289,7 @@ let agentIntroPlayed = false
 </script>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useTitle } from '@vueuse/core'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { useI18n } from 'vue-i18n'
@@ -290,7 +299,9 @@ import Icon from '@/components/icons/Icon.vue'
 import BrandIcon from '@/components/common/BrandIcon.vue'
 import { sanitizeUrl } from '@/utils/url'
 import { BRAND_LOGO, BRAND_NAME, resolveBrandName, resolveBrandSubtitle } from '@/utils/brandIdentity'
-import { getHomePricing, type HomePricingGroup } from '@/api/modelPlaza'
+import { getHomePricing, getModelPlaza, type HomePricingGroup, type ModelPlazaGroup, type PlazaModel } from '@/api/modelPlaza'
+import { BILLING_MODE_TOKEN, VIDEO_TOKEN_NO_REFERENCE_LABEL, isVideoTokenReferenceLabel } from '@/constants/channel'
+import { formatScaled, resolveIntervalPrices, type PriceCurrency } from '@/utils/pricing'
 
 const { t, locale } = useI18n()
 const authStore = useAuthStore()
@@ -320,8 +331,7 @@ const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   navigation: '主导航', welcome: '欢迎使用',
   description: '连接所需的模型，专注想做的事。',
   pauseMotion: '暂停页面动效', resumeMotion: '播放页面动效',
-  pricingTitle: '实时倍率', pricingMore: '模型广场',
-  groupColumn: '分组', platformColumn: '平台', rateColumn: '倍率', modelsColumn: '模型数',
+  pricingTitle: '模型价格', pricingMore: '模型广场',
   footerDescription: '一个 API 入口，连接 Claude、GPT、Gemini、DeepSeek 等主流模型。',
   footerProduct: '产品', footerConnect: '接入指南', footerStatus: '渠道状态',
   footerResources: '资源', footerPricing: '模型与价格', footerFaq: '常见问题', footerApiRef: 'API 参考',
@@ -330,21 +340,13 @@ const copy = computed(() => (locale?.value || 'zh').startsWith('zh') ? {
   navigation: 'Main navigation', welcome: 'WELCOME TO',
   description: 'Connect to the models you need. Focus on what you create.',
   pauseMotion: 'Pause page animations', resumeMotion: 'Play page animations',
-  pricingTitle: 'Live rates', pricingMore: 'Model plaza',
-  groupColumn: 'Group', platformColumn: 'Platform', rateColumn: 'Rate', modelsColumn: 'Models',
+  pricingTitle: 'Model pricing', pricingMore: 'Model plaza',
   footerDescription: 'One API gateway for Claude, GPT, Gemini, DeepSeek and more.',
   footerProduct: 'Product', footerConnect: 'Connect guide', footerStatus: 'Channel status',
   footerResources: 'Resources', footerPricing: 'Models & pricing', footerFaq: 'FAQ', footerApiRef: 'API reference',
   footerAccount: 'Account', footerRegister: 'Register', footerKeys: 'API keys', footerRedeem: 'Redeem balance',
 })
-const plazaGroups = ref<HomePricingGroup[]>([])
-const selectedGroupId = ref<number | null>(null)
-function formatRate(value: number) {
-  return Number.isFinite(value) ? `${value}×` : '—'
-}
-function platformBrand(group: HomePricingGroup) {
-  return /seedream|seedance/i.test(group.name) ? 'bytedance' : group.platform
-}
+const publicModelGroups = ref<HomePricingGroup[]>([])
 function platformLabel(platform: string) {
   return ({ openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', deepseek: 'DeepSeek', zhipu: 'GLM', kimi: 'Kimi', grok: 'Grok', kiro: 'Kiro', composite: 'Composite', bytedance: tr('字节跳动', 'ByteDance'), video: tr('字节跳动', 'ByteDance') } as Record<string, string>)[platform] || platform
 }
@@ -357,7 +359,8 @@ const isDark = ref(document.documentElement.classList.contains('dark'))
 const githubUrl = 'https://github.com/Wei-Shaw/sub2api'
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const modelPlazaRequiresAuth = computed(() => appStore.cachedPublicSettings?.model_plaza_require_auth === true)
-const showModelPlazaEntry = computed(() => modelPlazaEnabled.value && (isAuthenticated.value || !modelPlazaRequiresAuth.value))
+const pricingNeedsLogin = computed(() => modelPlazaRequiresAuth.value && !isAuthenticated.value)
+const showModelPlazaEntry = computed(() => modelPlazaEnabled.value && !pricingNeedsLogin.value)
 const isAdmin = computed(() => authStore.isAdmin)
 const dashboardPath = computed(() => isAdmin.value ? '/admin/dashboard' : '/dashboard')
 const userInitial = computed(() => {
@@ -403,34 +406,108 @@ function updateScroll() {
   frame.style.setProperty('--lean', String(lean))
 }
 
-// The homepage endpoint is public even when the full model plaza requires sign-in.
-const loadingRates = ref(false)
-const ratesFailed = ref(false)
+// The orbit and code samples only need the public model names.
 const models = computed(() => {
   const unique = new Map<string, HomePricingGroup['models'][number]>()
-  for (const group of plazaGroups.value) {
+  for (const group of publicModelGroups.value) {
     for (const model of group.models) unique.set(model.name, model)
   }
   return [...unique.values()]
 })
-async function loadPlaza() {
-  if (loadingRates.value) return
-  loadingRates.value = true
-  ratesFailed.value = false
+async function loadPublicModels() {
   try {
     const { groups } = await getHomePricing()
-    plazaGroups.value = groups
+    publicModelGroups.value = groups
       .filter(g => g.models?.length && g.name.trim().toLowerCase() !== 'sd')
       .sort((a, b) => a.rate_multiplier - b.rate_multiplier)
-    if (!plazaGroups.value.some(g => g.id === selectedGroupId.value)) {
-      selectedGroupId.value = plazaGroups.value[0]?.id ?? null
-    }
   } catch {
-    ratesFailed.value = true
-  } finally {
-    loadingRates.value = false
+    publicModelGroups.value = []
   }
 }
+
+type TokenPriceCandidate = {
+  model: PlazaModel & { pricing: NonNullable<PlazaModel['pricing']> }
+  group: ModelPlazaGroup
+  rate: number
+}
+
+const priceGroups = ref<ModelPlazaGroup[]>([])
+const priceState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
+const priceRetry = ref(0)
+const priceCurrencies = new Set(['deepseek', 'zhipu', 'kimi', 'minimax'])
+const modelNameOrder = new Intl.Collator('en', { numeric: true })
+
+function priceMultiplier(group: ModelPlazaGroup, model: TokenPriceCandidate['model']): number {
+  if (group.video_rate_independent && model.pricing.intervals.some(tier => isVideoTokenReferenceLabel(tier.tier_label) && tier.output_price != null)) {
+    return group.video_rate_multiplier ?? 1
+  }
+  const channelRate = group.platform === 'composite' ? group.channel_rate_multipliers?.[model.platform] : undefined
+  return channelRate ?? group.user_rate_multiplier ?? group.rate_multiplier
+}
+
+const modelPrices = computed(() => {
+  const lowestGroups = new Map<string, TokenPriceCandidate>()
+  for (const group of priceGroups.value) {
+    for (const model of group.models) {
+      if (model.pricing?.billing_mode !== BILLING_MODE_TOKEN) continue
+      const pricedModel = { ...model, pricing: model.pricing }
+      const rate = priceMultiplier(group, pricedModel)
+      if (!Number.isFinite(rate) || rate < 0) continue
+      const existing = lowestGroups.get(model.name)
+      if (!existing || rate < existing.rate || (rate === existing.rate && group.id < existing.group.id)) {
+        lowestGroups.set(model.name, { model: pricedModel, group, rate })
+      }
+    }
+  }
+
+  return [...lowestGroups.values()]
+    .sort((a, b) => modelNameOrder.compare(a.model.name, b.model.name))
+    .map(({ model, rate }) => {
+      const { pricing } = model
+      const tiers = [...pricing.intervals].sort((a, b) => a.min_tokens - b.min_tokens)
+      const firstTier = tiers.find(tier => tier.tier_label === VIDEO_TOKEN_NO_REFERENCE_LABEL) ?? tiers[0]
+      const standardPrices = firstTier ? resolveIntervalPrices(firstTier, pricing) : pricing
+      const currency: PriceCurrency = priceCurrencies.has(model.platform.toLowerCase()) ? 'cny' : 'usd'
+      const perMillion = (value: number | null | undefined) =>
+        value == null || !Number.isFinite(value) ? '—' : formatScaled(value * rate, 1_000_000, 2, currency)
+      return {
+        name: model.name,
+        platform: model.platform,
+        input: perMillion(standardPrices.input_price),
+        output: perMillion(standardPrices.output_price),
+        cacheRead: perMillion(standardPrices.cache_read_price),
+      }
+    })
+})
+
+watch([showModelPlazaEntry, compactHomeEnabled, hasHomeContent, locale, priceRetry, () => authStore.user?.id],
+  async (_, __, onCleanup) => {
+    if (compactHomeEnabled.value || hasHomeContent.value) return
+    const request = new AbortController()
+    onCleanup(() => request.abort())
+    priceGroups.value = []
+    priceState.value = 'loading'
+    if (!appStore.publicSettingsLoaded) {
+      const settings = await appStore.fetchPublicSettings()
+      if (request.signal.aborted) return
+      if (!settings) {
+        priceState.value = 'error'
+        return
+      }
+    }
+    if (!showModelPlazaEntry.value) {
+      priceState.value = 'idle'
+      return
+    }
+    try {
+      const result = await getModelPlaza({ signal: request.signal })
+      if (request.signal.aborted) return
+      priceGroups.value = result.groups
+      priceState.value = 'ready'
+    } catch {
+      if (!request.signal.aborted) priceState.value = 'error'
+    }
+  }, { immediate: true, flush: 'post' })
 
 const protocols = ['OpenAI', 'Anthropic', 'Gemini']
 const protocol = ref(0)
@@ -534,7 +611,7 @@ onMounted(() => {
   initTheme()
   authStore.checkAuth()
   if (!appStore.publicSettingsLoaded) appStore.fetchPublicSettings()
-  if (!compactHomeEnabled.value && !hasHomeContent.value) void loadPlaza()
+  if (!compactHomeEnabled.value && !hasHomeContent.value) void loadPublicModels()
   updateScroll()
   window.addEventListener('scroll', updateScroll, { passive: true })
   window.addEventListener('resize', updateScroll)
@@ -886,22 +963,6 @@ watch(orbitStage, (stage, _, cleanup) => {
   })
 }, { flush: 'post' })
 
-function toggleGroup(id: number) {
-  selectedGroupId.value = selectedGroupId.value === id ? null : id
-}
-async function showGroup(id: number) {
-  selectedGroupId.value = id
-  await nextTick()
-  const row = document.getElementById('rate-' + id)
-  row?.querySelector('button')?.focus({ preventScroll: true })
-  row?.scrollIntoView({ block: 'start' })
-}
-const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(({ brand, names }) => {
-  const name = names.find(n => !n.includes('review')) || names[0]
-  const group = plazaGroups.value.find(g => g.models.some(m => m.name === name))
-  return group ? [{ brand, name, groupId: group.id }] : []
-}))
-
 </script>
 
 <style scoped>
@@ -1003,7 +1064,7 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 .hero-intro h1 span + span { animation-delay: .33s; }
 @keyframes resolve { from { opacity: 0; filter: blur(16px); transform: translateY(.35em); } }
 .hero-description { color: var(--home-muted); font-size: 20px; line-height: 32px; }
-.hero-actions, .rate-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.hero-actions, .price-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
 .hero-actions { justify-content: center; }
 .hero-btn, .home-primary-action { display: inline-flex; justify-content: center; align-items: center; gap: 10px; padding-inline: 28px; min-height: 44px; border-radius: 999px; font-size: 15px; font-weight: 600; transition: box-shadow .22s, transform .22s; }
 .primary, .home-primary-action { background: var(--home-ink); color: var(--home-canvas); box-shadow: inset 0 0 9px #468aff66, 0 4px 14px -9px var(--home-accent); }
@@ -1124,10 +1185,6 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 .split { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 48px; }
 .split > * { min-width: 0; }
 .split h2 span { display: block; }
-.model-picks { display: grid; gap: 8px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 26px; }
-.model-picks a { display: flex; align-items: center; gap: 10px; padding-block: 10px; border-bottom: 1px solid var(--home-line); font-size: 13px; overflow-wrap: anywhere; }
-.model-picks a span { margin-left: auto; color: var(--home-muted); }
-.model-picks a:hover, .model-picks a:hover span { color: var(--home-accent); }
 .agent-chat {
   --added: #13734c;
   --removed: #af3844;
@@ -1176,28 +1233,25 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
 @keyframes chat-enter { from { opacity: 0; transform: translateY(6px); } }
 .motion-paused .agent-thread > *, .motion-paused .agent-answer { animation: none; }
 
-/* Rates and closing */
-.rate-table { margin-top: 40px; border: 1px solid var(--home-line); background: var(--panel); padding: 8px 20px 12px; border-radius: 18px; box-shadow: var(--lift); }
-.rate-caption { display: flex; justify-content: space-between; align-items: center; height: 48px; font-size: 14px; }
-.rate-caption button { display: inline-flex; align-items: center; gap: 6px; color: var(--home-accent); min-height: 40px; font-size: 13px; }
-.rate-table > p { padding-block: 18px; color: var(--home-muted); }
-.rate-table table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
-.rate-table th, .rate-table td { text-align: right; border-top: 1px solid var(--home-line); padding: 14px 12px; overflow-wrap: anywhere; }
-.rate-table th { font-weight: 500; }
-.rate-table th:first-child { text-align: left; width: 48%; }
-.rate-table th:nth-child(2) { width: 22%; }
-.rate-table thead, .rate-item td:nth-child(2) { color: var(--home-muted); font-size: 14px; }
-.rate-table .rate-item th { padding: 0; }
-.rate-item { cursor: pointer; transition: background .18s; }
-.rate-item:hover, .rate-item.selected { background: var(--tint); }
-.rate-item button { display: flex; text-align: left; align-items: center; gap: 11px; width: 100%; padding: 18px 12px; overflow-wrap: anywhere; }
-.rate-item button :deep(svg:last-child) { margin-left: auto; flex-shrink: 0; color: var(--home-muted); transition: transform .2s; }
-.rate-item.selected button :deep(svg:last-child) { transform: rotate(180deg); }
-.rate-item td:nth-child(3) { color: var(--home-accent); font-weight: 650; }
-.model-list ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: left; gap: 14px 24px; padding-block: 5px; }
-.model-list li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; font-size: 13px; }
-.rate-actions { margin-top: 32px; }
-.rate-actions .hero-btn { border-radius: 11px; padding-inline: 20px; }
+/* Model prices and closing */
+.price-sheet { margin-top: 40px; }
+.price-sheet table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.price-sheet caption { padding-bottom: 12px; text-align: left; color: var(--home-muted); font-size: 14px; }
+.price-sheet th, .price-sheet td { text-align: right; border-bottom: 1px solid var(--home-line); padding: 16px 12px; }
+.price-sheet thead th { border-top: 1px solid var(--home-line); padding-block: 12px; color: var(--home-muted); font-size: 14px; font-weight: 500; }
+.price-sheet th:first-child { width: 48%; padding-inline-start: 0; text-align: left; }
+.price-sheet :is(th, td):last-child { padding-inline-end: 0; }
+.price-sheet td { overflow-wrap: anywhere; font-weight: 600; }
+.price-sheet .price-input { color: var(--home-accent); }
+.price-sheet .price-cache { color: var(--home-muted); font-weight: 500; }
+.price-model { display: flex; align-items: center; gap: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.price-model-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--home-soft); }
+.price-status { padding-block: 18px; border-block: 1px solid var(--home-line); color: var(--home-muted); }
+.price-status button { margin-inline-start: 8px; color: var(--home-accent); }
+.price-status button:hover { text-decoration: underline; }
+.price-actions { margin-top: 32px; }
+.price-actions .hero-btn { border-radius: 11px; padding-inline: 20px; }
+.price-note { max-width: 42rem; margin-top: 24px; color: var(--home-muted); font-size: 14px; line-height: 1.65; }
 .closing { text-align: center; padding-block: 32px 160px; }
 .brand-home .closing h2 { max-width: 896px; margin-inline: auto; font-size: 60px; }
 .closing .lead { margin-inline: auto; }
@@ -1247,7 +1301,6 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
   .sign-in { margin-inline: 6px; }
   .split { grid-template-columns: minmax(0, 1fr); }
   .split h2 span { display: inline; }
-  .model-picks { max-width: 640px; }
   .model-list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
@@ -1294,18 +1347,13 @@ const featuredVendors = computed(() => orbitPlatforms.value.slice(0, 6).flatMap(
   .agent-thread { padding: 16px; }
   .agent-chat { font-size: 14px; }
   .agent-log, .agent-log pre, .agent-diff { font-size: 12px; }
-  .model-picks { grid-template-columns: 1fr; gap: 2px; }
-  .rate-table { padding: 6px 10px 10px; }
-  .rate-table table, .rate-table thead { font-size: 13px; }
-  .rate-table th, .rate-table td { padding: 14px 4px; }
-  .rate-table th:first-child { width: auto; }
-  .rate-table thead th { white-space: nowrap; }
-  .rate-table thead th:nth-child(3) { width: 54px; }
-  .rate-table thead th:last-child { width: 60px; }
-  .rate-table th:nth-child(2), .rate-item td:nth-child(2) { display: none; }
-  .rate-item button { padding: 15px 4px; gap: 7px; }
-  .model-list ul { grid-template-columns: 1fr; padding: 2px 5px; }
-  .rate-actions .hero-btn { padding-inline: 15px; font-size: 14px; }
+  .price-sheet table, .price-sheet thead th { font-size: 13px; }
+  .price-sheet th, .price-sheet td { padding: 13px 4px; }
+  .price-sheet th:first-child { width: 46%; }
+  .price-model { gap: 6px; }
+  .price-model-icon { width: 24px; height: 24px; }
+  .price-sheet .price-cache { display: none; }
+  .price-actions .hero-btn { padding-inline: 15px; font-size: 14px; }
 }
 @media (max-width: 369px) {
   .sample-bar .copy-snippet span { position: absolute; clip-path: inset(50%); }
