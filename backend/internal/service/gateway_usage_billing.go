@@ -462,13 +462,9 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		if p.APIKey == nil || p.APIKey.ResellerQuote == nil || p.APIKey.ResellerQuote.TenantID != p.User.TenantID || p.Cost == nil || usageLog == nil || p.SimpleModeKeyRateLimitOnly || p.IsSubscriptionBill || requestID == "" || repo == nil {
 			return false, reseller.ErrDenied
 		}
-		q := p.APIKey.ResellerQuote
-		debit, _, _ := q.Amounts(p.Cost.TotalCost)
-		p.Cost.ActualCost = debit.InexactFloat64()
-		usageLog.ActualCost = p.Cost.ActualCost
-		usageLog.RateMultiplier = q.Retail.InexactFloat64()
-		display := usageLog.RateMultiplier
-		usageLog.RateMultiplierWithoutModel = &display
+		if err := priceTenantUsage(usageLog, p); err != nil {
+			return false, err
+		}
 	} else if p.APIKey != nil && p.APIKey.ResellerQuote != nil {
 		return false, reseller.ErrDenied
 	}
@@ -1176,6 +1172,9 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 	}, s.billingDeps(), s.usageBillingRepo)
 
 	if billingErr != nil {
+		if apiKey.ResellerQuote != nil {
+			return billingErr
+		}
 		usageLog.ActualCost = 0
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.gateway")
 		return billingErr
@@ -1309,6 +1308,12 @@ func (s *GatewayService) QuoteUsageCost(ctx context.Context, input *RecordUsageI
 	if cost == nil {
 		return 0
 	}
+	if q := input.APIKey.ResellerQuote; q != nil {
+		l := &UsageLog{UserID: user.ID, APIKeyID: input.APIKey.ID, GroupID: input.APIKey.GroupID, Model: billingModel, InputTokens: input.Result.Usage.InputTokens, OutputTokens: input.Result.Usage.OutputTokens}
+		if err := priceTenantUsage(l, &postUsageBillingParams{APIKey: input.APIKey, User: user, Cost: cost}); err != nil {
+			return -1
+		}
+	}
 	return cost.ActualCost
 }
 
@@ -1411,6 +1416,7 @@ func (s *GatewayService) calculateRecordUsageCost(
 			if tokenCost == nil {
 				return searchCost
 			}
+			tokenCost.addSurcharge(searchCost.Meter, searchCost.TotalCost)
 			tokenCost.TotalCost += searchCost.TotalCost
 			tokenCost.ActualCost += searchCost.ActualCost
 		}
@@ -1420,6 +1426,7 @@ func (s *GatewayService) calculateRecordUsageCost(
 		if tokenCost == nil {
 			tokenCost = &CostBreakdown{}
 		}
+		tokenCost.addSurcharge(CostMeter{Unit: "other", Model: billingModel, Source: "storage", Quantity: 1}, storageCost)
 		tokenCost.TotalCost += storageCost
 		tokenCost.ActualCost += storageCost * multiplier
 	}
@@ -1748,7 +1755,7 @@ func (s *GatewayService) calculateTokenCost(
 	})
 	if err != nil {
 		logger.LegacyPrintf("service.gateway", "Calculate cost failed: %v", err)
-		return &CostBreakdown{ActualCost: 0}
+		return &CostBreakdown{Meter: CostMeter{Missing: true}}
 	}
 	return cost
 }

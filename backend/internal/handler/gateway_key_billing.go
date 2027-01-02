@@ -8,6 +8,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -16,6 +17,7 @@ import (
 const keyBillingInfoSchemaVersion = 1
 
 type keyBillingInfoResponse struct {
+	SaleItems []reseller.SaleItem `json:"sale_items,omitempty"`
 	*service.BillingGroupInfo
 	Object                  string    `json:"object"`
 	SchemaVersion           int       `json:"schema_version"`
@@ -61,6 +63,14 @@ func (h *GatewayHandler) KeyBillingInfo(c *gin.Context) {
 	}
 
 	info := buildKeyBillingInfo(apiKey, resolvedRate, timezone.Now())
+	if q := apiKey.ResellerQuote; q != nil {
+		for _, item := range q.Offers() {
+			if apiKey.AllowsModel(item.Model) {
+				info.SaleItems = append(info.SaleItems, item)
+			}
+		}
+		info.BillingScope = "storefront"
+	}
 	if keyBillingIncludes(c, "group") {
 		group, err := h.apiKeyService.GetBillingGroupInfo(c.Request.Context(), *apiKey.GroupID, c.GetHeader("Accept-Language"))
 		if err != nil {
@@ -90,6 +100,9 @@ func keyBillingIncludes(c *gin.Context, section string) bool {
 }
 
 func (h *GatewayHandler) resolveKeyBillingRate(c *gin.Context, apiKey *service.APIKey) (float64, bool) {
+	if q := apiKey.ResellerQuote; q != nil {
+		return q.Retail.InexactFloat64(), true
+	}
 	groupRate := apiKey.Group.RateMultiplier
 	switch apiKey.Group.Platform {
 	case service.PlatformOpenAI, service.PlatformGrok:

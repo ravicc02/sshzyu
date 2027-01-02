@@ -14,6 +14,7 @@ import (
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -115,6 +116,21 @@ func (h *AsyncImageHandler) Submit(c *gin.Context) {
 		return
 	}
 
+	if apiKey.ResellerQuote != nil {
+		key := *apiKey
+		q := *apiKey.ResellerQuote
+		q.TaskKind = "image"
+		q.TaskID = task.ID
+		key.ResellerQuote = &q
+		scope := reseller.From(c.Request.Context())
+		if err = scope.Store.SaveTask(c.Request.Context(), q, 0, reseller.Row{"platform": platform, "spec": reseller.RequestSpec(c.Request.Context())}); err != nil {
+			cancel()
+			h.failTask(task.ID, http.StatusConflict, imageTaskErrorPayload("pricing_error", "无法保存接单报价。"))
+			imageTaskJSONError(c, http.StatusConflict, "pricing_error", "无法保存接单报价。")
+			return
+		}
+		taskCtx.Set(string(middleware2.ContextKeyAPIKey), &key)
+	}
 	pollURL := imageTaskPollURL(c.Request.URL.Path, task.ID)
 	c.Header("Cache-Control", "no-store")
 	c.Header("Location", pollURL)
@@ -229,6 +245,12 @@ func (h *AsyncImageHandler) executeWithGateway(platform string, c *gin.Context) 
 
 func (h *AsyncImageHandler) run(taskID, platform string, taskCtx *gin.Context, recorder *httptest.ResponseRecorder, cancel context.CancelFunc) {
 	defer cancel()
+	defer func() {
+		if key, ok := middleware2.GetAPIKeyFromContext(taskCtx); ok && key.ResellerQuote != nil && key.ResellerQuote.TaskKind == "image" && (recorder.Code < 200 || recorder.Code >= 300) {
+			ctx := taskCtx.Request.Context()
+			_ = reseller.From(ctx).Store.TaskState(ctx, *key.ResellerQuote, "review", "异步图片执行失败，核对是否已生成")
+		}
+	}()
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			logger.L().Error("image_task.execution_panicked", zap.String("task_id", taskID), zap.Any("panic", recovered))

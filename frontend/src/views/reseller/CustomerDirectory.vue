@@ -74,7 +74,7 @@
 
         <section class="space-y-3">
           <h3 class="font-semibold text-gray-900 dark:text-white">分组倍率</h3>
-          <p class="text-sm text-gray-500 dark:text-gray-400">给单个客户定专属倍率，留空用店铺零售倍率。不能低于拿货倍率，分销差价按客户实际消耗结算。</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">给单个客户设置的绝对倍率将替代该组所有分项售价。留空可清除，恢复普通售价。仅已上架分组可新增专属价。</p>
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead><tr class="text-left text-xs text-gray-500 dark:text-gray-400"><th class="py-2 pr-4 font-medium">分组</th><th class="py-2 pr-4 font-medium">拿货</th><th class="py-2 pr-4 font-medium">零售</th><th class="py-2 font-medium">客户专属</th></tr></thead>
@@ -82,8 +82,8 @@
                 <tr v-for="g in details.groupRates" :key="g.group_id" class="border-t border-gray-100 dark:border-dark-700">
                   <td class="py-2 pr-4 text-gray-900 dark:text-white">{{ g.name }}<span class="ml-2 text-xs text-gray-500">{{ g.platform }}</span></td>
                   <td class="py-2 pr-4 tabular-nums">{{ rate(g.take) }}</td>
-                  <td class="py-2 pr-4 tabular-nums">{{ rate(g.retail) }}</td>
-                  <td class="py-2"><input v-model="rateDraft[g.group_id]" class="input w-32 text-right tabular-nums" type="number" step="0.0001" :min="g.take" inputmode="decimal" :placeholder="String(g.retail)" :aria-label="g.name + '客户专属倍率'" /></td>
+                  <td class="py-2 pr-4 tabular-nums">{{ g.advanced ? '按分项定价' : rate(g.retail) }}<p v-if="!g.listed" class="text-xs text-gray-500">未上架</p><p v-else-if="!g.available" class="text-xs text-amber-600">已暂停</p></td>
+                  <td class="py-2"><input v-model="rateDraft[g.group_id]" class="input w-32 text-right tabular-nums" type="text" :disabled="!g.listed && g.customer_rate == null" inputmode="decimal" :placeholder="g.advanced ? '跟随分项' : String(g.retail)" :aria-label="g.name + '客户专属倍率'" /></td>
                 </tr>
               </tbody>
             </table>
@@ -134,7 +134,7 @@ type Key = { id: number; name: string; masked_key: string; status: string; group
 type Usage = { time: string; model: string; input_tokens: number; output_tokens: number; actual_cost: number; duration_ms: number; ip_address: string }
 type Transfer = { time: string; direction: string; amount: number; remark: string; customer_balance_after: number }
 type Event = { time: string; action: string }
-type GroupRate = { group_id: number; name: string; platform: string; take: number; retail: number; customer_rate: number | null; effective_rate: number }
+type GroupRate = { listed: boolean; advanced: boolean; available: boolean; group_id: number; name: string; platform: string; take: number; retail: number; customer_rate: number | null; effective_rate: number }
 interface Details {
   keys: Key[]; usage: Usage[]; transfers: Transfer[]; events: Event[]; groupRates: GroupRate[]
   user: { balance: number; grant_outstanding: number; frozen_balance: number; status: string; concurrency: number; rpm_limit: number; notes: string }
@@ -233,8 +233,9 @@ function saveRates() {
   const groupRates: Record<string, string | null> = {}
   for (const g of details.value?.groupRates ?? []) {
     const v = (rateDraft[g.group_id] ?? '').trim()
+    if (v === (g.customer_rate == null ? '' : String(g.customer_rate))) continue
     groupRates[g.group_id] = v === '' ? null : v
   }
-  action('/group-rates', { groupRates })
+  if (Object.keys(groupRates).length) action('/group-rates', { groupRates })
 }
 </script>

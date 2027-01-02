@@ -24,7 +24,12 @@
         <template #cell-status="{ row }">
           <StatusBadge :status="badge(row).kind" :label="badge(row).label" />
         </template>
-        <template #actions="{ row }"><AdminStatus :row="row" @changed="load" /></template>
+        <template #actions="{ row }">
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <RouterLink class="btn btn-secondary btn-sm" :to="{ path: '/admin/resellers/groups', query: { tenant: row.id } }">分配分组</RouterLink>
+            <AdminStatus :row="row" @changed="load" />
+          </div>
+        </template>
         <template #cell-balance="{ row }"><span :class="{ 'text-red-600 dark:text-red-400': low(row) }">{{ money(row.balance) }}</span></template>
         <template #cell-distribution="{ row }">
           {{ money(row.distribution) }}
@@ -43,14 +48,14 @@
         </label>
         <p v-if="!choices.length && !searching" class="text-xs text-gray-500 dark:text-gray-400">暂无匹配的未开通账号，请更换关键词。</p>
         <p v-if="selected" class="break-all text-sm text-gray-700 dark:text-gray-200">{{ selected.email }}</p>
-        <div>
+<div>
           <span class="input-label">开通方式</span>
           <div class="mt-1 grid grid-cols-2 gap-2" role="radiogroup" aria-label="开通方式">
             <button type="button" role="radio" :aria-checked="mode === 'direct'" class="rounded-lg border px-3 py-2 text-left text-sm" :class="mode === 'direct' ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'border-gray-200 text-gray-600 dark:border-dark-600 dark:text-gray-300'" @click="mode = 'direct'">直接开通<span class="block text-xs opacity-75">不扣费，无余额门槛</span></button>
             <button type="button" role="radio" :aria-checked="mode === 'charge'" class="rounded-lg border px-3 py-2 text-left text-sm" :class="mode === 'charge' ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' : 'border-gray-200 text-gray-600 dark:border-dark-600 dark:text-gray-300'" @click="mode = 'charge'">扣费开通<span class="block text-xs opacity-75">扣 50 解锁费，余额需 ≥100</span></button>
           </div>
         </div>
-        <p class="text-sm text-gray-600 dark:text-gray-300">{{ mode === 'direct' ? '直接开通不扣除解锁费。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。' : '从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，分组默认按拿货倍率销售。' }}</p>
+        <p class="text-sm text-gray-600 dark:text-gray-300">{{ mode === 'direct' ? '直接开通不扣除解锁费。开通后自动发放 500 张兑换码，新获分组待代理确认上架。' : '从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，新获分组待代理确认上架。' }}</p>
         <p v-if="mode === 'charge' && selected && selected.balance < 100" role="alert" class="text-sm text-red-600 dark:text-red-400">账号主余额不足 100，请先充值，或改用直接开通。</p>
         <p v-if="formError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ formError }}</p>
       </form>

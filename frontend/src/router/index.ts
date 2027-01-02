@@ -1080,10 +1080,10 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   if (to.meta.reseller && !requiresAdmin) {
-    const { load, tenant } = useReseller()
-    await load(true)
-    if (!tenant.value && to.path !== '/reseller') return next('/reseller')
-    if (tenant.value && to.path === '/reseller') return next('/reseller/overview')
+    const { loadIdentity, shopId, loadError } = useReseller()
+    await loadIdentity(true)
+    if (!loadError.value && !shopId.value && to.path !== '/reseller') return next('/reseller')
+    if (shopId.value && to.path === '/reseller') return next('/reseller/overview')
   }
 
   if (requiresAdmin && authStore.isAdmin) {

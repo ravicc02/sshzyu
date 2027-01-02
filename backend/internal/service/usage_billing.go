@@ -150,6 +150,9 @@ func buildUsageBillingFingerprint(c *UsageBillingCommand) string {
 	)
 	if q := c.ResellerQuote; q != nil {
 		raw += fmt.Sprintf("|tenant:%d:%d:%d:%s:%s:%.10f", q.TenantID, q.OwnerID, q.GroupID, q.Take.String(), q.Retail.String(), c.OfficialCost)
+		if q.Version != "" {
+			raw += "|quote:" + reseller.Digest(q)
+		}
 	}
 	if payloadHash := strings.TrimSpace(c.RequestPayloadHash); payloadHash != "" {
 		raw += "|" + payloadHash
@@ -194,6 +197,9 @@ type UsageBillingApplyResult struct {
 
 // BatchImageBalanceHoldCommand describes an idempotent balance hold operation.
 type BatchImageBalanceHoldCommand struct {
+	ResellerQuote      *reseller.Quote
+	SuccessCount       int
+	Model              string
 	RequestID          string
 	APIKeyID           int64
 	RequestFingerprint string
@@ -227,6 +233,9 @@ func buildBatchImageBalanceHoldFingerprint(c *BatchImageBalanceHoldCommand) stri
 		c.HoldAmount,
 		c.ActualAmount,
 	)
+	if c.ResellerQuote != nil {
+		raw += "|snapshot:" + reseller.Digest(c.ResellerQuote) + fmt.Sprintf("|%d", c.SuccessCount)
+	}
 	if payloadHash := strings.TrimSpace(c.RequestPayloadHash); payloadHash != "" {
 		raw += "|" + payloadHash
 	}

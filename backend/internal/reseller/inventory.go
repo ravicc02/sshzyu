@@ -77,6 +77,9 @@ func (s *Store) openApplication(ctx context.Context, uid, actor int64, prices ma
 	}
 	var tid int64
 	err := transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		if err := lockCatalog(ctx, tx); err != nil {
+			return err
+		}
 		var balance decimal.Decimal
 		err := tx.QueryRowContext(ctx, `SELECT balance FROM users WHERE id=$1 AND tenant_id IS NULL AND status='active' AND deleted_at IS NULL FOR UPDATE`, uid).Scan(&balance)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -109,6 +112,17 @@ func (s *Store) openApplication(ctx context.Context, uid, actor int64, prices ma
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_funds(tenant_id,action,amount,status,actor_id,operation_id) VALUES($1,'open',$3,'completed',$2,'open')`, tid, actor, fee); err != nil {
+			return err
+		}
+		// New storefronts never inherit historical listing consent. Restricted
+		// accounts start on the precise explicitly allowed public set.
+		if _, err = tx.ExecContext(ctx, `UPDATE reseller_tenants SET allocation_mode='selected' WHERE id=$1 AND EXISTS(SELECT 1 FROM users WHERE id=$2 AND restrict_public_groups)`, tid, uid); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_group_grants(tenant_id,group_id,selected)
+   SELECT $1,g.id,true FROM users u JOIN user_allowed_groups a ON a.user_id=u.id JOIN groups g ON g.id=a.group_id
+   LEFT JOIN reseller_catalog_groups d ON d.group_id=g.id WHERE u.id=$2 AND u.restrict_public_groups AND NOT g.is_exclusive
+   AND g.status='active' AND g.deleted_at IS NULL AND g.subscription_type='standard' AND coalesce(d.scope,'all')='all'`, tid, uid); err != nil {
 			return err
 		}
 		if len(prices) > 0 {

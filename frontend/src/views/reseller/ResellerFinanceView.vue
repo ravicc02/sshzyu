@@ -103,7 +103,7 @@ function submit() {
   })
 }
 function downloadUsage() {
-  csv('消耗与差价', ['结算时间', '客户', '模型', '官方价', '拿货倍率', '零售倍率', '零售扣费', '拿货成本', '确认差价', '请求编号'], usage.value.map(r => [time(r.time), r.customer, r.model, r.official, r.take, r.retail, r.debit, r.cost, r.margin, r.request]))
+  csv('消耗与差价', ['结算时间', '客户', '模型', '单位', '规格', '数量', '基准费用', '拿货倍率', '零售倍率', '零售扣费', '拿货成本', '划入抵扣', '主余额扣费', '确认差价', '报价版本', '请求编号'], usage.value.map(r => [time(r.time), r.customer, r.model, r.unit, r.spec, r.quantity ?? '', r.official, r.take ?? '', r.retail ?? '', r.debit, r.cost, r.grantConsumed, r.ownerDebit, r.margin, r.version ?? '', r.request]))
 }
 function downloadRedemptions() {
   csv('客户兑换记录', redemptionColumns.map(c => c.label), redemptions.value.map(r => [time(r.time), r.customer, r.code, r.value]))

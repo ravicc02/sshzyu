@@ -9,9 +9,9 @@ export interface Brand { name: string; logo: string; announcement: string; qq: s
 export type Status = 'active' | 'paused' | 'sealed'
 export interface Site { mode: 'main' | 'tenant' | 'unbound' | 'unavailable'; enabled?: boolean; target?: string; brand?: Brand; owner?: string; tenant?: number; status?: Status }
 export interface Domain { host: string; status: 'pending' | 'issuing' | 'active'; bound: string; expires: string; token: string }
-export interface Price { id: number; name: string; platform: string; take: number; retail: number; weekly: number; available: boolean; priced: boolean }
+export interface Price { id: number; name: string; platform: string; take: number; retail: number; weekly: number; available: boolean; priced: boolean; listed: boolean; listing: 'listed' | 'pending' | 'unlisted' }
 export interface Code { id: number; code: string; face: number; batch: string; issued: string; allocated: number; state: 'stock' | 'redeemed' | 'void'; customer: string; used: string }
-export interface Debit { id: number; time: string; request: string; user: number; customer: string; official: number; model: string; take: number; retail: number; debit: number; cost: number; margin: number }
+export interface Debit { id: number; time: string; request: string; user: number; customer: string; official: number; model: string; take: number | null; retail: number | null; debit: number; cost: number; margin: number; unit: string; spec: string; quantity?: string; version?: string; kind: 'amount' | 'rate'; grantConsumed: number; ownerDebit: number }
 export interface Redemption { id: number; time: string; user: number; customer: string; value: number; code: string }
 export interface Fund { id: number; time: string; action: 'open' | 'transfer' | 'withdraw'; amount: number; method: string; status: 'completed' | 'paid' | 'pending' | 'rejected'; handled: string | null; remark: string }
 export interface Customer { id: number; email: string; name: string; joined: string; balance: number; grantOutstanding: number; recharged: number; status: string; keys: number; requests: number; spent: number; lastActive: string | null; lastLogin: string | null; notes: string; signupSource: string; totp: boolean; concurrency: number; rpm: number }
@@ -44,7 +44,7 @@ export async function initResellerSite() {
   }
 }
 
-export async function panel<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', data?: unknown): Promise<T> {
+export async function panel<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET', data?: unknown): Promise<T> {
   if (!hasPanel.value) throw new Error('请在主站管理代理业务。')
   const url = path.startsWith('/admin/') ? '/admin/resellers' + path.slice(6) : '/reseller' + path
   const response = await apiClient.request<T>({ url, method, data })
@@ -56,12 +56,33 @@ const userId = ref<number>()
 const loadError = ref('')
 let loading: Promise<void> | null = null
 let revision = 0
+const identity = shallowRef<{ user: number; tenant?: number }>()
+let identityRevision = 0
 
 export function useReseller() {
   const auth = useAuthStore()
   const app = useAppStore()
   const account = computed(() => auth.user?.id === userId.value ? current.value : null)
   const tenant = computed(() => account.value?.tenant ?? null)
+  const shopId = computed(() => identity.value?.user === auth.user?.id ? identity.value?.tenant : undefined)
+  async function loadIdentity(force = false) {
+    const id = auth.user?.id
+    if (!hasPanel.value || !id) return
+    if (!force && identity.value?.user === id) return
+    const ticket = ++identityRevision
+    loadError.value = ''
+    try {
+      const result = await panel<{ tenant: { id: number } | null }>('/summary')
+      if (ticket !== identityRevision || id !== auth.user?.id) return
+      identity.value = { user: id, tenant: result.tenant?.id }
+      if (result.tenant?.id !== current.value?.tenant?.id || userId.value !== id) current.value = null
+    } catch (e) {
+      if (ticket === identityRevision) {
+        identity.value = undefined
+        loadError.value = (e as Error).message || '未能读取代理身份。'
+      }
+    }
+  }
   const recharge = computed(() => {
     const settings = app.cachedPublicSettings
     const center = settings?.custom_menu_items?.find(item =>
@@ -100,7 +121,8 @@ export function useReseller() {
     loading = null
     loadError.value = ''
     current.value = result
+    if (id) identity.value = {user: id, tenant: result.tenant?.id}
     if (path === '/unlock' || path === '/funds') void auth.refreshUser().catch(() => app.showWarning('请刷新页面查看最新余额。'))
   }
-  return { account, tenant, recharge, load, loadError, change }
+  return { account, tenant, shopId, loadIdentity, recharge, load, loadError, change }
 }

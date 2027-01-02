@@ -103,11 +103,11 @@
         </div>
         <div class="divide-y divide-gray-100 dark:divide-dark-700">
           <RouterLink v-if="tenant.lowStock" to="/reseller/codes" class="flex items-center justify-between px-6 py-3.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-800"><span>{{ tenant.lowStock }} 种面额库存不足</span><span class="text-primary-600 dark:text-primary-400">查看库存 →</span></RouterLink>
-          <RouterLink v-if="unpriced || unavailable" to="/reseller/pricing" class="flex items-center justify-between px-6 py-3.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-800"><span>{{ unavailable ? unavailable + ' 个分组售价低于拿货价' : unpriced + ' 个分组未定价，差价为零' }}</span><span class="text-primary-600 dark:text-primary-400">设置定价 →</span></RouterLink>
+          <RouterLink v-if="pendingGroups || unavailable" to="/reseller/pricing" class="flex items-center justify-between px-6 py-3.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-800"><span>{{ unavailable ? unavailable + ' 个分组报价需处理' : pendingGroups + ' 个分组待上架' }}</span><span class="text-primary-600 dark:text-primary-400">分组与定价 →</span></RouterLink>
           <RouterLink v-if="low(tenant)" :to="recharge" class="flex items-center justify-between px-6 py-3.5 text-sm hover:bg-gray-50 dark:hover:bg-dark-800"><span class="text-red-600 dark:text-red-400">主余额低于 50，补足后自动恢复</span><span class="text-primary-600 dark:text-primary-400">去充值 →</span></RouterLink>
           <RouterLink v-if="!tenant.domain" to="/reseller/domain" class="flex items-center justify-between px-6 py-3.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-dark-800"><span>域名尚未生效</span><span class="text-primary-600 dark:text-primary-400">管理域名 →</span></RouterLink>
           <p v-if="tenant.manualStatus !== 'active'" class="px-6 py-3.5 text-sm text-amber-600 dark:text-amber-400">平台已{{ statusLabel[tenant.manualStatus] }}该店铺，请联系管理员。</p>
-          <p v-else-if="!tenant.lowStock && !unpriced && !unavailable && !low(tenant) && tenant.domain" class="px-6 py-3.5 text-sm text-gray-500 dark:text-gray-400">暂无待办。</p>
+          <p v-else-if="!tenant.lowStock && !pendingGroups && !unavailable && !low(tenant) && tenant.domain" class="px-6 py-3.5 text-sm text-gray-500 dark:text-gray-400">暂无待办。</p>
         </div>
       </div>
       <div class="card">
@@ -141,7 +141,7 @@ const tried = ref(false)
 const required = computed(() => account.value ? account.value.fee + account.value.minimum : 0)
 const canUnlock = computed(() => !!account.value && account.value.balance >= required.value)
 const progress = computed(() => required.value > 0 && account.value ? Math.min(100, account.value.balance / required.value * 100) : 0)
-const unpriced = computed(() => tenant.value?.groups.filter(g => !g.priced).length || 0)
+const pendingGroups = computed(() => tenant.value?.groups.filter(g => g.listing === 'pending').length || 0)
 const unavailable = computed(() => tenant.value?.groups.filter(g => !g.available).length || 0)
 function submit() {
   tried.value = true

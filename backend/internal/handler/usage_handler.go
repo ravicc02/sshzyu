@@ -104,7 +104,11 @@ func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog)
 				item.APIKey.Group = nil
 			}
 			if item.Group != nil {
-				item.Group.RateMultiplier = item.RateMultiplier
+				if item.RateMultiplier == nil {
+					item.Group = nil
+				} else {
+					item.Group = retailGroup(item.Group, *item.RateMultiplier, nil)
+				}
 			}
 		}
 		if records[i].ChannelID != nil && exposed[*records[i].ChannelID] {
@@ -300,7 +304,12 @@ func (h *UsageHandler) List(c *gin.Context) {
 		return
 	}
 
-	response.Paginated(c, h.userUsageLogs(c, records), result.Total, page, pageSize)
+	items := h.userUsageLogs(c, records)
+	if err := attachRetailUsage(c, items); err != nil {
+		response.InternalError(c, "无法读取本站计量明细。")
+		return
+	}
+	response.Paginated(c, items, result.Total, page, pageSize)
 }
 
 // ListErrors handles listing the current user's failed requests (redacted).
@@ -444,7 +453,12 @@ func (h *UsageHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, &h.userUsageLogs(c, []service.UsageLog{*record})[0])
+	items := h.userUsageLogs(c, []service.UsageLog{*record})
+	if err := attachRetailUsage(c, items); err != nil {
+		response.InternalError(c, "无法读取本站计量明细。")
+		return
+	}
+	response.Success(c, &items[0])
 }
 
 // Stats handles getting usage statistics

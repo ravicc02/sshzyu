@@ -153,6 +153,21 @@ func (h *BatchImageHandler) Models(c *gin.Context) {
 	// 分组级模型白名单：ListModels 已按分组账号枚举，这里再按白名单过滤一次。
 	if apiKey, ok := middleware.GetAPIKeyFromContext(c); ok && apiKey != nil && apiKey.Group != nil {
 		got.Data = filterBatchImageModelsByAllowlist(got.Data, apiKey.Group.ModelAllowlist)
+		if q := apiKey.ResellerQuote; q != nil {
+			allowed := map[string]bool{}
+			for _, sale := range q.Offers() {
+				if sale.Unit == "image" {
+					allowed[sale.Model] = true
+				}
+			}
+			visible := make([]service.BatchImagePublicModel, 0, len(got.Data))
+			for _, model := range got.Data {
+				if allowed[model.ID] && apiKey.AllowsModel(model.ID) {
+					visible = append(visible, model)
+				}
+			}
+			got.Data = visible
+		}
 	}
 	c.JSON(http.StatusOK, got)
 }
@@ -317,6 +332,7 @@ func batchImageOwnerFromContext(c *gin.Context) (service.BatchImageOwner, bool) 
 		UserID:   apiKey.UserID,
 		APIKeyID: apiKey.ID,
 		GroupID:  apiKey.GroupID,
+		Quote:    apiKey.ResellerQuote,
 	}, true
 }
 

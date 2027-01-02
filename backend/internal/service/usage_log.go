@@ -169,6 +169,7 @@ type UsageLog struct {
 	TotalCost                 float64
 	ActualCost                float64
 	RateMultiplier            float64
+	UnitPriced                bool
 	LongContextBillingApplied bool
 	// RateMultiplierWithoutModel 展示用倍率快照：不含「模型级计费倍率」这一隐式覆盖，
 	// 即 用户专属倍率（缺省取分组默认倍率）× 高峰因子。用量详情的「费率」展示该值，

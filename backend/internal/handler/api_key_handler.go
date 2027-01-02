@@ -296,7 +296,7 @@ func (h *APIKeyHandler) Create(c *gin.Context) {
 		if err != nil {
 			return nil, err
 		}
-		return dto.APIKeyFromService(key).Localized(c.GetHeader("Accept-Language")), nil
+		return customerKey(c, key), nil
 	})
 }
 
@@ -346,7 +346,7 @@ func (h *APIKeyHandler) CreateBatch(c *gin.Context) {
 		}
 		out := make([]dto.APIKey, 0, len(keys))
 		for i := range keys {
-			out = append(out, *dto.APIKeyFromService(&keys[i]).Localized(c.GetHeader("Accept-Language")))
+			out = append(out, customerKey(c, &keys[i]))
 		}
 		return gin.H{"items": out}, nil
 	})
@@ -482,9 +482,26 @@ func (h *APIKeyHandler) GetAvailableGroups(c *gin.Context) {
 		return
 	}
 
+	var quotes map[int64]reseller.Quote
+	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
+		quotes, err = scope.Store.CustomerQuotes(c.Request.Context(), scope.Site.ID, subject.UserID, nil)
+		if err != nil {
+			response.InternalError(c, "无法读取本站报价。")
+			return
+		}
+		c.Header("Cache-Control", "private, no-store")
+	}
 	out := make([]dto.Group, 0, len(groups))
 	for i := range groups {
-		out = append(out, *dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language")))
+		g := dto.GroupFromService(&groups[i]).Localized(c.GetHeader("Accept-Language"))
+		if quotes != nil {
+			q, ok := quotes[g.ID]
+			if !ok {
+				continue
+			}
+			g = retailGroup(g, q.Retail.InexactFloat64(), q.Offers())
+		}
+		out = append(out, *g)
 	}
 	response.Success(c, out)
 }
@@ -517,9 +534,10 @@ func customerKey(c *gin.Context, key *service.APIKey) dto.APIKey {
 			rates, ok := cached.(map[int64]float64)
 			if !ok {
 				rates, _ = scope.Store.CustomerRatesFor(c.Request.Context(), scope.Site.ID, key.UserID)
+				c.Set("reseller_retail_rates", rates)
 			}
 			if retail, available := rates[*key.GroupID]; available {
-				out.Group.RateMultiplier = retail
+				out.Group = retailGroup(out.Group, retail, nil)
 			} else {
 				out.Group = nil
 			}

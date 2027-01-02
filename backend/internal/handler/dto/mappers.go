@@ -722,6 +722,11 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 	if requestedModel == "" {
 		requestedModel = l.Model
 	}
+	var rate *float64
+	if !l.UnitPriced {
+		value := l.RateMultiplier
+		rate = &value
+	}
 	return UsageLog{
 		ID:                         l.ID,
 		UserID:                     l.UserID,
@@ -748,7 +753,7 @@ func usageLogFromServiceUser(l *service.UsageLog) UsageLog {
 		CacheReadCost:              l.CacheReadCost,
 		TotalCost:                  l.TotalCost,
 		ActualCost:                 l.ActualCost,
-		RateMultiplier:             l.RateMultiplier,
+		RateMultiplier:             rate,
 		RateMultiplierWithoutModel: l.RateMultiplierWithoutModel,
 		LongContextBillingApplied:  l.LongContextBillingApplied,
 		BillingType:                l.BillingType,

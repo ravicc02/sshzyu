@@ -18,7 +18,8 @@
                 :peak-start="group.peak_start"
                 :peak-end="group.peak_end"
                 :peak-rate-multiplier="group.peak_rate_multiplier"
-                always-show-rate
+                :show-rate="!retail"
+                :always-show-rate="!retail"
               />
               <span
                 v-if="group.is_exclusive"
@@ -42,7 +43,7 @@
                 <Icon name="cube" size="xs" class="h-3.5 w-3.5" />
                 {{ t('modelPlaza.card.modelCount', { count: group.models.length }) }}
               </span>
-              <span v-if="discountLabel" class="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+              <span v-if="!retail && discountLabel" class="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
                 <Icon name="trendingUp" size="xs" class="h-3.5 w-3.5 rotate-180" />
                 {{ discountLabel }}
               </span>
@@ -79,7 +80,7 @@
                 {{ t('modelPlaza.card.providerModelCount', { count: bucket.models.length }) }}
               </span>
               <span
-                v-if="bucket.rate != null"
+                v-if="!retail && bucket.rate != null"
                 class="rounded-md bg-primary-50 px-2 py-0.5 font-mono text-xs font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
               >
                 {{ t('modelPlaza.card.providerRate', { rate: bucket.rate }) }}
@@ -105,7 +106,11 @@
                     <span class="break-all">{{ model.route_target }}</span>
                   </span>
                 </span>
-                <span v-if="previewPrice(model)" class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 pl-5">
+                <span v-if="model.sale_items?.length" class="mt-2 block pl-5 text-xs leading-5 text-gray-700 dark:text-dark-200">
+                  {{ retailText(model.sale_items[0]) }}
+                  <span v-if="model.sale_items.length > 1" class="ml-1 text-gray-500 dark:text-dark-400">共 {{ model.sale_items.length }} 档</span>
+                </span>
+                <span v-else-if="previewPrice(model)" class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 pl-5">
                   <span class="text-[10px] text-gray-400 dark:text-dark-500">{{ t('modelPlaza.card.basePrice') }}</span>
                   <span class="break-words font-mono text-[11px] text-gray-400 dark:text-dark-500" :class="previewRate(model) === 1 ? '' : 'line-through'">{{ previewPrice(model)!.standard }}</span>
                   <span class="text-[10px] font-semibold text-gray-500 dark:text-dark-400">{{ t('modelPlaza.card.paidPrice') }}</span>
@@ -122,7 +127,13 @@
 
     <Transition name="plaza-details">
       <div v-if="expanded" class="border-t border-gray-100 dark:border-dark-700/60">
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-gray-50/70 px-5 py-3 text-xs text-gray-500 dark:bg-dark-900/30 dark:text-dark-400 sm:px-6">
+        <div v-if="retail" class="divide-y divide-gray-100 px-5 py-2 text-sm dark:divide-dark-700">
+          <div v-for="model in group.models" :key="model.platform+':'+model.name" class="space-y-1 py-3">
+            <strong class="break-all">{{ model.name }}</strong>
+            <p v-for="item in model.sale_items" :key="item.unit+':'+item.spec" class="break-words tabular-nums text-gray-600 dark:text-dark-300">{{ retailText(item) }}</p>
+          </div>
+        </div>
+        <div v-else class="flex flex-wrap items-center justify-between gap-2 bg-gray-50/70 px-5 py-3 text-xs text-gray-500 dark:bg-dark-900/30 dark:text-dark-400 sm:px-6">
           <span class="font-medium">{{ t('modelPlaza.card.pricingHint') }}</span>
           <span>
             {{ hasChannelRateOverrides
@@ -130,7 +141,7 @@
               : t('modelPlaza.card.standardRate', { rate: effectiveRate }) }}
           </span>
         </div>
-        <div class="px-0 pb-1 pt-1">
+        <div v-if="!retail" class="px-0 pb-1 pt-1">
           <PlazaModelPricingTable
             v-if="group.models.length > 0"
             :models="group.models"
@@ -167,7 +178,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
-import type { ModelPlazaGroup } from '@/api/modelPlaza'
+import type { ModelPlazaGroup, StorefrontPrice } from '@/api/modelPlaza'
 import type { GroupPlatform, SubscriptionType } from '@/types'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { formatScaled, type PriceCurrency } from '@/utils/pricing'
@@ -191,6 +202,17 @@ const props = defineProps<{
 const { t } = useI18n()
 const appStore = useAppStore()
 const expanded = ref(false)
+const retail = computed(() => props.group.models.some(m => m.sale_items?.length))
+const tokenLabels: Record<string, string> = { input: '输入', output: '输出', cacheRead: '缓存读取', cacheWrite: '缓存写入', imageInput:'图片输入', imageOutput:'图片输出' }
+function retailText(item: StorefrontPrice) {
+  const spec = item.spec === VIDEO_TOKEN_WITH_REFERENCE_LABEL ? '带参考视频' : item.spec === VIDEO_TOKEN_NO_REFERENCE_LABEL ? '无参考视频' : item.spec
+  const prefix = spec ? spec + ' · ' : ''
+  if (item.unit === 'token') {
+    const parts = Object.entries(item.token_prices ?? {}).map(([key, value]) => (tokenLabels[key] ?? key) + ' $' + value)
+    return prefix + '每百万 Token · ' + parts.join(' · ')
+  }
+  return prefix + '$' + item.price + ' / ' + ({image:'张',request:'次',second:'秒'})[item.unit]
+}
 
 /**
  * 右侧“指向目标模型”示意：gpt-6-luna / gpt-6.1-terra 指向 gpt-6.2-sol
@@ -371,6 +393,7 @@ function billingMode(model: ModelPlazaGroup['models'][number]): BillingMode {
 }
 
 function modelRate(model: ModelPlazaGroup['models'][number]): number {
+  if (model.sale_items?.length) return 1
   const mode = billingMode(model)
   if (mode === BILLING_MODE_IMAGE && props.group.image_rate_independent) return props.group.image_rate_multiplier ?? 1
   if ((mode === BILLING_MODE_VIDEO || isVideoTokenPricing(model)) && props.group.video_rate_independent) {

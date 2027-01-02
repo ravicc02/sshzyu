@@ -24,6 +24,10 @@ type ModelPlazaHandler struct {
 	settingService *service.SettingService
 }
 
+func (h *ModelPlazaHandler) CatalogSource() reseller.CardSource {
+	return h.plazaService.ResellerCards
+}
+
 // NewModelPlazaHandler 创建模型广场 handler。
 func NewModelPlazaHandler(
 	plazaService *service.ModelPlazaService,
@@ -68,6 +72,7 @@ type modelPlazaTimePricing struct {
 
 // modelPlazaModel 广场模型条目：实收口径展示定价（白名单形态）+ 官方参考价。
 type modelPlazaModel struct {
+	SaleItems       []reseller.SaleItem        `json:"sale_items,omitempty"`
 	Name            string                     `json:"name"`
 	Platform        string                     `json:"platform"`
 	RouteTarget     string                     `json:"route_target,omitempty"`
@@ -138,6 +143,21 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 		return
 	}
 
+	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
+		uid := int64(0)
+		if authed {
+			uid = subject.UserID
+		}
+		prices, err := scope.Store.CustomerQuotes(c.Request.Context(), scope.Site.ID, uid, nil)
+		if err != nil {
+			response.InternalError(c, "无法读取本站报价。")
+			return
+		}
+		c.Header("Cache-Control", "private, no-store")
+		c.Writer.Header().Add("Vary", "Authorization, Host, Accept-Language")
+		response.Success(c, modelPlazaResponse{Groups: retailPlaza(groups, prices, c.GetHeader("Accept-Language"))})
+		return
+	}
 	// allowedGroups == nil 表示匿名；登录用户恒为非 nil（可能为空集合）。
 	var allowedGroups map[int64]struct{}
 	var restrictPublicGroups bool
@@ -158,16 +178,6 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	}
 
 	visible := filterPlazaVisibleGroups(groups, allowedGroups, restrictPublicGroups)
-	if reseller.ID(c.Request.Context()) > 0 {
-		// 子站只展示零售价：分组倍率换成零售倍率（userRates 即 CustomerRates），
-		// 渠道倍率是主站渠道价，不直出。未定价分组本就不在可见集合内。
-		for i := range visible {
-			if rate, ok := userRates[visible[i].ID]; ok {
-				visible[i].RateMultiplier = rate
-			}
-			visible[i].ChannelRateMultipliers = nil
-		}
-	}
 
 	// 广场可匿名访问，分组文案随请求语言变化，提示中间缓存按语言区分。
 	// 追加而非覆盖：CORS 中间件已为具体来源写入 Vary: Origin。

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	"github.com/Wei-Shaw/sub2api/internal/reseller"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -54,16 +55,17 @@ func (h *AvailableChannelHandler) featureEnabled(c *gin.Context) bool {
 // 订阅视觉加深），并展示默认倍率与高峰倍率规则；用户专属倍率前端走
 // /groups/rates，和 API 密钥页面保持一致。
 type userAvailableGroup struct {
-	ID                 int64   `json:"id"`
-	Name               string  `json:"name"`
-	Platform           string  `json:"platform"`
-	SubscriptionType   string  `json:"subscription_type"`
-	RateMultiplier     float64 `json:"rate_multiplier"`
-	PeakRateEnabled    bool    `json:"peak_rate_enabled"`
-	PeakStart          string  `json:"peak_start"`
-	PeakEnd            string  `json:"peak_end"`
-	PeakRateMultiplier float64 `json:"peak_rate_multiplier"`
-	IsExclusive        bool    `json:"is_exclusive"`
+	SaleItems          []reseller.SaleItem `json:"sale_items,omitempty"`
+	ID                 int64               `json:"id"`
+	Name               string              `json:"name"`
+	Platform           string              `json:"platform"`
+	SubscriptionType   string              `json:"subscription_type"`
+	RateMultiplier     float64             `json:"rate_multiplier"`
+	PeakRateEnabled    bool                `json:"peak_rate_enabled"`
+	PeakStart          string              `json:"peak_start"`
+	PeakEnd            string              `json:"peak_end"`
+	PeakRateMultiplier float64             `json:"peak_rate_multiplier"`
+	IsExclusive        bool                `json:"is_exclusive"`
 
 	// 不对外输出；List 按请求语言把 Name 换成译文后丢弃。
 	i18n   service.GroupI18n
@@ -165,6 +167,15 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		return
 	}
 
+	var prices map[int64]reseller.Quote
+	if scope := reseller.From(c.Request.Context()); scope.Site.ID > 0 {
+		prices, err = scope.Store.CustomerQuotes(c.Request.Context(), scope.Site.ID, subject.UserID, nil)
+		if err != nil {
+			response.InternalError(c, "无法读取本站报价。")
+			return
+		}
+		c.Header("Cache-Control", "private, no-store")
+	}
 	acceptLanguage := c.GetHeader("Accept-Language")
 	out := make([]userAvailableChannel, 0, len(channels))
 	for _, ch := range channels {
@@ -181,6 +192,43 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 			continue
 		}
 		localizeUserAvailableGroups(visibleGroups, acceptLanguage)
+		if prices != nil {
+			// Each group has a distinct retail offer. Do not merge two groups into
+			// the same platform section with one ambiguous price per model.
+			for _, g := range visibleGroups {
+				q, ok := prices[g.ID]
+				if !ok {
+					continue
+				}
+				sales := q.Offers()
+				g.SaleItems = sales
+				g.RateMultiplier = q.Retail.InexactFloat64()
+				g.PeakRateEnabled = false
+				g.PeakRateMultiplier = 0
+				g.PeakStart = ""
+				g.PeakEnd = ""
+				sections := buildPlatformSections(ch, []userAvailableGroup{g})
+				filtered := []userChannelPlatformSection{}
+				for _, section := range sections {
+					models := []userSupportedModel{}
+					for _, m := range section.SupportedModels {
+						items := saleForModel(sales, m.Name)
+						if len(items) > 0 {
+							m.Pricing = salePricing(items)
+							models = append(models, m)
+						}
+					}
+					if len(models) > 0 {
+						section.SupportedModels = models
+						filtered = append(filtered, section)
+					}
+				}
+				if len(filtered) > 0 {
+					out = append(out, userAvailableChannel{Name: ch.Name, Description: ch.Description, Platforms: filtered})
+				}
+			}
+			continue
+		}
 		sections := buildPlatformSections(ch, visibleGroups)
 		if len(sections) == 0 {
 			continue

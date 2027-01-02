@@ -102,6 +102,9 @@ type SmartRouteDecision struct {
 // existing no-available-account error path reports against it.
 func (s *APIKeyService) ResolveSmartRoute(ctx context.Context, apiKey *APIKey, model string) (*APIKey, *SmartRouteDecision) {
 	if s == nil || !apiKey.SmartRoutingEnabled() || s.smartRouteSnapshot == nil {
+		if reseller.ID(ctx) != 0 && apiKey.SmartRoutingEnabled() {
+			return nil, nil
+		}
 		return apiKey, nil
 	}
 	model = strings.TrimSpace(model)
@@ -121,11 +124,35 @@ func (s *APIKeyService) ResolveSmartRoute(ctx context.Context, apiKey *APIKey, m
 			decision.Skipped = append(decision.Skipped, SmartRouteSkip{GroupID: groupID, Reason: reason})
 			continue
 		}
+		if reseller.ID(ctx) > 0 {
+			routed, err := s.bindAPIKeyToRouteGroup(ctx, apiKey, group)
+			if err != nil {
+				decision.Skipped = append(decision.Skipped, SmartRouteSkip{GroupID: groupID, Reason: "no_quote"})
+				continue
+			}
+			if model != "" {
+				if !routed.AllowsModel(model) {
+					continue
+				}
+				q, err := reseller.From(ctx).Store.Freeze(ctx, *routed.ResellerQuote, model, reseller.RequestSpec(ctx))
+				if err != nil {
+					decision.Skipped = append(decision.Skipped, SmartRouteSkip{GroupID: groupID, Reason: "no_offer"})
+					continue
+				}
+				routed.ResellerQuote = q
+			}
+			decision.Group = group
+			decision.Index = i
+			return routed, decision
+		}
 		decision.Group = group
 		decision.Index = i
 		break
 	}
 	if decision.Group == nil {
+		if reseller.ID(ctx) > 0 {
+			return nil, decision
+		}
 		slog.Info("smart_route_no_viable_candidate",
 			"api_key_id", apiKey.ID, "model", model, "candidates", candidates, "skipped", decision.Skipped)
 		return apiKey, decision
@@ -160,6 +187,9 @@ func (s *APIKeyService) smartRouteCandidateGroup(ctx context.Context, apiKey *AP
 	}
 	if group.Status != StatusActive {
 		return nil, "group_disabled"
+	}
+	if reseller.ID(ctx) > 0 && apiKey.Group != nil && apiKey.Group.Platform != group.Platform {
+		return nil, "platform_mismatch"
 	}
 	if group.Platform == PlatformComposite {
 		return nil, "composite_group"
@@ -216,7 +246,7 @@ func (s *APIKeyService) bindAPIKeyToRouteGroup(ctx context.Context, apiKey *APIK
 		if err != nil {
 			return nil, err
 		}
-		hitGroup.RateMultiplier = quote.Retail.InexactFloat64()
+		setResellerDisplayRate(&hitGroup, quote)
 		if routed.User != nil {
 			routed.User.AllowedGroups = []int64{group.ID}
 		}

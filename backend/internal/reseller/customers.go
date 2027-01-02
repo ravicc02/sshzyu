@@ -386,7 +386,7 @@ func (s *Store) SetCustomerGroupRates(ctx context.Context, tid, cid, actor int64
 		for _, gid := range ids {
 			var name string
 			var take decimal.Decimal
-			err := tx.QueryRowContext(ctx, `SELECT name,take FROM reseller_current_rates WHERE tenant_id=$1 AND group_id=$2`, tid, gid).Scan(&name, &take)
+			err := tx.QueryRowContext(ctx, `SELECT name,take FROM reseller_editable_rates WHERE tenant_id=$1 AND group_id=$2 AND (listed OR $3)`, tid, gid, rates[gid] == nil).Scan(&name, &take)
 			if errors.Is(err, sql.ErrNoRows) {
 				return ErrPrice
 			}
