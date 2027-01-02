@@ -107,3 +107,25 @@ func TestCatalogExplicitGrantAndConsent(t *testing.T) {
 	require.Error(t, Rule{Unit: Token, Kind: "fixed", Value: "0.1"}.validate())
 	require.Error(t, Rule{Unit: Second, Kind: "multiplier", Value: "1"}.validate())
 }
+
+func TestCatalogInlinePriceAndUnlist(t *testing.T) {
+	base := decimal.RequireFromString("0.08")
+	r := relation{Tenant: 1, Group: 2, Main: true, Default: decimal.NewFromInt(1), State: grantState{Mode: "inherit", Scope: "all", Authorized: true, Listed: true}}
+	listed := false
+	card := Card{Unit: Image, Model: "m", Spec: "2K", Base: &base}
+	e := CatalogEdit{Group: 2, Version: "v", Listing: &listed, Rules: []Rule{{Model: "m", Unit: Image, Spec: "2k", Kind: "add", Value: "0.02"}}}
+	require.NoError(t, validateEdit(e, false, false, CatalogRow{}, nil))
+	result, err := planRelation(&r, e, "", false, false, []Card{card})
+	require.NoError(t, err)
+	require.False(t, result.After.Listed)
+	require.Equal(t, "0.1", result.After.quote().Item(card).Price.String())
+	require.Zero(t, result.ZeroMargin)
+	e.Rules = nil
+	listed = true
+	result, err = planRelation(&r, e, "", false, false, []Card{card})
+	require.NoError(t, err)
+	require.Equal(t, 1, result.ZeroMargin)
+	e.Rules = []Rule{{Model: "m", Unit: Image, Spec: "2k", Kind: "fixed", Value: "0.01"}}
+	_, err = planRelation(&r, e, "", false, false, []Card{card})
+	require.Error(t, err)
+}

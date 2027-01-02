@@ -191,12 +191,18 @@ func TestResellerPostgres(t *testing.T) {
 		yes := true
 		edit := reseller.CatalogEdit{Group: gid, Version: before.Version, Listing: &yes}
 		patch := reseller.CatalogPatch{Operation: uuid.NewString(), Reason: "new store", Edits: []reseller.CatalogEdit{edit}}
-		_, e = store.ChangeCatalog(ctx, owner, tid, false, false, patch)
+		impact, e := store.ChangeCatalog(ctx, owner, tid, false, false, patch)
+		require.NoError(t, e)
+		require.Equal(t, 1, impact.ZeroMargin)
+		require.False(t, readGroup(gid, false).Listed)
+		patch.Preview = impact.Token
+		_, e = store.ChangeCatalog(ctx, owner, tid, false, true, patch)
 		require.Error(t, e)
-		edit.ConfirmZero = true
-		write(owner, false, edit)
-		require.True(t, readGroup(gid, false).Listed)
+		require.False(t, readGroup(gid, false).Listed)
 		patch.Edits[0].ConfirmZero = true
+		_, e = store.ChangeCatalog(ctx, owner, tid, false, true, patch)
+		require.NoError(t, e)
+		require.True(t, readGroup(gid, false).Listed)
 		_, e = store.ChangeCatalog(ctx, owner, tid, false, false, patch)
 		require.Error(t, e)
 	})

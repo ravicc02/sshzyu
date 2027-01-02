@@ -352,5 +352,5 @@ func (s *Store) CheckGroup(ctx context.Context, tid, gid int64) bool {
 	return s.CheckGroupFor(ctx, tid, 0, gid)
 }
 func conflictGroup(id int64) error {
-	return conflict(fmt.Sprintf("分组 #%d 已变化，请重新读取并核对草稿。", id))
+	return conflict(fmt.Sprintf("分组 #%d 已变化，请重新读取后核对本次修改。", id))
 }

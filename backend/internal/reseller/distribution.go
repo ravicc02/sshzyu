@@ -36,28 +36,30 @@ type CatalogPatch struct {
 	Edits       []CatalogEdit `json:"edits"`
 }
 type Impact struct {
-	Tenant    int64      `json:"tenant"`
-	Group     int64      `json:"group"`
-	Name      string     `json:"name"`
-	Before    grantState `json:"before"`
-	After     grantState `json:"after"`
-	Keys      int        `json:"keys"`
-	Prices    int        `json:"prices"`
-	Customers int        `json:"customers"`
-	Paused    int        `json:"paused"`
-	Tasks     int        `json:"tasks"`
+	Tenant     int64      `json:"tenant"`
+	Group      int64      `json:"group"`
+	Name       string     `json:"name"`
+	Before     grantState `json:"before"`
+	After      grantState `json:"after"`
+	Keys       int        `json:"keys"`
+	Prices     int        `json:"prices"`
+	Customers  int        `json:"customers"`
+	Paused     int        `json:"paused"`
+	Tasks      int        `json:"tasks"`
+	ZeroMargin int        `json:"zeroMargin,omitempty"`
 }
 type ChangePreview struct {
-	Added     int      `json:"added"`
-	Withdrawn int      `json:"withdrawn"`
-	Listed    int      `json:"listed"`
-	Keys      int      `json:"keys"`
-	Prices    int      `json:"prices"`
-	Customers int      `json:"customers"`
-	Tasks     int      `json:"tasks"`
-	Paused    int      `json:"paused"`
-	Changes   []Impact `json:"changes"`
-	Token     string   `json:"token"`
+	Added      int      `json:"added"`
+	Withdrawn  int      `json:"withdrawn"`
+	Listed     int      `json:"listed"`
+	Keys       int      `json:"keys"`
+	Prices     int      `json:"prices"`
+	Customers  int      `json:"customers"`
+	Tasks      int      `json:"tasks"`
+	Paused     int      `json:"paused"`
+	ZeroMargin int      `json:"zeroMargin,omitempty"`
+	Changes    []Impact `json:"changes"`
+	Token      string   `json:"token"`
 }
 type grantState struct {
 	Authorized bool            `json:"authorized"`
@@ -192,9 +194,6 @@ func validateEdit(e CatalogEdit, admin, global bool, r CatalogRow, tenants map[i
 		}
 		if len(e.Rules) > 500 {
 			return invalid("请分批保存定价。")
-		}
-		if e.Listing != nil && !*e.Listing && len(e.Rules) > 0 {
-			return invalid("下架请单独提交，保留现有价格。")
 		}
 		return nil
 	}
@@ -380,7 +379,7 @@ func planRelation(v *relation, e CatalogEdit, mode string, admin, global bool, c
 	if e.Take != nil && !global && !after.Authorized && *e.Take != "" {
 		return Impact{}, ErrDenied
 	}
-	valid, paused, zero := 0, 0, false
+	valid, paused, zero := 0, 0, 0
 	for _, card := range cards {
 		item := after.quote().Item(card)
 		changed := false
@@ -397,17 +396,12 @@ func planRelation(v *relation, e CatalogEdit, mode string, admin, global bool, c
 			continue
 		}
 		valid++
-		if item.Margin.IsZero() {
-			zero = true
+		if !admin && e.Listing != nil && *e.Listing && item.Margin.IsZero() {
+			zero++
 		}
 	}
-	if !admin && e.Listing != nil && *e.Listing {
-		if valid == 0 {
-			return Impact{}, ErrPrice
-		}
-		if zero && !e.ConfirmZero {
-			return Impact{}, conflict("上架包含零差价的报价，请明确确认。")
-		}
+	if !admin && e.Listing != nil && *e.Listing && valid == 0 {
+		return Impact{}, ErrPrice
 	}
 	for _, rate := range v.Customers {
 		if rate.LessThan(after.Take) {
@@ -418,5 +412,5 @@ func planRelation(v *relation, e CatalogEdit, mode string, admin, global bool, c
 	if v.Price.Valid {
 		count++
 	}
-	return Impact{Tenant: v.Tenant, Group: v.Group, Name: v.Name, Before: before, After: after, Keys: len(v.Keys), Customers: len(v.Customers), Tasks: v.Tasks, Prices: count, Paused: paused}, nil
+	return Impact{Tenant: v.Tenant, Group: v.Group, Name: v.Name, Before: before, After: after, Keys: len(v.Keys), Customers: len(v.Customers), Tasks: v.Tasks, Prices: count, Paused: paused, ZeroMargin: zero}, nil
 }

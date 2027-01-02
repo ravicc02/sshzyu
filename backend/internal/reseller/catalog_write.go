@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-
-	"github.com/shopspring/decimal"
 )
 
 // Catalog writes, openings and legacy writes acquire the same transaction lock
@@ -181,6 +179,12 @@ func (s *Store) ChangeCatalog(ctx context.Context, actor, tid int64, admin, save
 			if err != nil {
 				return err
 			}
+			// The read-only preview reports zero-margin lines so the single
+			// submit button can state exactly what the agent is confirming.
+			if save && impact.ZeroMargin > 0 && !e.ConfirmZero {
+				return conflict("上架包含零差价的报价，请明确确认。")
+			}
+			out.ZeroMargin += impact.ZeroMargin
 			if admin && Digest(impact.Before) == Digest(impact.After) {
 				continue
 			}
@@ -207,12 +211,19 @@ func (s *Store) ChangeCatalog(ctx context.Context, actor, tid int64, admin, save
 		out.Keys = len(keys)
 		snapshot := patch
 		snapshot.Preview = ""
+		// Consent is supplied only on the confirmed write. It changes neither
+		// the impact nor its version. The idempotency fingerprint above still
+		// binds the entire submitted body, including each consent flag.
+		snapshot.Edits = slices.Clone(patch.Edits)
+		for i := range snapshot.Edits {
+			snapshot.Edits[i].ConfirmZero = false
+		}
 		out.Token = Digest([]any{actor, tid, admin, snapshot, out, keySets, byID})
 		if !save {
 			return nil
 		}
 		if patch.Preview == "" || patch.Preview != out.Token {
-			return conflict("授权、报价或影响范围已变化，请重新预览。")
+			return conflict("授权、报价或影响范围已变化，请重新读取。")
 		}
 		if global {
 			for _, e := range patch.Edits {
@@ -370,62 +381,4 @@ func saveListing(ctx context.Context, tx *sql.Tx, tid int64, e CatalogEdit) erro
 		}
 	}
 	return nil
-}
-
-// Trial and panel previews use the same decimal calculator as settlement.
-func (q Quote) trial(c Card, t Trial) (Row, error) {
-	if c.Issue != "" || c.Base == nil {
-		return nil, ErrMeter
-	}
-	qty := decimal.NewFromInt(t.Quantity)
-	base := c.Base.Mul(qty)
-	if c.Unit == Token {
-		value, ok := c.TokenPrices[t.Component]
-		if !ok {
-			return nil, ErrMeter
-		}
-		base = value.Mul(qty).Shift(-6)
-	}
-	charge, err := q.Calculate([]Line{{Unit: c.Unit, Model: c.Model, Spec: c.Spec, Quantity: qty, Base: base}})
-	if err != nil {
-		return nil, err
-	}
-	return Row{"quantity": qty, "unit": c.Unit, "base": charge.Base, "cost": charge.Cost, "debit": charge.Debit, "margin": charge.Margin, "rate": charge.Multiplier}, nil
-}
-
-type Trial struct {
-	Group     int64  `json:"group"`
-	Model     string `json:"model"`
-	Unit      string `json:"unit"`
-	Spec      string `json:"spec"`
-	Quantity  int64  `json:"quantity"`
-	Component string `json:"component"`
-	Rules     []Rule `json:"rules"`
-}
-
-func (s *Store) Trial(ctx context.Context, tid int64, admin bool, t Trial) (Row, error) {
-	if t.Group <= 0 || t.Quantity < 1 || t.Quantity > 1000000000 {
-		return nil, ErrMeter
-	}
-	page, err := s.Catalog(ctx, tid, admin, CatalogFilter{Group: t.Group})
-	if err != nil {
-		return nil, err
-	}
-	r := page.Rows[0]
-	cards := make([]Card, 0, len(r.Items))
-	for _, i := range r.Items {
-		cards = append(cards, i.Card)
-	}
-	idx := slices.IndexFunc(cards, func(c Card) bool {
-		return norm(c.Model) == norm(t.Model) && c.Unit == t.Unit && norm(c.Spec) == norm(t.Spec)
-	})
-	if idx < 0 {
-		return nil, ErrMeter
-	}
-	q := r.quote()
-	q.Rules, err = mergeRules(q.Rules, t.Rules, cards)
-	if err != nil {
-		return nil, err
-	}
-	return q.trial(cards[idx], t)
 }
