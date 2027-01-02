@@ -1,56 +1,61 @@
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { panel } from '@/composables/useReseller'
 import { isStepUpCancelled, useStepUp } from '@/composables/useStepUp'
-import { useAppStore } from '@/stores/app'
-import { brandOrder, mergeRule, sameTarget } from './catalog'
+import { brandOrder } from './catalog'
 import type { Allocation, CatalogPage, CatalogProps, CatalogRow, Change, Edit, Patch, Preview, Rule } from './catalog'
+import { changedRules, editProblem, normalizeEdit, writePatch, type ChangeFields } from './catalogEdits'
 
 function message(err: unknown) {
   const failure = err as {status?: number; message?: string}
   if (failure.status === 403) return failure.message || '没有访问此目录的权限。'
-  return failure.message || '目录读取失败，请重试。'
+  return failure.message || '无法连接服务，请重试。'
 }
+
 export function useCatalog(props: CatalogProps) {
   // The caller keys this component by identity. A personal request has no
   // tenant parameter, even when its author also holds an administrator role.
   const global = !!props.admin && !props.tenantId
   const url = !props.admin ? '/catalog' : global ? '/admin/catalog' : '/admin/tenants/' + props.tenantId + '/catalog'
-  const app = useAppStore()
   const stepUp = useStepUp()
   const filter = reactive({ search: '', provider: '', capability: '', unit: '', status: '' })
   const page = ref(1)
   const data = ref<CatalogPage>({ rows: [], counts: {}, providers: [], total: 0 })
   const loading = ref(true), error = ref(''), actionError = ref(''), saving = ref(false)
   const providers = computed(() => [...new Set([...brandOrder.filter(p => data.value.providers.includes(p)), ...data.value.providers])])
-  const expanded = ref<number>()
-  const details = ref<CatalogRow>()
+  const expanded = ref<number>(), details = ref<CatalogRow>()
   const loadingDetail = ref(false), detailError = ref('')
   const selected = reactive(new Map<number, CatalogRow>())
   const originals = reactive(new Map<number, CatalogRow>())
-  const drafts = reactive(new Map<number, Edit>())
+  const edits = reactive(new Map<number, Edit>())
   const mode = ref<Allocation>(), modeVersion = ref('')
   const reason = ref('')
-  const count = computed(() => drafts.size + Number(!!mode.value))
+  const count = computed(() => edits.size + Number(!!mode.value))
   const checked = computed(() => data.value.rows.length > 0 && data.value.rows.every(row => selected.has(row.id)))
   const partial = computed(() => !checked.value && data.value.rows.some(row => selected.has(row.id)))
-  const conflict = ref(false)
-  const review = ref<Preview>(), reviewed = ref<Patch>()
-  const history = ref<Change[]>(), historyPage = ref(1)
-  let ticket = 0, detailTicket = 0, revision = 0
+  const conflict = ref(false), checking = ref(false), status = ref('')
+  const impact = shallowRef<Preview>()
+  const history = ref<Change[]>(), historyPage = ref(1), readingHistory = ref(false)
+  const problem = computed(() => {
+    for (const [id, edit] of edits) {
+      const row = originals.get(id)!
+      const detail = editProblem(row,edit)
+      if (detail) return row.name + ' · ' + detail
+    }
+    return ''
+  })
+  let ticket = 0, detailTicket = 0, revision = 0, historyTicket = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  let checkTimer: ReturnType<typeof setTimeout> | undefined
+  let ready: Patch | undefined
+  let pending: Promise<void> | undefined
+  let alive = true
   function collapse() {
     detailTicket++
     expanded.value = undefined
     details.value = undefined
     detailError.value = ''
     loadingDetail.value = false
-  }
-  function invalidate() {
-    revision++
-    actionError.value = ''
-    review.value = undefined
-    reviewed.value = undefined
   }
   function clearSelection() { selected.clear() }
   function toggle(row: CatalogRow) {
@@ -83,7 +88,12 @@ export function useCatalog(props: CatalogProps) {
       data.value = result
       for (const row of result.rows) {
         if (selected.has(row.id)) selected.set(row.id, row)
-        if (drafts.has(row.id) && row.version !== drafts.get(row.id)?.version) conflict.value = true
+        if (edits.has(row.id) && row.version !== edits.get(row.id)?.version) conflict.value = true
+      }
+      if (mode.value && modeVersion.value !== result.modeVersion) conflict.value = true
+      if (!result.rows.length && result.total && page.value > 1) {
+        page.value = Math.ceil(result.total/10)
+        await load()
       }
     } catch (e) {
       if (ticket === id) error.value = message(e)
@@ -99,7 +109,13 @@ export function useCatalog(props: CatalogProps) {
     timer = setTimeout(load, 220)
   }, { flush: 'sync' })
   watch(page, () => { if (!loading.value) void load() })
-  onBeforeUnmount(() => { clearTimeout(timer); ticket++; detailTicket++; revision++ })
+  onBeforeUnmount(() => {
+    alive=false
+    clearTimeout(timer)
+    clearTimeout(checkTimer)
+    ticket++; detailTicket++; revision++; historyTicket++
+    stepUp.onCancel()
+  })
   void load()
   async function getItems(id: number) {
     const result = await panel<CatalogPage>(url + '/' + id + '/items')
@@ -116,7 +132,7 @@ export function useCatalog(props: CatalogProps) {
       const detail = await getItems(row.id)
       if (detailTicket !== id) return
       if (row.version !== detail.version) {
-        if (drafts.has(row.id)) conflict.value = true
+        if (edits.has(row.id)) conflict.value = true
         Object.assign(row, { ...detail, items: undefined })
       }
       details.value = detail
@@ -126,111 +142,135 @@ export function useCatalog(props: CatalogProps) {
       if (id === detailTicket) loadingDetail.value = false
     }
   }
-  function stage(row: CatalogRow, patch: Partial<Edit>) {
-    invalidate()
-    const old = drafts.get(row.id)
-    if (!old) originals.set(row.id, { ...row, items: undefined })
-    const edit: Edit = { group: row.id, version: row.version, ...old, ...patch }
-    if (edit.listing === row.listed) { delete edit.listing; delete edit.confirmZero }
-    if (!Object.keys(edit).some(k => k !== 'group' && k !== 'version' && edit[k as keyof Edit] !== undefined)) undo(row.id)
-    else drafts.set(row.id, edit)
+  function update(row: CatalogRow, patch: ChangeFields) {
+    if (saving.value) return
+    const original = originals.get(row.id) ?? { ...row, items: undefined }
+    const edit = normalizeEdit(original, edits.get(row.id), patch)
+    if (!edit) { undo(row.id); return }
+    originals.set(row.id, original)
+    edits.set(row.id, edit)
+    changed()
   }
-  function stageRule(row: CatalogRow, rule: Rule) {
-    const old = drafts.get(row.id)
-    let rules = mergeRule(old?.rules || [], rule)
-    if (rule.kind === 'clear' && !row.rules.some(r => sameTarget(r,rule))) rules = rules.filter(r => !sameTarget(r,rule))
-    stage(row, { rules: rules.length ? rules : undefined })
+  function updateRule(row: CatalogRow, rule: Rule) {
+    const rules = changedRules(originals.get(row.id) ?? row, edits.get(row.id)?.rules, rule)
+    update(row, {rules})
   }
   function setMode(value: Allocation) {
-    invalidate()
+    if (saving.value) return
     mode.value = value === data.value.mode ? undefined : value
     modeVersion.value = data.value.modeVersion || ''
+    changed()
+  }
+  function clear() {
+    mode.value = undefined
+    edits.clear()
+    originals.clear()
+    reason.value = ''
+    conflict.value = false
+    changed()
   }
   function undo(id?: number) {
-    invalidate()
-    if (id) { drafts.delete(id); originals.delete(id) }
-    else { mode.value = undefined; drafts.clear(); originals.clear(); reason.value = '' }
-    if (!count.value) conflict.value = false
-  }
-  async function rebase() {
     if (saving.value) return
-    invalidate()
-    saving.value = true
-    try {
-      await load()
-      if (error.value) throw new Error(error.value)
-      if (mode.value) modeVersion.value = data.value.modeVersion || ''
-      for (const [id,draft] of drafts) {
-        const row = await getItems(id)
-        originals.set(id, row)
-        draft.version = row.version
-      }
-      conflict.value = false
-      app.showSuccess('已保留草稿，请对照最新价格重新预览。')
-    } catch (e) { actionError.value = message(e) + ' 可撤销对应分组的草稿。' }
-    finally { saving.value = false }
+    if (id == null) { clear(); return }
+    edits.delete(id)
+    originals.delete(id)
+    if (!count.value) conflict.value = false
+    changed()
   }
   function failed(e: unknown) {
     if (isStepUpCancelled(e)) return
     actionError.value = message(e)
-    if ((e as {status?: number}).status === 409 && /变化|重新读取|版本/.test(actionError.value)) {
-      conflict.value = true
-      review.value = undefined
-    }
+    if ((e as {status?:number}).status === 409 && /变化|重新读取|版本/.test(actionError.value)) conflict.value = true
   }
-  async function preview(ids?: number[], offOnly = false) {
+  function changed() {
+    revision++
+    clearTimeout(checkTimer)
+    pending = undefined
+    ready = undefined
+    impact.value = undefined
+    actionError.value = ''
+    status.value = ''
+    checking.value = !!count.value && !problem.value && !conflict.value
+    if (checking.value) checkTimer = setTimeout(check, 240)
+  }
+  watch(reason, () => { if (!saving.value && count.value) changed() }, {flush:'sync'})
+  // Preview is read-only. Ignore out-of-order responses, and use only the
+  // exact request that produced the displayed impact when submitting.
+  function check(): Promise<void> {
+    clearTimeout(checkTimer)
+    if (pending) return pending
+    if (!count.value || problem.value || conflict.value) { checking.value=false; return Promise.resolve() }
+    const current = revision
+    const patch: Patch = {
+      operation: crypto.randomUUID(),
+      reason: reason.value.trim() || (global ? '调整全局分组供货' : props.admin ? '调整代理分组授权与拿货价' : '调整分组上架与定价'),
+      edits: JSON.parse(JSON.stringify([...edits.values()])) as Edit[]
+    }
+    if (mode.value) { patch.mode = mode.value; patch.modeVersion = modeVersion.value }
+    checking.value = true
+    actionError.value = ''
+    pending = panel<Preview>(url + '/preview', 'POST', {patch}).then(result => {
+      if (current !== revision) return
+      if (!result?.token || !Array.isArray(result.changes)) throw new Error('影响范围读取失败，请重试。')
+      impact.value = result
+      ready = patch
+    }).catch(e => { if (current === revision) failed(e) }).finally(() => {
+      if (current === revision) { pending = undefined; checking.value = false }
+    })
+    return pending
+  }
+  async function rebase() {
     if (saving.value) return
-    invalidate()
-    const edits = [...drafts.values()].filter(e => !ids || ids.includes(e.group)).map(e => offOnly ? {group:e.group, version:e.version,listing:false} : e)
-    if (!edits.length && !mode.value) return
-    if (props.admin && !reason.value.trim()) { actionError.value = '请先填写操作原因。'; return }
-    const patch: Patch = {operation: crypto.randomUUID(), reason: reason.value.trim() || '代理调整分组与定价', edits}
-    if (mode.value && !ids) { patch.mode = mode.value; patch.modeVersion = modeVersion.value }
-    const id = revision
     saving.value = true
     try {
-      const immutable = JSON.parse(JSON.stringify(patch)) as Patch
-      const result = await panel<Preview>(url + '/preview', 'POST', {patch:immutable})
-      if (revision !== id) return
-      reviewed.value = {...immutable, preview: result.token}
-      review.value = result
-    } catch (e) { failed(e) } finally { saving.value = false }
+      await load()
+      if (error.value) throw new Error(error.value)
+      const items = new Map<number,CatalogRow>()
+      for (const id of edits.keys()) items.set(id, await getItems(id))
+      for (const [id,row] of items) {
+        originals.set(id,row)
+        edits.get(id)!.version = row.version
+      }
+      modeVersion.value = data.value.modeVersion || ''
+      conflict.value = false
+      changed()
+      status.value = '已更新基础价格，保留了本次修改。'
+    } catch (e) { actionError.value = message(e) }
+    finally { saving.value = false }
   }
   async function save() {
-    if (!review.value || !reviewed.value?.preview || saving.value) return
-    const patch = reviewed.value
-    const send = () => panel<Preview>(url, 'PATCH', {patch})
+    if (!count.value || saving.value || conflict.value || problem.value || checking.value || !ready || !impact.value) return
+    const patch = writePatch(ready, impact.value)
     saving.value = true
     actionError.value = ''
     try {
+      const send = () => panel<Preview>(url, 'PATCH', {patch})
       if (props.admin) await stepUp.run(send)
       else await send()
-      for (const edit of patch.edits) {
-        const draft = drafts.get(edit.group)
-        if (edit.listing === false && draft?.rules?.length) {
-          delete draft.listing
-          delete draft.confirmZero
-          conflict.value = true
-        } else undo(edit.group)
-      }
-      if (patch.mode) mode.value = undefined
-      invalidate()
-      if (!count.value) { reason.value = ''; conflict.value = false }
+      if (!alive) return
+      clear()
       clearSelection()
-      app.showSuccess('已保存，正在读取最新目录。')
+      historyTicket++
+      readingHistory.value = false
+      history.value = undefined
+      status.value = '已保存'
       await load()
-    } catch (e) { failed(e) } finally { saving.value = false }
+    } catch (e) { if (alive) failed(e) } finally { saving.value = false }
   }
   async function showHistory(p = 1) {
-    if (saving.value) return
-    saving.value = true
-    try { history.value = await panel<Change[]>(url + '/changes?page=' + p); historyPage.value = p }
-    catch (e) { failed(e) } finally { saving.value = false }
+    if (readingHistory.value) return
+    const id = ++historyTicket
+    readingHistory.value = true
+    try {
+      const rows = await panel<Change[]>(url + '/changes?page=' + p)
+      if (id===historyTicket) { history.value=rows; historyPage.value=p }
+    } catch (e) { failed(e) } finally { if (id===historyTicket) readingHistory.value=false }
   }
-  const allowLeave = () => !saving.value && (!count.value || window.confirm('还有未保存的分组草稿，确定放弃并离开吗？'))
-  onBeforeRouteLeave(allowLeave)
-  onBeforeRouteUpdate((to,from) => to.query.tenant === from.query.tenant || allowLeave())
-  return { global, url, page, data, loading, error, load, reset, providers, filter, expanded, details, expand, detailError, loadingDetail,
-    selected, checked, partial, toggle, togglePage, clearSelection, mode, setMode, reason, drafts, originals, stage, stageRule, count,
-    conflict, rebase, undo, preview, review, reviewed, save, saving, invalidate, actionError, history, historyPage, showHistory, stepUp }
+  // No browser confirmation or autosave when leaving the page. Keep the
+  // active tenant stable during an in-flight save (including admin TOTP).
+  onBeforeRouteLeave(() => !saving.value)
+  onBeforeRouteUpdate(() => !saving.value)
+  return {global,page,data,loading,error,load,reset,providers,filter,expanded,details,expand,detailError,loadingDetail,
+    selected,checked,partial,toggle,togglePage,clearSelection,mode,setMode,reason,edits,originals,update,updateRule,count,
+    conflict,rebase,undo,impact,save,saving,actionError,history,historyPage,readingHistory,showHistory,stepUp,problem,checking,status,check}
 }

@@ -33,11 +33,11 @@ export interface GroupState {
 }
 export interface Impact {
   tenant: number; group: number; name: string; before: GroupState; after: GroupState
-  keys: number; prices: number; customers: number; paused: number; tasks: number
+  keys: number; prices: number; customers: number; paused: number; tasks: number; zeroMargin?: number
 }
 export interface Preview {
   added: number; withdrawn: number; listed: number; keys: number; prices: number; customers: number
-  tasks: number; paused: number; changes: Impact[]; token: string
+  tasks: number; paused: number; zeroMargin?: number; changes: Impact[]; token: string
 }
 export interface Change {
   id: number; time: string; actor: number; tenant?: number; group?: string; groupId?: number
@@ -89,11 +89,11 @@ export function amount(v: string | number | null | undefined, unit: Unit) {
   return unit === 'token' ? trimPrice(v)+'×' : '$'+trimPrice(v)+' / '+perUnit(unit)
 }
 
-// Use integer decimal arithmetic for previews. Only a saved trial from the
-// server is authoritative. Media prices never pass through a four-place rate.
+// Integer decimal arithmetic keeps the live display independent of floating
+// point rounding. The server rechecks the current price at save time.
 const scale = 10n ** 10n
 function scaled(v?: string) {
-  if (!v || !/^[0-9]+(?:[.][0-9]{1,10})?$/.test(v)) return null
+  if (!v || v.length > 32 || !/^[0-9]+(?:[.][0-9]{1,10})?$/.test(v)) return null
   const [whole, fraction = ''] = v.split('.')
   return BigInt(whole) * scale + BigInt(fraction.padEnd(10, '0'))
 }
