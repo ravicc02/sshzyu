@@ -168,5 +168,15 @@
     "checksum": "b10b2f393b2a4042e9371750dbc3de12dc01e61ad3e8ee4afe7f97c0ff6ddf8f",
     "risk": "backward-compatible",
     "description": "Reseller admin direct opening: relax reseller_funds amount check from >0 to >=0 so a zero-fee opening audit row can be recorded. No data rewrite; existing rows unchanged."
+  },
+  "279_reseller_catalog.sql": {
+    "checksum": "93772348b20d13410d104e23d074428bd1918664e3c51c4fb98efae2b87c9bd5",
+    "risk": "backward-compatible",
+    "description": "Reseller group catalog: add reseller_tenants.allocation_mode (default inherit) and catalog/grant/listing/price-rule tables. Additive only; existing tenants, rates and settlements unchanged. New backend reads the new tables, so the migration must apply before the new binary serves traffic (startup migrations run first)."
+  },
+  "280_reseller_metering.sql": {
+    "checksum": "f1af0b95b408e20131d81669a49b474203b5a11664761521951d02f5414e616d",
+    "risk": "backward-compatible",
+    "description": "Reseller metered pricing: relax reseller_settlements take/retail to nullable with shape checks, add pricing snapshot columns and reseller_task_quotes; relax usage_logs.rate_multiplier to nullable with a NOT VALID shape check. Existing rows keep exact values; new backend writes the new shape, so the migration must apply before the new binary serves traffic (startup migrations run first)."
   }
 }
