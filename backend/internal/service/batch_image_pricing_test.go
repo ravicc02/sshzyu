@@ -61,7 +61,7 @@ func newRealBatchImagePricingResolverForTest(
 				return out, nil
 			},
 		}
-		channelSvc = NewChannelService(repo, nil, nil, nil, nil)
+		channelSvc = NewChannelService(repo, nil, nil, nil, nil, nil, nil)
 	}
 	billingSvc := NewBillingService(&config.Config{}, pricingSvc)
 	modelResolver := NewModelPricingResolver(channelSvc, billingSvc)
