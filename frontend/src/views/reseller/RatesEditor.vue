@@ -56,7 +56,7 @@
       <div v-else-if="!admin && !(data.counts.listed ?? 0)" class="notice-line flex flex-wrap items-center gap-x-4 gap-y-2">
         <span>还没有上架的分组，客户现在看不到任何模型。</span>
         <button type="button" class="btn btn-primary !px-3 !py-1.5 text-sm" :disabled="quickBusy || loading || !!count" @click="quickList">{{ quickBusy ? '上架中…' : '一键上架全部有价分组（+20%）' }}</button>
-        <span class="muted">按拿货价加 20% 售价，缺价分组自动跳过；上架后随时可改价或下架。也可以勾选分组手动设置。</span>
+        <span class="muted">按拿货价加 20% 售价，缺价分组自动跳过；上架后随时可改价或下架。也可以打开售价旁的开关手动上架。</span>
         <span v-if="quickNote" role="status">{{ quickNote }}</span>
       </div>
       <div v-else-if="batch" class="notice-line space-y-3">
@@ -87,9 +87,9 @@
         <p>{{ hasFilter ? '没有符合条件的分组。' : customer ? '当前页没有已上架的分组。' : admin ? '暂无启用的标准分组。' : '还没有获授权的分组，请联系平台管理员。' }}</p>
         <button v-if="hasFilter" class="text-link mt-2" @click="reset">清空筛选</button>
       </div>
-      <div v-else class="catalog-list" :class="{owner:!admin,customer}" role="table" :aria-label="admin ? '分组分发目录' : '分组定价目录'">
+      <div v-else class="catalog-list" :class="{owner:!admin,customer,'owner-toggle':!admin && !customer && !batch}" role="table" :aria-label="admin ? '分组分发目录' : '分组定价目录'">
         <div role="row" class="catalog-row catalog-head">
-          <label v-if="!customer" role="columnheader" class="inline-flex cursor-pointer items-center gap-1.5">
+          <label v-if="!customer && (admin || batch)" role="columnheader" class="inline-flex cursor-pointer items-center gap-1.5">
             <input type="checkbox" :aria-label="'本页全部'+checkLabel" :checked="allOn" :indeterminate="someOn" :disabled="!selectable.length" @change="checkPage" />
             <span>{{ checkLabel }}</span>
           </label>
@@ -103,7 +103,7 @@
         </div>
         <div v-for="row in rows" :key="row.id" role="rowgroup" class="group-wrap">
           <div role="row" class="catalog-row" :class="{'changed': !customer && edits.has(row.id)}">
-            <label v-if="!customer" role="cell" class="pick inline-flex cursor-pointer items-center gap-1.5">
+            <label v-if="!customer && (admin || batch)" role="cell" class="pick inline-flex cursor-pointer items-center gap-1.5">
               <input type="checkbox" :aria-label="checkLabel+' '+row.name" :checked="isOn(row)" :disabled="!canCheck(row)" @change="checkRow(row,!isOn(row))" />
               <span class="mobile-label">{{ checkLabel }}</span>
             </label>
@@ -149,8 +149,16 @@
             </div>
             <template v-else>
               <div role="cell" data-title="售价" class="tabular-nums">
-                <span v-if="tokenOnly(row) && !hasFineTuning(row)" :class="{'text-red-500':tokenPrice(row)?.below}">{{ amount(tokenPrice(row)?.price,'token') }}</span>
-                <button v-else class="text-link" @click="expand(row)">按规格</button>
+                <span class="inline-flex items-center gap-2.5">
+                  <span v-if="tokenOnly(row) && !hasFineTuning(row)" :class="{'text-red-500':tokenPrice(row)?.below}">{{ amount(tokenPrice(row)?.price,'token') }}</span>
+                  <button v-else class="text-link" @click="expand(row)">按规格</button>
+                  <button v-if="!customer && !batch" type="button" role="switch" :aria-checked="listing(row)"
+                    :aria-label="(listing(row) ? '下架 ' : '上架 ') + row.name" :disabled="!canCheck(row)"
+                    class="listing-toggle" :class="{on: listing(row)}" @click="checkRow(row, !listing(row))">
+                    <span class="listing-knob" />
+                  </button>
+                  <span v-if="!customer && !batch" class="text-xs" :class="listing(row) ? 'text-emerald-700 dark:text-emerald-400' : 'muted'">{{ listing(row) ? '已上架' : '未上架' }}</span>
+                </span>
               </div>
               <div v-if="!customer" role="cell" data-title="加价率">{{ tokenOnly(row) && !hasFineTuning(row) ? tokenPrice(row)?.markup || '—' : '分项' }}</div>
             </template>
@@ -429,6 +437,12 @@ function describe(e: Edit) {
 .catalog fieldset { padding:0; min-inline-size:0; }
 .catalog-row > * { min-width:0; }
 .catalog-row .pick { min-height:36px; }
+.owner-toggle .catalog-row { grid-template-columns: minmax(146px,2fr) minmax(66px,.86fr) minmax(56px,.8fr) minmax(156px,2.35fr) minmax(150px,1.4fr) minmax(55px,.72fr) 54px; }
+.listing-toggle { position:relative; width:38px; height:22px; flex-shrink:0; border-radius:999px; background:#d1d5db; transition:background .15s; cursor:pointer; }
+.listing-toggle.on { background:#10b981; }
+.listing-toggle:disabled { cursor:not-allowed; opacity:.4; }
+.listing-knob { position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .15s; box-shadow:0 1px 2px rgb(0 0 0 / 25%); }
+.listing-toggle.on .listing-knob { transform:translateX(16px); }
 .mobile-label { display:none; font-size:12px; }
 .save-bar { position:sticky; bottom:12px; z-index:12; background:var(--workspace-surface); border:1px solid var(--workspace-divider); border-radius:14px; padding:12px 18px; box-shadow:0 -4px 18px rgb(0 0 0 / 5%); }
 .save-main { display:flex; align-items:center; justify-content:space-between; gap:16px; }
