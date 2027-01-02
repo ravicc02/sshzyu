@@ -1470,8 +1470,10 @@ func (s *BatchImagePublicService) resolvePricingSnapshot(ctx context.Context, ow
 		if group.BatchImageHoldMultiplier >= 0 {
 			holdMultiplier = group.BatchImageHoldMultiplier
 		}
-		if configuredUnit, ok := batchImageModelPrice(group, req.Model, billingSize); ok {
-			unit = configuredUnit
+		if provider == BatchImageProviderOpenAI {
+			if configuredUnit, ok := batchImageModelPrice(group, req.Model, billingSize); ok {
+				unit = configuredUnit
+			}
 		} else if _, usesUnifiedModelResolver := s.Pricing.(*BatchImageModelPricingResolver); !usesUnifiedModelResolver {
 			if groupModelUnit, ok := resolveBatchImageGroupModelUnitPrice(group, parsedModel, imageSize); ok {
 				unit = groupModelUnit

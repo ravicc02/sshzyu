@@ -223,6 +223,7 @@ func TestBatchImagePricing_PoC_UsesPerImageCatalogAndGroupPricesNotPerToken(t *t
 			accountRepo := &publicBatchImageAccountRepo{accounts: []Account{testBatchImageAccount(101, AccountTypeAPIKey)}}
 			cfg := &config.Config{BatchImage: config.BatchImageConfig{
 				Enabled:                 true,
+				QueueEnabled:            true,
 				MaxItemsPerJobDefault:   200,
 				MaxOutputImagesPerJob:   200,
 				MaxPromptCharsPerItem:   8000,
@@ -343,7 +344,7 @@ func TestBatchImageModelPricingResolver_PrecedenceAndTiers(t *testing.T) {
 		svc := &BatchImagePublicService{
 			GroupRepo: &publicBatchImageGroupRepo{groups: groups},
 			Pricing:   resolver,
-			Config:    &config.Config{BatchImage: config.BatchImageConfig{Enabled: true, DefaultImageSize: "1K"}},
+			Config:    &config.Config{BatchImage: config.BatchImageConfig{Enabled: true, QueueEnabled: true, DefaultImageSize: "1K"}},
 		}
 		gid := groupID
 		owner := BatchImageOwner{UserID: 1, APIKeyID: 2, GroupID: &gid}
@@ -662,7 +663,7 @@ func TestBatchImageModelPricingResolver_PrecedenceAndTiers(t *testing.T) {
 			GroupRepo:        &publicBatchImageGroupRepo{groups: groups},
 			ProviderRegistry: NewBatchImageProviderRegistry(&publicBatchImageProvider{name: BatchImageProviderGeminiAPI}),
 			Pricing:          resolver,
-			Config:           &config.Config{BatchImage: config.BatchImageConfig{Enabled: true, DefaultImageSize: "1K"}},
+			Config:           &config.Config{BatchImage: config.BatchImageConfig{Enabled: true, QueueEnabled: true, DefaultImageSize: "1K"}},
 		}
 
 		gid := groupID
