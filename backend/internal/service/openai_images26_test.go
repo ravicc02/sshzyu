@@ -119,7 +119,7 @@ func TestOpenAIImagesComplexityLegacyBridgeAndAPIKey(t *testing.T) {
 			if apiKey {
 				_, err = svc.ForwardImages(context.Background(), c, newOpenAIImagesAPIKeyAccount(), body, parsed, "")
 				require.NoError(t, err)
-				require.JSONEq(t, string(body), string(upstream.lastBody))
+				require.JSONEq(t, `{"model":"gpt-image-1","prompt":"draw","complexity":"low","quality":"high","custom_option":{"keep":true},"stream":false}`, string(upstream.lastBody), "apikey upstream is forced non-streaming")
 			} else {
 				payload, target, err := buildOpenAIImagesOAuthPayload(parsed, parsed.Model)
 				require.NoError(t, err)
