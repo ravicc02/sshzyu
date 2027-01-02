@@ -91,7 +91,7 @@ export function useCatalog(props: CatalogProps) {
         if (edits.has(row.id) && row.version !== edits.get(row.id)?.version) conflict.value = true
       }
       if (mode.value && modeVersion.value !== result.modeVersion) conflict.value = true
-      if (!result.rows.length && result.total && page.value > 1) {
+      if (!result.rows.length && result.total && page.value > Math.ceil(result.total/10)) {
         page.value = Math.ceil(result.total/10)
         await load()
       }

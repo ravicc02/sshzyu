@@ -2,7 +2,7 @@
   <div class="space-y-4">
     <header>
       <h1 class="text-xl font-semibold text-gray-900 dark:text-white">分组与定价</h1>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">勾选上架，取消勾选下架。改价和上下架在保存后生效。</p>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">勾选上架，取消勾选下架。改价后点击下方保存。</p>
     </header>
     <RatesEditor v-if="shopId" :key="shopId" />
     <p v-else class="card p-5" role="status">暂无店铺权限，请先<RouterLink class="underline" to="/reseller">开通代理</RouterLink>。</p>

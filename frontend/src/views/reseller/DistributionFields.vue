@@ -42,7 +42,7 @@
         <p v-if="!shops.length" class="muted">没有符合条件的代理。</p>
       </div>
     </fieldset>
-    <label v-if="canSpecial" class="flex items-center gap-2">
+    <label v-if="canSpecial && (global || !batch)" class="flex items-center gap-2">
       <input type="checkbox" :checked="siteOnly" @change="special" />超出主站权限的分组仅授权给子站
     </label>
     <div v-if="global && classify" class="flex flex-wrap items-center gap-3">

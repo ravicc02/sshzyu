@@ -10,7 +10,7 @@
         <option value="add">{{ ruleLabel('add', unit) }}</option>
         <option value="fixed">{{ ruleLabel('fixed', unit) }}</option>
       </template>
-      <option value="follow">跟随拿货</option>
+      <option v-if="batch || rule || inherited?.kind !== 'follow' || kind==='follow'" value="follow">跟随拿货</option>
       <option v-if="batch" value="clear">恢复默认</option>
     </select>
     <label v-if="numeric" class="value-wrap">

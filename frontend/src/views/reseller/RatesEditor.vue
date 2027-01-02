@@ -178,7 +178,7 @@
         <div class="min-w-0 flex-1" aria-live="polite">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             <strong v-if="count" class="font-medium">{{ summary }}</strong>
-            <span v-else class="muted">{{ status || (batch ? '批量设置只对勾选分组生效' : global ? '勾选供货，取消勾选停供' : admin ? '勾选授权，取消勾选排除' : '勾选上架，取消勾选下架') }}</span>
+            <span v-else class="muted">{{ status || (batch ? '已选择 ' + selected.size + ' 组' : global ? '勾选供货，取消勾选停供' : admin ? '勾选授权，取消勾选排除' : loading ? '正在读取…' : '已上架 ' + (data.counts.listed ?? 0) + ' 组') }}</span>
             <span v-if="checking" class="muted">核对中…</span>
             <button v-if="count" type="button" class="text-link" :aria-expanded="showChanges" @click="showChanges=!showChanges">{{ showChanges ? '收起' : '查看变更' }}</button>
           </div>
@@ -194,6 +194,10 @@
         </div>
       </div>
       <p v-if="conflict || problem || actionError" role="alert" class="mt-2 break-words text-xs text-red-600 dark:text-red-400">{{ conflict ? '价格或授权已变化，请重新读取。本次修改会保留。' : problem || actionError }}</p>
+      <label v-if="specialGrants.length && (specialGrants.length>1 || configId!==specialGrants[0] || !rows.some(r=>r.id===configId))" class="mt-2 flex items-center gap-2 text-xs">
+        <input type="checkbox" :disabled="saving" :checked="specialGrants.every(id => edits.get(id)?.siteOnly)" @change="confirmSpecial" />
+        仅授权子站使用这 {{ specialGrants.length }} 个受限分组
+      </label>
       <div v-if="count && showChanges" class="mt-3 max-h-48 space-y-2 overflow-auto border-t border-gray-200 pt-3 dark:border-dark-600">
         <input v-if="admin" v-model.trim="reason" :disabled="saving" class="input max-w-md" aria-label="操作备注" placeholder="操作备注（可选）" maxlength="300" />
         <div v-if="mode" class="flex items-center justify-between text-xs">{{ modeNames[mode] }} <button class="text-link" :disabled="saving" @click="setMode(data.mode!)">撤销</button></div>
@@ -243,10 +247,11 @@ watch(allocation, () => { configId.value=undefined;version.value++ })
 const authorized = (r:CatalogRow) => accessEnabled(r,allocation.value,edits.get(r.id)?.access)
 const accessLabel = (r:CatalogRow) => {
   const access = edits.get(r.id)?.access
+  if (access==='inherit' && allocation.value==='selected') return '取消选定'
   return access ? accessNames[access] : accessText({...r, authorized:authorized(r)})
 }
 const tokenOnly = (r:CatalogRow) => r.units.length===1 && r.units[0]==='token'
-const groupRule = (r:CatalogRow,unit:Unit) => effectiveRule(r,customer.value ? undefined : edits.get(r.id)?.rules,unit)
+const groupRule = (r:CatalogRow,unit:Unit) => effectiveRule(r,customer.value ? undefined : edits.get(r.id)?.rules?.filter(rule=>rule.kind==='clear' || validAmount(rule.value)),unit)
 const tokenPrice = (r:CatalogRow) => project(r.take, groupRule(r,'token'))
 const hasFineTuning = (r:CatalogRow) => r.rules.some(x => !!x.model) || (!customer.value && edits.get(r.id)?.rules?.some(x => !!x.model))
 const checkLabel = computed(() => batch.value ? '选择' : global ? '供货' : props.admin ? '授权' : '上架')
@@ -266,6 +271,14 @@ watch(selectionKey, () => {
   const available = batchUnits.value
   batchUnit.value = available.length===1 ? available[0] : available.find(v => v===filter.unit) || ''
 })
+const specialGrants = computed(() => [...edits.values()].filter(e => {
+  const row = originals.get(e.group)
+  return e.access==='append' && row && !row.mainAllowed && !row.siteOnly
+}).map(e=>e.group))
+function confirmSpecial(event:Event) {
+  const enabled = (event.target as HTMLInputElement).checked
+  for (const id of specialGrants.value) update(originals.get(id)!, {siteOnly:enabled})
+}
 const summary = computed(() => {
   if (props.admin) return count.value+' 项修改'
   const list = [...edits.values()]
@@ -304,7 +317,7 @@ function setBusiness(row:CatalogRow,value:boolean) {
   } else if (props.admin) {
     const patch = changeAccess(row,allocation.value,value)
     update(row,patch)
-    if (patch.access==='append' && !row.mainAllowed && !row.siteOnly) configId.value=row.id
+    if (patch.access==='append' && !row.mainAllowed && !row.siteOnly && !batch.value) configId.value=row.id
   } else update(row,{listing:value})
 }
 function checkRow(row:CatalogRow,value:boolean) {
@@ -395,8 +408,6 @@ function describe(e: Edit) {
 .catalog-head { color: var(--workspace-muted); font-size: 12px; padding-block: 10px; }
 .group-wrap { border-top: 1px solid var(--workspace-divider); }
 .detail-pane { padding: 16px 20px; }
-.dot { display:inline-block; width:6px; height:6px; margin:0 6px 2px 0; border-radius:100%; background:var(--workspace-muted); }
-.dot.on { background:#19a57d; }
 .catalog fieldset { padding:0; min-inline-size:0; }
 .catalog-row > * { min-width:0; }
 .catalog-row .pick { min-height:36px; }
