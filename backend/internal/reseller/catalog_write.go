@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/shopspring/decimal"
 	"slices"
 	"strings"
+
+	"github.com/shopspring/decimal"
 )
 
 // Catalog writes, openings and legacy writes acquire the same transaction lock
@@ -316,6 +317,13 @@ func saveGlobal(ctx context.Context, tx *sql.Tx, actor int64, p CatalogPatch, e 
 }
 func saveGrant(ctx context.Context, tx *sql.Tx, i Impact, e CatalogEdit, global bool) error {
 	a := i.After
+	// An exclusive group has a virtual 'selected' scope until its first explicit
+	// nomination. Materialize only this policy, never the main-site grant.
+	if !global && e.Access == "append" && a.Scope == "selected" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO reseller_catalog_groups(group_id,scope) SELECT id,'selected' FROM groups WHERE id=$1 AND is_exclusive AND status='active' AND deleted_at IS NULL AND subscription_type='standard' ON CONFLICT(group_id) DO NOTHING`, i.Group); err != nil {
+			return err
+		}
+	}
 	take, _ := parseTake(e.Take)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO reseller_group_grants(tenant_id,group_id,nominated,selected,excluded,site_only,take)
  VALUES($1,$2,$3,$4,$5,$6,CASE WHEN $8 THEN $7::numeric ELSE NULL END) ON CONFLICT(tenant_id,group_id) DO UPDATE SET
@@ -323,6 +331,13 @@ func saveGrant(ctx context.Context, tx *sql.Tx, i Impact, e CatalogEdit, global 
  take=CASE WHEN $8 THEN excluded.take ELSE reseller_group_grants.take END,
  legacy_owner_rate=CASE WHEN $8 THEN false ELSE reseller_group_grants.legacy_owner_rate END`, i.Tenant, i.Group, a.Nominated, a.Selected, a.Excluded, a.SiteOnly, take, e.Take != nil && !global); err != nil {
 		return err
+	}
+	var effective bool
+	if err := tx.QueryRowContext(ctx, `SELECT authorized FROM reseller_group_access WHERE tenant_id=$1 AND group_id=$2`, i.Tenant, i.Group).Scan(&effective); err != nil {
+		return err
+	}
+	if effective != a.Authorized {
+		return conflictGroup(i.Group)
 	}
 	if i.Before.Authorized && !a.Authorized {
 		_, err := tx.ExecContext(ctx, `SELECT reseller_invalidate_listing($1,$2)`, i.Tenant, i.Group)

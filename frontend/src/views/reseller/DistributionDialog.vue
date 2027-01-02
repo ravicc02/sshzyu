@@ -21,7 +21,7 @@
           </template>
         </select>
       </label>
-      <p v-if="global && rows.some(r => r.exclusive)" class="hint">专属分组只能定向分发。超出主站范围时，请使用追加授权并确认仅子站生效。</p>
+      <p v-if="global && rows.some(r => r.exclusive)" class="hint">专属分组只能定向分发。超出主站范围时，请明确确认仅子站生效。</p>
       <p v-if="hasStopped" class="hint">停供中的分组不能直接追加，请先在全局目录恢复供货。</p>
       <fieldset v-if="global && ['selected','append'].includes(action)" class="space-y-2">
         <legend class="input-label">目标代理 · 已选 {{ targets.length }} 位</legend>
@@ -35,7 +35,7 @@
           <p v-if="!shops.length" class="p-4 text-gray-500">没有符合条件的代理。</p>
         </div>
       </fieldset>
-      <label v-if="action === 'append'" class="flex items-start gap-2">
+      <label v-if="action === 'append' || action === 'selected'" class="flex items-start gap-2">
         <input v-model="siteOnly" type="checkbox" class="mt-1" />
         <span>对超出店主主站权限的分组，仅授权子站使用。店主主站权限保持不变。</span>
       </label>
@@ -100,7 +100,7 @@ function apply() {
       }
       if (action.value !== 'append') patch.scope = action.value as Scope
     } else patch.access = action.value as Access
-    if (action.value === 'append') {
+    if (action.value === 'append' || action.value === 'selected') {
       if (!props.global && props.rows.some(r => !r.mainAllowed && !r.siteOnly) && !siteOnly.value) {
         error.value = '所选分组超出主站权限，请明确确认仅子站授权。'; return
       }

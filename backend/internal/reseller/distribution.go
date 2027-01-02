@@ -217,8 +217,8 @@ func validateEdit(e CatalogEdit, admin, global bool, r CatalogRow, tenants map[i
 		if e.Scope == "selected" && e.Nominees == nil || e.Nominees != nil && e.Scope != "selected" {
 			return invalid("指定供货须明确提供完整名单。")
 		}
-		if e.SiteOnly && len(e.Append) == 0 {
-			return invalid("子站特批仅适用于明确追加的代理。")
+		if e.SiteOnly && len(e.Append) == 0 && e.Nominees == nil {
+			return invalid("子站特批仅适用于明确指定或追加的代理。")
 		}
 		if len(e.Append) > 0 && (e.Scope != "" || e.Nominees != nil || r.Scope == "off") {
 			return invalid("请在供货中的分组单独追加代理。")
@@ -303,6 +303,14 @@ func planRelation(v *relation, e CatalogEdit, mode string, admin, global bool, c
 	}
 	if e.Nominees != nil {
 		after.Nominated = slices.Contains(*e.Nominees, v.Tenant)
+		if after.Nominated && !v.Main && !before.SiteOnly {
+			if !e.SiteOnly && !before.Nominated {
+				return Impact{}, conflict("指定名单包含主站受限的代理，请明确确认仅子站授权。")
+			}
+			if e.SiteOnly {
+				after.SiteOnly = true
+			}
+		}
 		if !after.Nominated {
 			after.SiteOnly = false
 		} else if !before.Nominated {
@@ -324,7 +332,7 @@ func planRelation(v *relation, e CatalogEdit, mode string, admin, global bool, c
 		after.Nominated = true
 		after.Selected = true
 		after.Excluded = false
-		after.SiteOnly = before.SiteOnly || e.SiteOnly
+		after.SiteOnly = before.SiteOnly || (e.SiteOnly && !v.Main)
 	case "select":
 		if after.Scope == "selected" && !after.Nominated || !v.Main && !after.SiteOnly || after.Scope == "off" {
 			return Impact{}, conflict("该组未获定向授权，请用追加操作。")
