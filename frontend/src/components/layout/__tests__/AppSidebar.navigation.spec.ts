@@ -78,7 +78,7 @@ vi.mock('@/composables/useReseller', async () => {
   return {
     hasPanel: vue.computed(() => resellerEnabled.value),
     isStorefront: vue.ref(false), storefrontRechargeUrl: vue.ref(''),
-    useReseller: () => ({ tenant: vue.computed(() => opened.value ? { id: 1 } : null), load: vi.fn() })
+    useReseller: () => ({ shopId: vue.computed(() => opened.value ? 1 : undefined), tenant: vue.computed(() => opened.value ? { id: 1 } : null), loadIdentity: vi.fn(), load: vi.fn() })
   }
 })
 

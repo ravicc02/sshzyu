@@ -322,7 +322,7 @@ describe('admin UsageTable tooltip', () => {
   it.each([
     [0, '0.0x'],
     [0.5, '0.50x'],
-    [undefined, '1.00x'],
+    [undefined, '按明细计费'],
   ])('shows the stored user rate %s in cost details', async (rate, expected) => {
     const wrapper = mount(UsageTable, {
       props: { data: [{ ...baseImageRow, rate_multiplier: rate }], loading: false, columns: [] },

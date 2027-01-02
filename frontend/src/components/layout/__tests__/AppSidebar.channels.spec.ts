@@ -17,7 +17,7 @@ vi.mock('@/composables/useReseller', () => ({
   hasPanel: { value: false },
   isStorefront: { value: false },
   storefrontRechargeUrl: { value: '' },
-  useReseller: () => ({ tenant: { value: null }, load: vi.fn() })
+  useReseller: () => ({ shopId: { value: undefined }, tenant: { value: null }, loadIdentity: vi.fn(), load: vi.fn() })
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => app }))
 vi.mock('@/stores', () => ({
