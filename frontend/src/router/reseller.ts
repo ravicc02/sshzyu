@@ -20,5 +20,11 @@ const views = import.meta.glob<{ default: import('vue').Component }>('../views/r
 export const resellerRoutes: RouteRecordRaw[] = pages.map(([path, title, view]) => ({
   path, component: shell,
   meta: { title, requiresAuth: true, requiresAdmin: path.startsWith('/admin/'), reseller: true },
-  children: [{path: '', name: view + (path === '/reseller' ? 'Unlock' : ''), component: views['../views/reseller/' + view + '.vue'] }]
+  // AdminGroups is already used by the main-site /admin/groups page. A
+  // duplicate child name removes the earlier matcher but leaves its shell.
+  children: [{
+    path: '',
+    name: view === 'AdminGroups' ? 'ResellerGroupDistribution' : view + (path === '/reseller' ? 'Unlock' : ''),
+    component: views['../views/reseller/' + view + '.vue']
+  }]
 }))
