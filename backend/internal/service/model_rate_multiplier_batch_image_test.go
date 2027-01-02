@@ -44,7 +44,7 @@ func TestBatchImageResolvePricingSnapshot_ModelRateMultiplier(t *testing.T) {
 		svc := &BatchImagePublicService{GroupRepo: &batchImageGroupRepoForRateTest{group: group}}
 		gid := groupID
 		snap, err := svc.resolvePricingSnapshot(context.Background(),
-			BatchImageOwner{UserID: 1, GroupID: &gid},
+			BatchImageOwner{UserID: 1, GroupID: &gid}, group,
 			BatchImageSubmitRequest{
 				Model:     model,
 				ImageSize: "1K",

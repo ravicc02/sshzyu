@@ -38,6 +38,13 @@
 
     <MonitorQuotaView v-if="quotaVisible" :snapshot="item.latest_quota" class="mt-2" />
 
+    <MonitorAvailabilityRow
+      :window-label="availabilityLabel"
+      :value="availabilityValue"
+      :availability-24h="item.availability_24h"
+      :samples-label="extraModelsCountLabel"
+    />
+
     <div class="mt-4">
       <MonitorStatusStrip :label="t('channelStatus.healthChecks')" :points="item.timeline || []" :countdown-seconds="countdownSeconds" />
     </div>
@@ -65,6 +72,7 @@ import { isChannelMonitorQuotaVisible } from '@/utils/featureFlags'
 import MonitorQuotaView from '@/components/common/MonitorQuotaView.vue'
 import ProviderIcon from './ProviderIcon.vue'
 import MonitorStatusStrip from './MonitorStatusStrip.vue'
+import MonitorAvailabilityRow from './MonitorAvailabilityRow.vue'
 
 const props = defineProps<{
   item: UserMonitorView
@@ -75,6 +83,11 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'click'): void }>()
 const { t } = useI18n()
 const { providerLabel, formatLatency, formatMonitorModel, statusBadgeClass, statusLabel } = useChannelMonitorFormat()
+const availabilityLabel = computed(() => `${t('monitorCommon.availabilityPrefix')} · ${t(`channelStatus.windowTab.${props.window}`)}`)
+const extraModelsCountLabel = computed(() => {
+  const count = props.item.extra_models?.length ?? 0
+  return count === 0 ? undefined : t('monitorCommon.extraModelsCount', { n: count })
+})
 const quotaVisible = computed(() => isChannelMonitorQuotaVisible() && !!props.item.latest_quota)
 const windowLabel = computed(() => t(`channelStatus.windowTab.${props.window}`))
 const availability = computed(() => props.item.timeline?.length && props.availabilityValue != null ? `${props.availabilityValue.toFixed(1)}%` : '—')
