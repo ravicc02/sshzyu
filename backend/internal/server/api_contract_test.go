@@ -931,6 +931,12 @@ func TestAPIContracts(t *testing.T) {
 						"invitation_code_enabled": false,
 						"home_content": "",
 						"hosted_accounts_enabled": false,
+					"image_studio_config": {
+						"default_format": "png", "default_moderation": "auto", "default_n": 1,
+						"default_quality": "auto", "default_size": "auto", "max_n": 4,
+						"partial_images": 2, "size_tiers": ["1K", "2K", "4K"],
+						"stream_mode": "user_default_off"
+					},
 					"hide_ccs_import_button": false,
 					"grok_default_text_model": "grok-4.6",
 					"grok_default_base_url_mode": "cli",
@@ -1227,6 +1233,12 @@ func TestAPIContracts(t *testing.T) {
 					"doc_url": "",
 					"home_content": "",
 					"hosted_accounts_enabled": false,
+					"image_studio_config": {
+						"default_format": "png", "default_moderation": "auto", "default_n": 1,
+						"default_quality": "auto", "default_size": "auto", "max_n": 4,
+						"partial_images": 2, "size_tiers": ["1K", "2K", "4K"],
+						"stream_mode": "user_default_off"
+					},
 					"hide_ccs_import_button": false,
 					"grok_default_text_model": "grok-4.6",
 					"grok_default_base_url_mode": "cli",

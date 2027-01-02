@@ -927,7 +927,21 @@ func (s usageLogScannerStub) Scan(dest ...any) error {
 		if dv.Kind() != reflect.Pointer {
 			return fmt.Errorf("dest[%d] is not pointer", i)
 		}
-		dv.Elem().Set(reflect.ValueOf(s.values[i]))
+		v := reflect.ValueOf(s.values[i])
+		if !v.Type().AssignableTo(dv.Elem().Type()) {
+			// Nullable columns (e.g. rate_multiplier) scan into sql.Null* types.
+			switch dv.Elem().Type() {
+			case reflect.TypeOf(sql.NullFloat64{}):
+				v = reflect.ValueOf(sql.NullFloat64{Float64: v.Float(), Valid: true})
+			case reflect.TypeOf(sql.NullString{}):
+				v = reflect.ValueOf(sql.NullString{String: v.String(), Valid: true})
+			case reflect.TypeOf(sql.NullInt64{}):
+				v = reflect.ValueOf(sql.NullInt64{Int64: v.Int(), Valid: true})
+			case reflect.TypeOf(sql.NullBool{}):
+				v = reflect.ValueOf(sql.NullBool{Bool: v.Bool(), Valid: true})
+			}
+		}
+		dv.Elem().Set(v)
 	}
 	return nil
 }
