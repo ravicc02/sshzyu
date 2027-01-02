@@ -1,35 +1,62 @@
 <template>
   <div class="space-y-4">
-    <div class="card space-y-4 p-5">
-      <div class="flex flex-wrap items-start justify-between gap-3"><div><h1 class="text-lg font-semibold text-gray-900 dark:text-white">分组分发</h1><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">维护全局目录、代理授权和待上架报价。</p></div><RouterLink v-if="tenantId" class="btn btn-secondary" :to="{ path: '/admin/resellers/detail', query: { id: tenantId } }">返回代理详情</RouterLink></div>
-      <div class="flex flex-wrap gap-2" role="tablist" aria-label="目录视图"><button v-for="item in modes" :key="item.value" type="button" class="btn" :class="mode === item.value ? 'btn-primary' : 'btn-secondary'" @click="mode = item.value">{{ item.label }}</button></div>
-      <div class="grid gap-3 md:grid-cols-4">
-        <label><span class="input-label">供应商</span><select v-model="provider" class="input w-full"><option value="">全部</option><option v-for="p in providers" :key="p" :value="p">{{ p }}</option></select></label>
-        <label><span class="input-label">能力</span><select v-model="capability" class="input w-full"><option value="">全部</option><option value="text">大模型</option><option value="image">生图</option><option value="video">视频</option></select></label>
-        <label><span class="input-label">计价单位</span><select v-model="unit" class="input w-full"><option value="">全部</option><option value="token">Token</option><option value="image">每张</option><option value="request">每次</option><option value="second">每秒</option></select></label>
-        <label><span class="input-label">搜索</span><input v-model.trim="search" class="input w-full" type="search" placeholder="分组或模型" /></label>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-semibold text-gray-900 dark:text-white">分组分发</h1>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">管理供货范围和拿货价。新增授权由代理确认上架。</p>
       </div>
+      <div class="flex rounded-xl bg-gray-100 p-1 dark:bg-dark-800" role="group" aria-label="目录视图">
+        <button type="button" class="view-switch" :aria-pressed="!targeted" @click="go()">全局目录</button>
+        <button type="button" class="view-switch" :aria-pressed="targeted" @click="go(current?.id ?? tenants[0]?.id ?? 'choose')">按代理分配</button>
+      </div>
+    </header>
+    <div v-if="targeted" class="card flex flex-wrap items-center justify-between gap-3 p-4">
+      <label class="flex w-full min-w-0 flex-wrap items-center gap-3 text-sm sm:w-auto">
+        <span>选择代理</span>
+        <select class="input w-full min-w-0 sm:w-72" :value="current?.id || ''" @change="selectTenant">
+          <option value="" disabled>{{ loading ? '正在读取代理…' : '请选择代理' }}</option>
+          <option v-for="shop in tenants" :key="shop.id" :value="shop.id">{{ shop.brandName }} · {{ shop.name }} · #{{ shop.id }}</option>
+        </select>
+      </label>
+      <RouterLink v-if="current" class="btn btn-secondary btn-sm" :to="{path:'/admin/resellers/detail',query:{id:current.id}}">查看代理详情</RouterLink>
+      <p v-if="!current && !loading && !error" class="text-sm text-gray-500" role="status">{{ tenants.length ? '请选择有效代理。' : '暂无代理，可前往代理列表开通。' }}</p>
     </div>
-    <div v-if="error" class="card p-4 text-sm text-red-600 dark:text-red-400" role="alert">{{ error }}</div>
-    <div class="card overflow-x-auto"><table class="w-full min-w-[900px] text-sm"><caption class="sr-only">分组分发目录</caption><thead><tr class="border-b border-gray-100 text-left text-xs text-gray-500 dark:border-dark-700"><th class="px-4 py-3">分组</th><th class="px-4 py-3">供应商 / 能力</th><th class="px-4 py-3">单位</th><th class="px-4 py-3 text-right">拿货</th><th class="px-4 py-3">状态</th><th class="px-4 py-3 text-right">操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id" class="border-b border-gray-100 align-top dark:border-dark-700"><td class="px-4 py-4"><p class="font-medium text-gray-900 dark:text-white">{{ row.name }}</p><p class="mt-1 text-xs text-gray-500">{{ row.models }} 个模型 · {{ row.issue || '价卡已解析' }}</p></td><td class="px-4 py-4"><p>{{ row.providers.join('、') }}</p><p class="mt-1 text-xs text-gray-500">{{ row.capabilities.join('、') || '待分类' }}</p></td><td class="px-4 py-4"><span v-for="value in row.units" :key="value" class="mr-1 inline-block rounded bg-gray-100 px-2 py-0.5 text-xs dark:bg-dark-700">{{ unitLabel[value] || value }}</span></td><td class="px-4 py-4 text-right tabular-nums">{{ rate(row.take) }}</td><td class="px-4 py-4"><span :class="row.listing === 'listed' ? 'text-green-600' : row.status === 'issue' ? 'text-red-600' : 'text-amber-600'">{{ statusLabel(row) }}</span></td><td class="px-4 py-4 text-right"><button type="button" class="btn btn-secondary btn-sm" @click="open(row)">{{ mode === 'tenant' ? '编辑报价' : '调整分发' }}</button></td></tr><tr v-if="!loading && !rows.length"><td colspan="6" class="px-4 py-12 text-center text-gray-500">暂无符合条件的分组。</td></tr></tbody></table></div>
-    <BaseDialog :show="!!selected" :title="selected?.name || ''" width="wide" @close="selected = undefined"><form v-if="selected" id="catalog-edit" class="space-y-4" @submit.prevent="save"><p class="text-sm text-gray-500">保存前会重新核对授权、报价和影响范围。</p><template v-if="mode === 'global'"><label><span class="input-label">供货范围</span><select v-model="edit.scope" class="input w-full"><option value="all">所有代理</option><option value="selected">仅指定代理</option><option value="off">停止供货</option></select></label><label class="flex items-center gap-2"><input v-model="edit.siteOnly" type="checkbox" /> 仅允许子站使用超出主站范围的授权</label></template><label><span class="input-label">拿货倍率（可留空跟随）</span><input v-model.trim="edit.take" class="input w-full" inputmode="decimal" placeholder="跟随目录或分组" /></label><template v-if="mode === 'tenant'"><label class="flex items-center gap-2"><input v-model="edit.listing" type="checkbox" /> 确认上架</label><label><span class="input-label">零售规则类型</span><select v-model="edit.kind" class="input w-full"><option value="follow">跟随拿货</option><option value="percent">按比例加价</option><option value="multiplier">固定倍率（仅 Token）</option><option value="add">每单位加额</option><option value="fixed">固定售价</option></select></label><label><span class="input-label">规则值</span><input v-model.trim="edit.value" class="input w-full" inputmode="decimal" placeholder="0 或十进制字符串" /></label><label class="flex items-center gap-2"><input v-model="edit.confirmZero" type="checkbox" /> 明确确认零差价上架</label></template><label><span class="input-label">操作原因</span><textarea v-model.trim="reason" class="input w-full" rows="3" maxlength="300" required></textarea></label><p v-if="dialogError" class="text-sm text-red-600" role="alert">{{ dialogError }}</p></form><template #footer><div class="flex justify-end gap-3"><button type="button" class="btn btn-secondary" @click="selected = undefined">取消</button><button form="catalog-edit" class="btn btn-primary" :disabled="saving">预览并保存</button></div></template></BaseDialog>
+    <p v-if="error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ error }} <button class="underline" @click="load">重试</button></p>
+    <RatesEditor v-if="!targeted || current" :key="current?.id || 'global'" admin :tenant-id="current?.id" :tenants="tenants" />
   </div>
 </template>
+
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
-import BaseDialog from '@/components/common/BaseDialog.vue'
-import { panel } from '@/composables/useReseller'
-import { rate } from './format'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { panel, type Summary } from '@/composables/useReseller'
+import RatesEditor from './RatesEditor.vue'
 import { useAction } from './useAction'
-type Row = { id:number; name:string; providers:string[]; capabilities:string[]; units:string[]; models:number; take:number; listed:boolean; listing:string; status:string; issue?:string; scope:string; version?:string }
-const { busy:saving, error, run } = useAction()
-const loading = ref(false), mode = ref<'global'|'tenant'>('global'), tenantId = ref<number>(), rows = ref<Row[]>([]), providers = ref<string[]>([]), provider = ref(''), capability = ref(''), unit = ref(''), search = ref(''), selected = ref<Row>(), dialogError = ref(''), reason = ref('')
-const edit = reactive({ scope: 'all', siteOnly: false, take: '', listing: false, kind: 'follow', value: '0', confirmZero: false })
-const modes = [{ value: 'global' as const, label: '全局目录' }, { value: 'tenant' as const, label: '按代理分配' }]
-const unitLabel:Record<string,string> = { token:'Token', image:'每张', request:'每次', second:'每秒' }
-function statusLabel(row:Row) { return row.status === 'off' ? '停止供货' : row.listing === 'listed' ? '已上架' : row.listing === 'unlisted' ? '已下架' : row.status === 'issue' ? '需处理' : '待上架' }
-async function load() { loading.value = true; try { const suffix = tenantId.value ? `&tenant=${tenantId.value}` : ''; const path = mode.value === 'tenant' ? `/admin/tenants/${tenantId.value}/catalog?page=1&limit=50${suffix}` : `/admin/catalog?page=1&limit=50${suffix}`; const data = await panel<{rows:Row[];providers:string[]}>(path); rows.value = data.rows; providers.value = data.providers || [] } finally { loading.value = false } }
-function open(row:Row) { selected.value = row; dialogError.value = ''; reason.value = ''; Object.assign(edit, { scope:row.scope || 'all', siteOnly:false, take:'', listing:row.listed, kind:'follow', value:'0', confirmZero:false }) }
-async function save() { if (!selected.value || !reason.value) { dialogError.value = '请填写操作原因。'; return } const row = selected.value; const rule = mode.value === 'tenant' ? [{ unit:row.units[0] || 'token', model:'', spec:'', kind:edit.kind, value:edit.value }] : []; const patch:any = { operation:`ui-${Date.now()}`, reason:reason.value, edits:[{ group:row.id, version:row.version || '', scope:mode.value === 'global' ? edit.scope : '', siteOnly:edit.siteOnly, take:edit.take || undefined, listing:mode.value === 'tenant' ? edit.listing : undefined, confirmZero:edit.confirmZero, rules:rule }] }; await run(async () => { const base = mode.value === 'tenant' ? `/admin/tenants/${tenantId.value}/catalog` : '/admin/catalog'; const preview = await panel<{token:string}>(base + '/preview', 'POST', { patch }); patch.preview = preview.token; await panel(base, 'PATCH', { patch }); selected.value = undefined; await load() }) }
-onMounted(() => { tenantId.value = Number(new URLSearchParams(location.search).get('tenant')) || undefined; void load() }); watch([mode, provider, capability, unit, search], () => void load())
+
+const route = useRoute()
+const router = useRouter()
+const tenants = ref<Summary[]>([])
+const targeted = computed(() => route.query.tenant !== undefined)
+const current = computed(() => tenants.value.find(t => t.id === Number(route.query.tenant)))
+const { run, busy: loading, error } = useAction()
+function go(id?: number | 'choose') {
+  void router.replace({ path: '/admin/resellers/groups', query: id ? {tenant: id} : {} })
+}
+function selectTenant(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const next = Number(select.value)
+  select.value = String(current.value?.id || '')
+  if (tenants.value.some(t => t.id === next)) go(next)
+}
+function load() {
+  void run(async () => {
+    tenants.value = await panel<Summary[]>('/admin/tenants')
+    if (route.query.tenant === 'choose' && tenants.value.length) go(tenants.value[0].id)
+  })
+}
+onMounted(load)
 </script>
+<style scoped>
+.view-switch { @apply rounded-lg px-4 py-2 text-sm font-medium text-gray-500 dark:text-gray-400; }
+.view-switch[aria-pressed=true] { @apply bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white; }
+</style>
