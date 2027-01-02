@@ -74,6 +74,8 @@ func TestClaude52Pricing(t *testing.T) {
 						})
 						require.NoError(t, err)
 						cost.BillingMode = string(BillingModeToken)
+						require.Equal(t, CostMeter{Unit: "token", Model: model, Source: "litellm", Quantity: 254200}, unified.Meter)
+						cost.Meter = unified.Meter
 						require.Equal(t, cost, unified)
 					})
 				}
