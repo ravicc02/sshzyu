@@ -48,6 +48,14 @@ func TestResellerPostgres(t *testing.T) {
 	defer cache.Close()
 	require.NoError(t, cache.Ping(ctx).Err())
 	store := reseller.New(db, cache)
+	store.Cards = func(_ context.Context, ids []int64) (map[int64][]reseller.Card, error) {
+		result := map[int64][]reseller.Card{}
+		base := decimal.NewFromInt(1)
+		for _, id := range ids {
+			result[id] = []reseller.Card{{Model: "model", Unit: reseller.Token, Base: &base, TokenPrices: map[string]decimal.Decimal{"output": base}}}
+		}
+		return result, nil
+	}
 	exec := func(query string, args ...any) { t.Helper(); _, e := db.Exec(query, args...); require.NoError(t, e) }
 	id := func(query string, args ...any) int64 {
 		t.Helper()
@@ -66,6 +74,8 @@ func TestResellerPostgres(t *testing.T) {
 	}
 	owner := user(200, nil)
 	second := user(100, nil)
+	admin := user(100, nil)
+	exec("UPDATE users SET role='admin' WHERE id=$1", admin)
 	low := user(99, nil)
 	gid := id(`INSERT INTO groups(name,rate_multiplier,platform,subscription_type) VALUES('Group A',1,'openai','standard') RETURNING id`)
 	var tid, other int64
@@ -152,18 +162,57 @@ func TestResellerPostgres(t *testing.T) {
 	rates := func(v string) map[int64]decimal.Decimal {
 		return map[int64]decimal.Decimal{gid: decimal.RequireFromString(v)}
 	}
+	readGroup := func(group int64, asAdmin bool) reseller.CatalogRow {
+		data, e := store.Catalog(ctx, tid, asAdmin, reseller.CatalogFilter{Group: group})
+		require.NoError(t, e)
+		require.Len(t, data.Rows, 1)
+		return data.Rows[0]
+	}
+	write := func(actor int64, asAdmin bool, edit reseller.CatalogEdit) reseller.ChangePreview {
+		edit.Version = readGroup(edit.Group, asAdmin).Version
+		patch := reseller.CatalogPatch{Operation: uuid.NewString(), Reason: "catalog regression", Edits: []reseller.CatalogEdit{edit}}
+		preview, e := store.ChangeCatalog(ctx, actor, tid, asAdmin, false, patch)
+		require.NoError(t, e)
+		patch.Preview = preview.Token
+		saved, e := store.ChangeCatalog(ctx, actor, tid, asAdmin, true, patch)
+		require.NoError(t, e)
+		require.Equal(t, preview.Token, saved.Token)
+		replay, e := store.ChangeCatalog(ctx, actor, tid, asAdmin, true, patch)
+		require.NoError(t, e)
+		require.Equal(t, saved.Token, replay.Token)
+		return saved
+	}
+	t.Run("new_store_requires_consent_and_version", func(t *testing.T) {
+		before := readGroup(gid, false)
+		require.False(t, before.Listed)
+		require.False(t, store.CheckGroupFor(ctx, tid, c1, gid))
+		_, e := store.Quote(ctx, tid, c1, kid, gid)
+		require.ErrorIs(t, e, reseller.ErrDenied)
+		yes := true
+		edit := reseller.CatalogEdit{Group: gid, Version: before.Version, Listing: &yes}
+		patch := reseller.CatalogPatch{Operation: uuid.NewString(), Reason: "new store", Edits: []reseller.CatalogEdit{edit}}
+		_, e = store.ChangeCatalog(ctx, owner, tid, false, false, patch)
+		require.Error(t, e)
+		edit.ConfirmZero = true
+		write(owner, false, edit)
+		require.True(t, readGroup(gid, false).Listed)
+		patch.Edits[0].ConfirmZero = true
+		_, e = store.ChangeCatalog(ctx, owner, tid, false, false, patch)
+		require.Error(t, e)
+	})
 	t.Run("default_follow_account_announcement_floor_and_pause", func(t *testing.T) {
 		q, e := store.Quote(ctx, tid, c1, kid, gid)
 		require.NoError(t, e)
 		require.True(t, q.Take.Equal(q.Retail))
 		require.Error(t, store.SetPrices(ctx, tid, owner, rates("0.9"), false))
 		require.NoError(t, store.SetPrices(ctx, tid, owner, rates("1.5"), false))
-		require.NoError(t, store.SetPrices(ctx, tid, second, rates("2"), true))
-		money("SELECT rate_multiplier FROM user_group_rate_multipliers WHERE user_id=$1 AND group_id=$2", "2", owner, gid)
+		require.NoError(t, store.SetPrices(ctx, tid, admin, rates("2"), true))
+		money("SELECT take FROM reseller_group_grants WHERE tenant_id=$1 AND group_id=$2", "2", tid, gid)
+		require.Zero(t, id("SELECT count(*) FROM user_group_rate_multipliers WHERE user_id=$1 AND group_id=$2", owner, gid))
 		require.EqualValues(t, 1, id("SELECT count(*) FROM announcements WHERE (targeting->>'recipient_id')::bigint=$1", owner))
 		_, e = store.Quote(ctx, tid, c1, kid, gid)
 		require.ErrorIs(t, e, reseller.ErrPrice)
-		require.NoError(t, store.SetPrices(ctx, tid, second, rates("1"), true))
+		require.NoError(t, store.SetPrices(ctx, tid, admin, rates("1"), true))
 		exec("UPDATE users SET balance=49.99 WHERE id=$1", owner)
 		_, e = store.Quote(ctx, tid, c1, kid, gid)
 		require.ErrorIs(t, e, reseller.ErrUnavailable)
@@ -378,5 +427,27 @@ func TestResellerPostgres(t *testing.T) {
 		require.NotContains(t, keys[0], "key")
 		require.Len(t, detail["transfers"].([]reseller.Row), 2)
 		require.NotEmpty(t, detail["events"].([]reseller.Row))
+	})
+	t.Run("exclusive_append_smart_candidate_and_withdrawal", func(t *testing.T) {
+		alt := id(`INSERT INTO groups(name,rate_multiplier,platform,subscription_type,is_exclusive) VALUES('private',2,'openai','standard',true) RETURNING id`)
+		grant := reseller.CatalogEdit{Group: alt, Access: "append", SiteOnly: true}
+		require.Equal(t, 1, write(admin, true, grant).Added)
+		require.False(t, readGroup(alt, false).Listed)
+		require.Zero(t, id("SELECT count(*) FROM user_allowed_groups WHERE user_id=$1 AND group_id=$2", owner, alt))
+		yes := true
+		write(owner, false, reseller.CatalogEdit{Group: alt, Listing: &yes, ConfirmZero: true})
+		_, e := store.Quote(ctx, tid, c1, kid, alt)
+		require.ErrorIs(t, e, reseller.ErrDenied)
+		exec(`UPDATE api_keys SET smart_routing=true,route_group_ids=jsonb_build_array(group_id,$1::bigint) WHERE id=$2`, alt, kid)
+		hit, e := store.Quote(ctx, tid, c1, kid, alt)
+		require.NoError(t, e)
+		require.Equal(t, "2", hit.Take.String())
+		require.Equal(t, 1, write(admin, true, reseller.CatalogEdit{Group: alt, Access: "withdraw"}).Withdrawn)
+		_, e = store.Quote(ctx, tid, c1, kid, alt)
+		require.ErrorIs(t, e, reseller.ErrDenied)
+		require.Equal(t, gid, id("SELECT group_id FROM api_keys WHERE id=$1", kid))
+		write(admin, true, grant)
+		require.False(t, readGroup(alt, false).Listed)
+		require.False(t, store.CheckGroupFor(ctx, tid, c1, alt))
 	})
 }
