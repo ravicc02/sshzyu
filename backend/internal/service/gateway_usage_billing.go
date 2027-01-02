@@ -458,8 +458,9 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 
 	// Tenant charges use the same underlying cost as the normal gateway. Both
 	// legs use the immutable admission quote, including in asynchronous workers.
-	if p.User != nil && p.User.TenantID != 0 {
-		if p.APIKey == nil || p.APIKey.ResellerQuote == nil || p.APIKey.ResellerQuote.TenantID != p.User.TenantID || p.Cost == nil || usageLog == nil || p.SimpleModeKeyRateLimitOnly || p.IsSubscriptionBill || requestID == "" || repo == nil {
+	ownerSelfUse := p.User != nil && p.User.TenantID == 0 && p.APIKey != nil && p.APIKey.ResellerQuote != nil && p.APIKey.ResellerQuote.OwnerID == p.User.ID && p.APIKey.ResellerQuote.CustomerID == p.User.ID
+	if p.User != nil && (p.User.TenantID != 0 || ownerSelfUse) {
+		if p.APIKey == nil || p.APIKey.ResellerQuote == nil || p.User.TenantID != 0 && p.APIKey.ResellerQuote.TenantID != p.User.TenantID || p.Cost == nil || usageLog == nil || p.SimpleModeKeyRateLimitOnly || p.IsSubscriptionBill || requestID == "" || repo == nil {
 			return false, reseller.ErrDenied
 		}
 		if err := priceTenantUsage(usageLog, p); err != nil {

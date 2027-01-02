@@ -17,7 +17,7 @@ import (
 // never use the main-site fallback that permits an overdraft. The quote was
 // captured when the request was authenticated, before contacting the upstream.
 func ApplySettlement(ctx context.Context, tx *sql.Tx, q Quote, uid, kid int64, request, model string, official float64) (float64, error) {
-	if q.TenantID <= 0 || q.OwnerID == uid || q.Take.Sign() <= 0 || q.CustomerID != uid || q.KeyID != kid || q.GroupID <= 0 || q.Version == "" || official < 0 || request == "" {
+	if q.TenantID <= 0 || q.Take.Sign() <= 0 || q.CustomerID != uid || q.KeyID != kid || q.GroupID <= 0 || q.Version == "" || official < 0 || request == "" {
 		return 0, ErrPrice
 	}
 	owner, _, err := lockTenant(ctx, tx, q.TenantID)
@@ -32,6 +32,44 @@ func ApplySettlement(ctx context.Context, tx *sql.Tx, q Quote, uid, kid int64, r
 		return 0, err
 	}
 	debit, cost, margin := charge.Debit, charge.Cost, charge.Margin
+	if uid == owner {
+		// Owner self-use at take price: one debit from the main wallet,
+		// zero margin, no distribution credit, no second customer debit.
+		if !margin.IsZero() || !debit.Equal(cost) {
+			return 0, ErrPrice
+		}
+		if q.TaskID != "" {
+			if err = settleTask(ctx, tx, q, request); err != nil {
+				return 0, err
+			}
+		}
+		var remaining decimal.Decimal
+		err = tx.QueryRowContext(ctx, `UPDATE users SET balance=balance-$1,updated_at=now()
+ WHERE id=$2 AND tenant_id IS NULL AND deleted_at IS NULL AND balance >= $1
+ AND EXISTS (SELECT 1 FROM api_keys k WHERE k.id=$3 AND k.user_id=$2 AND k.tenant_id IS NULL) RETURNING balance`, debit, owner, kid).Scan(&remaining)
+		if errors.Is(err, sql.ErrNoRows) {
+			return 0, ErrBalance
+		}
+		if err != nil {
+			return 0, err
+		}
+		kind := "amount"
+		var take, retail any
+		if charge.Multiplier != nil {
+			kind = "rate"
+			take = q.Take
+			retail = *charge.Multiplier
+		}
+		snapshot, err := json.Marshal(q)
+		if err != nil {
+			return 0, err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO reseller_settlements(tenant_id,customer_id,api_key_id,request_id,group_id,model,official,take,retail,debit,cost,margin,grant_consumed,pricing_version,pricing_snapshot,unit,spec,quantity,billing_model,charge_kind)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,0,$13,$14,$15,$16,$17,$18,$19)`, q.TenantID, uid, kid, request, q.GroupID, model, charge.Base, take, retail, debit, cost, margin, q.Version, string(snapshot), charge.Unit, charge.Spec, charge.Quantity, charge.Model, kind); err != nil {
+			return 0, err
+		}
+		return remaining.InexactFloat64(), nil
+	}
 	if q.TaskID != "" {
 		if err = settleTask(ctx, tx, q, request); err != nil {
 			return 0, err

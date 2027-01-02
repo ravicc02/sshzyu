@@ -77,7 +77,7 @@ func priceTenantUsage(log *UsageLog, p *postUsageBillingParams) error {
 	key := p.APIKey
 	q := *key.ResellerQuote
 	c := p.Cost
-	if key.GroupID == nil || log.GroupID == nil || *key.GroupID != *log.GroupID || log.APIKeyID != key.ID || log.UserID != p.User.ID || q.ValidateBinding(p.User.TenantID, p.User.ID, key.ID, *key.GroupID) != nil {
+	if key.GroupID == nil || log.GroupID == nil || *key.GroupID != *log.GroupID || log.APIKeyID != key.ID || log.UserID != p.User.ID || q.ValidateBinding(q.TenantID, p.User.ID, key.ID, *key.GroupID) != nil {
 		return reseller.ErrDenied
 	}
 	if c.Meter.Missing || !validCost(c.TotalCost) {

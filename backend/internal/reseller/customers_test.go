@@ -72,3 +72,32 @@ func TestGeneratePasswordAndValidation(t *testing.T) {
 	require.False(t, validPassword("12345"))
 	require.False(t, validPassword(string(make([]byte, 73))))
 }
+
+// Owner self-use: debit equals take cost on token and media, margin zero.
+func TestOwnerSelfUseQuoteZeroMargin(t *testing.T) {
+	rate := decimal.RequireFromString("9")
+	q := Quote{Take: decimal.RequireFromString("0.4"), Retail: decimal.RequireFromString("0.48"), Legacy: decimal.RequireFromString("0.48"), CustomerRate: &rate,
+		Rules: []Rule{{Unit: Image, Kind: "fixed", Value: "0.12"}}}
+	ownerSelfUse(&q)
+	require.Nil(t, q.CustomerRate)
+	charge, err := q.Calculate([]Line{{Unit: Token, Model: "m", Base: decimal.RequireFromString("10"), Quantity: decimal.NewFromInt(1)}})
+	require.NoError(t, err)
+	require.Equal(t, "4", charge.Debit.String())
+	require.Equal(t, "4", charge.Cost.String())
+	require.True(t, charge.Margin.IsZero())
+	charge, err = q.Calculate([]Line{{Unit: Image, Model: "m", Base: decimal.RequireFromString("0.3"), Quantity: decimal.NewFromInt(3)}})
+	require.NoError(t, err)
+	require.Equal(t, "0.12", charge.Debit.String())
+	require.True(t, charge.Margin.IsZero())
+}
+
+// Quick-list percent rule: +20% on take cost for media units too.
+func TestPercentRuleMediaMarkup(t *testing.T) {
+	q := Quote{Take: decimal.RequireFromString("0.5"), Retail: decimal.RequireFromString("0.6"),
+		Rules: []Rule{{Unit: Image, Kind: "percent", Value: "20"}}}
+	charge, err := q.Calculate([]Line{{Unit: Image, Model: "m", Base: decimal.RequireFromString("0.2"), Quantity: decimal.NewFromInt(2)}})
+	require.NoError(t, err)
+	require.Equal(t, "0.12", charge.Debit.String())
+	require.Equal(t, "0.1", charge.Cost.String())
+	require.Equal(t, "0.02", charge.Margin.String())
+}

@@ -298,12 +298,12 @@ func (s *Store) quote(ctx context.Context, tid, uid, kid, gid int64, requireFund
 	var customer decimal.NullDecimal
 	err := s.DB.QueryRowContext(ctx, `SELECT r.owner_id,r.take,r.legacy_retail,coalesce(cr.rate_multiplier,r.retail),cr.rate_multiplier,
  r.owner_active AND r.serving,c.balance>0,`+ruleList+`,concat_ws('/',r.generation,l.updated_at,g.updated_at)
- FROM reseller_editable_rates r JOIN groups g ON g.id=r.group_id JOIN reseller_group_listings l USING(tenant_id,group_id)
- JOIN users c ON c.id=$2 AND c.tenant_id=r.tenant_id AND c.status='active' AND c.deleted_at IS NULL
- JOIN api_keys k ON k.id=$3 AND k.user_id=c.id AND k.tenant_id=r.tenant_id AND k.deleted_at IS NULL AND k.status='active'
+ FROM reseller_editable_rates r JOIN groups g ON g.id=r.group_id LEFT JOIN reseller_group_listings l USING(tenant_id,group_id)
+ JOIN users c ON c.id=$2 AND (c.tenant_id=r.tenant_id OR c.id=r.owner_id) AND c.status='active' AND c.deleted_at IS NULL
+ JOIN api_keys k ON k.id=$3 AND k.user_id=c.id AND (k.tenant_id=r.tenant_id OR c.id=r.owner_id AND k.tenant_id IS NULL) AND k.deleted_at IS NULL AND k.status='active'
  JOIN groups primary_group ON primary_group.id=k.group_id
- LEFT JOIN user_group_rate_multipliers cr ON cr.user_id=c.id AND cr.group_id=r.group_id
- WHERE r.tenant_id=$1 AND r.group_id=$4 AND r.listed AND (k.expires_at IS NULL OR k.expires_at>now())
+ LEFT JOIN user_group_rate_multipliers cr ON cr.user_id=c.id AND cr.group_id=r.group_id AND c.tenant_id=r.tenant_id
+ WHERE r.tenant_id=$1 AND r.group_id=$4 AND (r.listed OR r.owner_id=$2) AND (k.expires_at IS NULL OR k.expires_at>now())
  AND (CASE WHEN k.smart_routing AND jsonb_array_length(k.route_group_ids)>0 THEN
    k.route_group_ids->0=to_jsonb(k.group_id) AND k.route_group_ids @> jsonb_build_array(r.group_id)
    AND g.platform=primary_group.platform AND g.platform<>'composite' ELSE k.group_id=r.group_id END)`, tid, uid, kid, gid).Scan(&q.OwnerID, &q.Take, &q.Legacy, &q.Retail, &customer, &enabled, &funded, &rules, &version)
@@ -325,11 +325,21 @@ func (s *Store) quote(ctx context.Context, tid, uid, kid, gid int64, requireFund
 	if err = json.Unmarshal(rules, &q.Rules); err != nil {
 		return nil, err
 	}
+	if uid == q.OwnerID {
+		ownerSelfUse(q)
+	}
 	if !validMultiplier(q.Take) || !q.hasOffer() {
 		return nil, ErrPrice
 	}
 	q.Version = Digest([]any{version, q})
 	return q, nil
+}
+
+// ownerSelfUse reprices a quote for the shop owner: take price on every
+// unit, zero margin, no customer-rate override.
+func ownerSelfUse(q *Quote) {
+	q.Retail, q.Legacy, q.CustomerRate = q.Take, q.Take, nil
+	q.Rules = []Rule{{Unit: Token, Kind: "follow", Value: "0"}, {Unit: Image, Kind: "follow", Value: "0"}, {Unit: Request, Kind: "follow", Value: "0"}, {Unit: Second, Kind: "follow", Value: "0"}}
 }
 func (q Quote) hasOffer() bool {
 	if q.CustomerRate != nil {

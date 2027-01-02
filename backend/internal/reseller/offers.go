@@ -58,7 +58,7 @@ func (s *Store) CustomerQuotes(ctx context.Context, tid, uid int64, ids []int64)
 	rows, err := s.DB.QueryContext(ctx, `SELECT r.group_id,r.owner_id,r.take,r.legacy_retail,coalesce(cr.rate_multiplier,r.retail),cr.rate_multiplier,`+ruleList+`
  FROM reseller_editable_rates r LEFT JOIN users c ON c.id=$2 AND c.tenant_id=r.tenant_id AND c.deleted_at IS NULL AND c.status='active'
  LEFT JOIN user_group_rate_multipliers cr ON cr.user_id=c.id AND cr.group_id=r.group_id
- WHERE r.tenant_id=$1 AND r.listed AND r.serving AND r.owner_active AND r.take>0 AND ($2=0 OR c.id IS NOT NULL OR r.owner_id=$2)
+ WHERE r.tenant_id=$1 AND (r.listed OR r.owner_id=$2) AND r.serving AND r.owner_active AND r.take>0 AND ($2=0 OR c.id IS NOT NULL OR r.owner_id=$2)
  AND ($3::jsonb IS NULL OR $3::jsonb @> jsonb_build_array(r.group_id))`, tid, uid, filter)
 	if err != nil {
 		return nil, err
@@ -75,6 +75,11 @@ func (s *Store) CustomerQuotes(ctx context.Context, tid, uid int64, ids []int64)
 		}
 		if cr.Valid {
 			q.CustomerRate = &cr.Decimal
+		}
+		if uid > 0 && q.OwnerID == uid {
+			// Owner self-use: every authorized group at take price, listed or
+			// not. Retail=take and follow rules make margin exactly zero.
+			ownerSelfUse(&q)
 		}
 		if err = json.Unmarshal(rules, &q.Rules); err != nil {
 			return nil, err

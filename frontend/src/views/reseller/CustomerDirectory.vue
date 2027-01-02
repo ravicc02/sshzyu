@@ -79,7 +79,7 @@
             <table class="w-full text-sm">
               <thead><tr class="text-left text-xs text-gray-500 dark:text-gray-400"><th class="py-2 pr-4 font-medium">分组</th><th class="py-2 pr-4 font-medium">拿货</th><th class="py-2 pr-4 font-medium">零售</th><th class="py-2 font-medium">客户专属</th></tr></thead>
               <tbody>
-                <tr v-for="g in details.groupRates" :key="g.group_id" class="border-t border-gray-100 dark:border-dark-700">
+                <tr v-for="g in details.groupRates.filter(g => g.listed || g.customer_rate != null)" :key="g.group_id" class="border-t border-gray-100 dark:border-dark-700">
                   <td class="py-2 pr-4 text-gray-900 dark:text-white">{{ g.name }}<span class="ml-2 text-xs text-gray-500">{{ g.platform }}</span></td>
                   <td class="py-2 pr-4 tabular-nums">{{ rate(g.take) }}</td>
                   <td class="py-2 pr-4 tabular-nums">{{ g.advanced ? '按分项定价' : rate(g.retail) }}<p v-if="!g.listed" class="text-xs text-gray-500">未上架</p><p v-else-if="!g.available" class="text-xs text-amber-600">已暂停</p></td>

@@ -576,12 +576,12 @@ func (s *APIKeyService) incrementAPIKeyErrorCount(ctx context.Context, userID in
 // 对于订阅类型分组：检查用户是否有有效订阅
 // 对于标准类型分组：使用原有的 AllowedGroups 和 IsExclusive 逻辑
 func (s *APIKeyService) canUserBindGroup(ctx context.Context, user *User, group *Group) bool {
-	if user.TenantID != reseller.ID(ctx) {
-		return false
-	}
-	if user.TenantID > 0 {
+	if reseller.ID(ctx) > 0 {
 		scope := reseller.From(ctx)
-		return scope.Store != nil && scope.Store.CheckGroupFor(ctx, user.TenantID, user.ID, group.ID)
+		if user.TenantID != reseller.ID(ctx) && !reseller.IsOwner(ctx, user.ID) {
+			return false
+		}
+		return scope.Store != nil && scope.Store.CheckGroupFor(ctx, reseller.ID(ctx), user.ID, group.ID)
 	}
 	// 订阅类型分组：需要有效订阅
 	if group.IsSubscriptionType() {
@@ -1012,7 +1012,7 @@ func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, erro
 		if err != nil {
 			return nil, err
 		}
-		if current == nil || current.User == nil || current.User.TenantID != reseller.ID(ctx) {
+		if current == nil || current.User == nil || current.User.TenantID != reseller.ID(ctx) && !reseller.IsOwner(ctx, current.User.ID) {
 			return nil, ErrAPIKeyNotFound
 		}
 		current.Key = key

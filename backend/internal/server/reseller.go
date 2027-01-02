@@ -154,7 +154,7 @@ func registerReseller(v1 *gin.RouterGroup, store *reseller.Store, jwt middleware
 		sensitive    bool
 	}{
 		{"GET", "/me", false}, {"GET", "/summary", false},
-		{"GET", "/catalog", false}, {"GET", "/catalog/:group/items", false}, {"GET", "/catalog/changes", false}, {"POST", "/catalog/preview", false}, {"PATCH", "/catalog", false}, {"POST", "/unlock", false}, {"PUT", "/pricing", false}, {"PUT", "/brand", false}, {"POST", "/domains", false}, {"DELETE", "/domains", false}, {"POST", "/domains/verify", false}, {"POST", "/codes/sold", false}, {"GET", "/codes/export", false}, {"GET", "/customers/:id", false}, {"POST", "/funds", true},
+		{"GET", "/catalog", false}, {"GET", "/catalog/:group/items", false}, {"GET", "/catalog/changes", false}, {"POST", "/catalog/preview", false}, {"PATCH", "/catalog", false}, {"POST", "/catalog/quick-list", false}, {"POST", "/unlock", false}, {"PUT", "/pricing", false}, {"PUT", "/brand", false}, {"POST", "/domains", false}, {"DELETE", "/domains", false}, {"POST", "/domains/verify", false}, {"POST", "/codes/sold", false}, {"GET", "/codes/export", false}, {"GET", "/customers/:id", false}, {"POST", "/funds", true},
 		// Customer management, bound to the owner's own tenant. Money
 		// movement and password reset are step-up sensitive like /funds.
 		{"POST", "/customers/:id/balance", true}, {"POST", "/customers/:id/password", true},
@@ -294,6 +294,11 @@ func dispatchReseller(ctx context.Context, c *gin.Context, s *reseller.Store, ui
 			return s.CatalogHistory(ctx, tid, admin, queryInt(c, "page"))
 		case "/catalog/preview":
 			return s.ChangeCatalog(ctx, uid, tid, admin, false, b.Patch)
+		case "/catalog/quick-list":
+			if admin {
+				return nil, reseller.ErrMissing
+			}
+			return s.QuickList(ctx, uid, tid, b.operationID())
 		case "/catalog":
 			if c.Request.Method == http.MethodPatch {
 				return s.ChangeCatalog(ctx, uid, tid, admin, true, b.Patch)

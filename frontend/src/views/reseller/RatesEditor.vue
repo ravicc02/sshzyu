@@ -53,7 +53,12 @@
         </div>
       </div>
       <div v-if="customer" class="notice-line">当前已上架分组的普通售价，不含客户专属价。</div>
-      <div v-else-if="!admin && !(data.counts.listed ?? 0)" class="notice-line">还没有上架的分组，客户现在看不到任何模型。勾选分组、设置加价后点保存；默认跟随拿货价是零差价。</div>
+      <div v-else-if="!admin && !(data.counts.listed ?? 0)" class="notice-line flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span>还没有上架的分组，客户现在看不到任何模型。</span>
+        <button type="button" class="btn btn-primary !px-3 !py-1.5 text-sm" :disabled="quickBusy || loading || !!count" @click="quickList">{{ quickBusy ? '上架中…' : '一键上架全部有价分组（+20%）' }}</button>
+        <span class="muted">按拿货价加 20% 售价，缺价分组自动跳过；上架后随时可改价或下架。也可以勾选分组手动设置。</span>
+        <span v-if="quickNote" role="status">{{ quickNote }}</span>
+      </div>
       <div v-else-if="batch" class="notice-line space-y-3">
         <div class="flex flex-wrap items-center gap-3">
           <strong>已选 {{ selected.size }} 组</strong>
@@ -223,6 +228,7 @@ import CatalogItems from './CatalogItems.vue'
 import DistributionFields from './DistributionFields.vue'
 import PriceRuleFields, {type RuleInput} from './PriceRuleFields.vue'
 import { useCatalog } from './useCatalog'
+import { panel } from '@/composables/useReseller'
 import { time } from './format'
 import { accessNames, accessText, amount, capabilities, effectiveRule, modeNames, project, ruleText, scopeNames, sources, statusNames, trimPrice, unitNames, units } from './catalog'
 import type { Allocation, CatalogProps, CatalogRow, Edit, GroupState, Unit } from './catalog'
@@ -233,6 +239,17 @@ const {global,page,data,loading,error,load,reset,providers,filter,expanded,detai
   selected,checked,partial,toggle,togglePage,clearSelection,mode,setMode,reason,edits,originals,update,updateRule,count,
   conflict,rebase,undo,impact,save,saving,actionError,history,historyPage,readingHistory,showHistory,stepUp,problem,checking,status,check} = useCatalog(props)
 const customer = ref(false), batch = ref(false), showChanges = ref(false)
+const quickBusy = ref(false), quickNote = ref('')
+async function quickList() {
+  if (quickBusy.value || count.value) return
+  quickBusy.value = true; quickNote.value = ''
+  try {
+    const result = await panel<{listed:number,skipped:number}>('/catalog/quick-list', 'POST', { operation: crypto.randomUUID() })
+    quickNote.value = '已上架 ' + result.listed + ' 组' + (result.skipped ? '，跳过缺价 ' + result.skipped + ' 组（平台补齐价卡后再上架）' : '') + '。'
+    await load()
+  } catch (e) { quickNote.value = (e as {message?:string}).message || '一键上架失败，请重试。' }
+  finally { quickBusy.value = false }
+}
 const version = ref(0), configId = ref<number>()
 const batchUnit = ref<Unit | ''>('')
 const rows = computed(() => customer.value ? data.value.rows.filter(row => row.listed) : data.value.rows)

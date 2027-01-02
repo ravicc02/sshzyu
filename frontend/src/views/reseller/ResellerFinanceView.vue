@@ -7,7 +7,7 @@
         <StatCard :icon="DollarIcon" title="主余额" :value="money(tenant.balance)" />
       </div>
       <div class="card flex flex-wrap items-center gap-3 px-6 py-4">
-        <button class="btn btn-primary" type="button" :disabled="!eligible" @click="start('transfer')">划转至主余额</button>
+        <button :class="eligible ? 'btn btn-primary' : 'btn btn-secondary opacity-50'" type="button" :disabled="!eligible" @click="start('transfer')">划转至主余额</button>
         <button class="btn btn-secondary" type="button" :disabled="!eligible" @click="start('withdraw')">申请提现</button>
         <RouterLink class="btn btn-secondary" :to="recharge">充值主余额</RouterLink>
         <span v-if="tenant.pending" class="text-sm text-gray-500 dark:text-gray-400">处理中 {{ money(tenant.pending) }} 已暂扣。</span>

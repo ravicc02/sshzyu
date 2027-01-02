@@ -19,7 +19,7 @@ func setResellerDisplayRate(g *Group, q *reseller.Quote) {
 func (s *APIKeyService) tenantKey(ctx context.Context, k *APIKey) (*APIKey, error) {
 	scope := reseller.From(ctx)
 	lookup := reseller.TaskLookup(ctx)
-	if scope.Store == nil || k.User == nil || k.User.TenantID != scope.Site.ID || !k.User.IsActive() || scope.Site.Status == "sealed" {
+	if scope.Store == nil || k.User == nil || k.User.TenantID != scope.Site.ID && !reseller.IsOwner(ctx, k.User.ID) || !k.User.IsActive() || scope.Site.Status == "sealed" {
 		return nil, reseller.ErrDenied
 	}
 	if lookup.Kind != "" {
