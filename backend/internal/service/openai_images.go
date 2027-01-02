@@ -47,6 +47,8 @@ const (
 // openAIImagesResponsesMainModelValue selects the Responses driver independently
 // of the image_generation tool model. An environment override lets operators
 // recover from upstream model retirement without rebuilding the gateway.
+var errOpenAIImagesEmptyResponse = errors.New("upstream image response returned no image")
+
 func openAIImagesResponsesMainModelValue() string {
 	if model := strings.TrimSpace(os.Getenv("SUB2API_IMAGES_MAIN_MODEL")); model != "" {
 		return model
@@ -806,6 +808,13 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesAPIKey(
 	if err != nil {
 		return nil, err
 	}
+	// APIKey 上游流式生图不可靠（sixoner 曾回 200 空 SSE 0 字节，客户端
+	// 解析不到 data 事件且被记成功 0 图）。上游一律非流式拿完整 JSON，
+	// 客户端要流式时由 handleOpenAIImagesNonStreamingResponse 包装 SSE。
+	forwardBody, forwardContentType, err = forceOpenAIImagesNonStreamingBody(forwardBody, forwardContentType)
+	if err != nil {
+		return nil, err
+	}
 	// 生图是长耗时、上游侧已产生实际成本的操作：客户端中途断开不应连带取消上游请求。
 	// detachStreamUpstreamContext 在非流式时原样返回请求 context，于是客户端一断开
 	// 就把已经在出图的上游调用打断成 context canceled，网关记 502、不扣费，而上游那边
@@ -920,7 +929,9 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesAPIKey(
 					ImageOutputSizes: streamSizes,
 				}, err
 			}
-			return nil, err
+			// 0 图流错误转故障转移换账号；已下发 partial 时 handler 按
+			// writer 已写字节跳过转移并回 SSE error，不重复出图。
+			return nil, &UpstreamFailoverError{StatusCode: http.StatusBadGateway, ResponseBody: []byte(`{"error":{"message":"upstream image stream returned no image","type":"upstream_error","code":"empty_image_stream"}}`)}
 		}
 		usage = streamUsage
 		imageCount = resolveBillableImageCount(streamCount, 0, imageCountBillingEnabled(getAPIKeyFromContext(c)))
@@ -944,6 +955,11 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesAPIKey(
 		}, nil
 	} else {
 		nonStreamUsage, nonStreamCount, nonStreamSizes, err := s.handleOpenAIImagesNonStreamingResponse(upstreamCtx, resp, c, account, parsed)
+		if errors.Is(err, errOpenAIImagesEmptyResponse) {
+			// 上游 200 但 JSON 里 0 图且无错误信封：响应尚未写出，
+			// 转故障转移换账号，不记成功用量。
+			return nil, &UpstreamFailoverError{StatusCode: http.StatusBadGateway, ResponseBody: []byte(`{"error":{"message":"upstream image response returned no image","type":"upstream_error","code":"empty_image_response"}}`)}
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -1045,7 +1061,36 @@ func rewriteOpenAIImagesModel(body []byte, contentType string, model string) ([]
 	return rewritten, contentType, nil
 }
 
+// forceOpenAIImagesNonStreamingBody 把上游请求改成 stream=false 并去掉
+// partial_images（非流式下该字段无意义，部分上游会直接报错）。
+func forceOpenAIImagesNonStreamingBody(body []byte, contentType string) ([]byte, string, error) {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err == nil && strings.EqualFold(mediaType, "multipart/form-data") {
+		return rewriteOpenAIImagesMultipartFields(body, contentType, map[string]*string{
+			"stream":         imageFieldPtr("false"),
+			"partial_images": nil,
+		})
+	}
+	out, err := sjson.SetBytes(body, "stream", false)
+	if err != nil {
+		return nil, "", fmt.Errorf("force image request non-streaming: %w", err)
+	}
+	out, err = sjson.DeleteBytes(out, "partial_images")
+	if err != nil {
+		return nil, "", fmt.Errorf("drop partial_images: %w", err)
+	}
+	return out, contentType, nil
+}
+
+func imageFieldPtr(v string) *string { return &v }
+
 func rewriteOpenAIImagesMultipartModel(body []byte, contentType string, model string) ([]byte, string, error) {
+	return rewriteOpenAIImagesMultipartFields(body, contentType, map[string]*string{"model": &model})
+}
+
+// rewriteOpenAIImagesMultipartFields 改写/删除 multipart 文本字段：
+// value 非 nil 时替换（缺失则追加），nil 时删除该字段。
+func rewriteOpenAIImagesMultipartFields(body []byte, contentType string, fields map[string]*string) ([]byte, string, error) {
 	_, params, err := mime.ParseMediaType(contentType)
 	if err != nil {
 		return nil, "", fmt.Errorf("parse multipart content-type: %w", err)
@@ -1058,7 +1103,7 @@ func rewriteOpenAIImagesMultipartModel(body []byte, contentType string, model st
 	reader := multipart.NewReader(bytes.NewReader(body), boundary)
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
-	modelWritten := false
+	written := make(map[string]bool, len(fields))
 
 	for {
 		part, err := reader.NextPart()
@@ -1070,6 +1115,10 @@ func rewriteOpenAIImagesMultipartModel(body []byte, contentType string, model st
 		}
 
 		formName := strings.TrimSpace(part.FormName())
+		if replacement, ok := fields[formName]; ok && replacement == nil && part.FileName() == "" {
+			_ = part.Close()
+			continue
+		}
 		partHeader := cloneMultipartHeader(part.Header)
 		target, err := writer.CreatePart(partHeader)
 		if err != nil {
@@ -1077,12 +1126,16 @@ func rewriteOpenAIImagesMultipartModel(body []byte, contentType string, model st
 			return nil, "", fmt.Errorf("create multipart part: %w", err)
 		}
 
-		if formName == "model" && part.FileName() == "" {
-			if _, err := target.Write([]byte(model)); err != nil {
+		if replacement, ok := fields[formName]; ok && part.FileName() == "" {
+			if replacement == nil {
 				_ = part.Close()
-				return nil, "", fmt.Errorf("rewrite multipart model: %w", err)
+				continue
 			}
-			modelWritten = true
+			if _, err := target.Write([]byte(*replacement)); err != nil {
+				_ = part.Close()
+				return nil, "", fmt.Errorf("rewrite multipart field %s: %w", formName, err)
+			}
+			written[formName] = true
 			_ = part.Close()
 			continue
 		}
@@ -1093,9 +1146,12 @@ func rewriteOpenAIImagesMultipartModel(body []byte, contentType string, model st
 		_ = part.Close()
 	}
 
-	if !modelWritten {
-		if err := writer.WriteField("model", model); err != nil {
-			return nil, "", fmt.Errorf("append multipart model field: %w", err)
+	for name, replacement := range fields {
+		if replacement == nil || written[name] {
+			continue
+		}
+		if err := writer.WriteField(name, *replacement); err != nil {
+			return nil, "", fmt.Errorf("append multipart field %s: %w", name, err)
 		}
 	}
 	if err := writer.Close(); err != nil {
@@ -1126,6 +1182,16 @@ func (s *OpenAIGatewayService) handleOpenAIImagesNonStreamingResponse(
 		return OpenAIUsage{}, 0, nil, err
 	}
 	body = s.backfillOpenAIImagesB64JSON(ctx, account, parsed, body)
+	imageCount := extractOpenAIImageCountFromJSONBytes(body)
+	var upstreamErr *OpenAIImagesUpstreamError
+	if imageCount == 0 {
+		upstreamErr = openAIImagesUpstreamErrorFromGJSON(gjson.GetBytes(body, "error"), resp.Header.Get("x-request-id"))
+		if upstreamErr == nil {
+			// 写出前拦截，调用方才能故障转移；错误信封（如审核拒绝）
+			// 照常下发并以 upstreamErr 返回，不换账号重试。
+			return OpenAIUsage{}, 0, nil, errOpenAIImagesEmptyResponse
+		}
+	}
 	responseheaders.WriteFilteredHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 	if parsed.Stream {
 		// 客户端要求流式但上游返回完整 JSON：包装成 SSE 下发，
@@ -1137,7 +1203,10 @@ func (s *OpenAIGatewayService) handleOpenAIImagesNonStreamingResponse(
 		c.Header("X-Accel-Buffering", "no")
 		c.Data(resp.StatusCode, "text/event-stream", wrapOpenAIImagesJSONAsSSE(body, parsed.IsEdits()))
 		usage, _ := extractOpenAIUsageFromJSONBytes(body)
-		return usage, extractOpenAIImageCountFromJSONBytes(body), collectOpenAIResponseImageOutputSizesFromJSONBytes(body), nil
+		if upstreamErr != nil {
+			return usage, 0, nil, upstreamErr
+		}
+		return usage, imageCount, collectOpenAIResponseImageOutputSizesFromJSONBytes(body), nil
 	}
 	contentType := "application/json"
 	if s.cfg != nil && !s.cfg.Security.ResponseHeaders.Enabled {
@@ -1148,7 +1217,10 @@ func (s *OpenAIGatewayService) handleOpenAIImagesNonStreamingResponse(
 	c.Data(resp.StatusCode, contentType, body)
 
 	usage, _ := extractOpenAIUsageFromJSONBytes(body)
-	return usage, extractOpenAIImageCountFromJSONBytes(body), collectOpenAIResponseImageOutputSizesFromJSONBytes(body), nil
+	if upstreamErr != nil {
+		return usage, 0, nil, upstreamErr
+	}
+	return usage, imageCount, collectOpenAIResponseImageOutputSizesFromJSONBytes(body), nil
 }
 
 func (s *OpenAIGatewayService) handleOpenAIImagesStreamingResponse(
@@ -1207,13 +1279,12 @@ func (s *OpenAIGatewayService) handleOpenAIImagesStreamingResponse(
 	defer discardRawEvent()
 	var streamErr error
 	finish := func() error {
-		if direct == nil {
-			return nil
-		}
 		if streamErr != nil {
 			return streamErr
 		}
-		if !seenSSEData || imageCounter.Count() == 0 {
+		// 空流（无 data）或全程 0 图都不是成功：上游 200 空 SSE 曾被记
+		// 成功 0 图。判上游流错误，调用方转故障转移且不记成功用量。
+		if imageCounter.Count() == 0 {
 			return newOpenAIUpstreamStreamReadError(ErrOpenAIUpstreamStreamTruncated)
 		}
 		return nil
@@ -1233,7 +1304,13 @@ func (s *OpenAIGatewayService) handleOpenAIImagesStreamingResponse(
 		}
 		mergeOpenAIUsage(&usage, dataBytes)
 		imageCounter.AddSSEData(dataBytes)
-		if direct == nil || string(dataBytes) == "[DONE]" {
+		if direct == nil {
+			if upstreamErr := openAIImagesUpstreamErrorFromSSEPayload(dataBytes); upstreamErr != nil && imageCounter.Count() == 0 {
+				streamErr = upstreamErr
+			}
+			return
+		}
+		if string(dataBytes) == "[DONE]" {
 			return
 		}
 		if directUsage, ok := codexDirectImagesUsage(dataBytes); ok {
