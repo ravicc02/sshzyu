@@ -1929,7 +1929,10 @@ export interface UsageLog {
   cache_read_cost: number
   total_cost: number
   actual_cost: number
-  rate_multiplier: number
+  rate_multiplier: number | null
+  sale_unit?: string
+  sale_quantity?: string
+  sale_spec?: string
   /** 展示用倍率：不含模型级覆盖（隐式配置），即 用户专属/分组默认倍率 × 高峰因子。
    *  历史行为 undefined，展示时回退 rate_multiplier。 */
   rate_multiplier_without_model?: number

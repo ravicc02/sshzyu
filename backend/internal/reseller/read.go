@@ -8,6 +8,36 @@ import (
 	"time"
 )
 
+type SaleMeter struct{ Unit, Quantity, Spec string }
+
+func (s *Store) SaleMeters(ctx context.Context, uid int64, ids []int64) (map[int64]SaleMeter, error) {
+	tid := ID(ctx)
+	if tid <= 0 || uid <= 0 {
+		return nil, ErrDenied
+	}
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT l.id,s.unit,trim_scale(s.quantity)::text,s.spec FROM usage_logs l
+ JOIN reseller_settlements s ON s.tenant_id=l.tenant_id AND s.customer_id=l.user_id AND s.api_key_id=l.api_key_id AND s.request_id=l.request_id
+ WHERE l.tenant_id=$1 AND l.user_id=$2 AND l.id IN (SELECT value::bigint FROM jsonb_array_elements_text($3::jsonb)) AND s.quantity IS NOT NULL`, tid, uid, string(raw))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]SaleMeter{}
+	for rows.Next() {
+		var id int64
+		var m SaleMeter
+		if err = rows.Scan(&id, &m.Unit, &m.Quantity, &m.Spec); err != nil {
+			return nil, err
+		}
+		out[id] = m
+	}
+	return out, rows.Err()
+}
+
 // All customer and inventory reads are bound to an owner-derived tenant ID.
 // Admin list routes are the only callers passing zero for an aggregate query.
 type Row = map[string]any

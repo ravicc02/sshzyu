@@ -1,11 +1,13 @@
 package handler
 
 import (
+	"strings"
+
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	"github.com/Wei-Shaw/sub2api/internal/reseller"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
-	"strings"
 )
 
 func retailGroup(g *dto.Group, rate float64, items []reseller.SaleItem) *dto.Group {
@@ -90,6 +92,38 @@ func retailPlaza(groups []service.PlazaGroup, quotes map[int64]reseller.Quote, l
 	}
 	return out
 }
+
+// Fetch by owned usage IDs in one query. The client never receives a
+// settlement snapshot, a purchase price or another tenant's key metadata.
+func attachRetailUsage(c *gin.Context, items []dto.UsageLog) error {
+	ctx := c.Request.Context()
+	scope := reseller.From(ctx)
+	if scope.Site.ID == 0 || len(items) == 0 {
+		return nil
+	}
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok || scope.Store == nil {
+		return reseller.ErrDenied
+	}
+	ids := make([]int64, 0, len(items))
+	for i := range items {
+		ids = append(ids, items[i].ID)
+	}
+	meters, err := scope.Store.SaleMeters(ctx, subject.UserID, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if m, ok := meters[items[i].ID]; ok {
+			items[i].SaleUnit = m.Unit
+			items[i].SaleQuantity = m.Quantity
+			items[i].SaleSpec = m.Spec
+		}
+	}
+	c.Header("Cache-Control", "private, no-store")
+	return nil
+}
+
 func tenantModels(c *gin.Context, k *service.APIKey) bool {
 	if k == nil || k.ResellerQuote == nil || k.Group == nil {
 		return false

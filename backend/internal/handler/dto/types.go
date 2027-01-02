@@ -659,13 +659,16 @@ type UsageLog struct {
 	CacheCreation30mTokens int `json:"cache_creation_30m_tokens"`
 	CacheCreation12hTokens int `json:"cache_creation_12h_tokens"`
 
-	InputCost         float64 `json:"input_cost"`
-	OutputCost        float64 `json:"output_cost"`
-	CacheCreationCost float64 `json:"cache_creation_cost"`
-	CacheReadCost     float64 `json:"cache_read_cost"`
-	TotalCost         float64 `json:"total_cost"`
-	ActualCost        float64 `json:"actual_cost"`
-	RateMultiplier    float64 `json:"rate_multiplier"`
+	InputCost         float64  `json:"input_cost"`
+	OutputCost        float64  `json:"output_cost"`
+	CacheCreationCost float64  `json:"cache_creation_cost"`
+	CacheReadCost     float64  `json:"cache_read_cost"`
+	TotalCost         float64  `json:"total_cost"`
+	ActualCost        float64  `json:"actual_cost"`
+	RateMultiplier    *float64 `json:"rate_multiplier"`
+	SaleUnit          string   `json:"sale_unit,omitempty"`
+	SaleQuantity      string   `json:"sale_quantity,omitempty"`
+	SaleSpec          string   `json:"sale_spec,omitempty"`
 	// RateMultiplierWithoutModel 展示用倍率：不含「模型级计费倍率」这一隐式覆盖，
 	// 即 用户专属倍率（缺省取分组默认倍率）× 高峰因子。用量详情的「费率」展示该值，
 	// 从而只隐藏模型级倍率、保留其余因子。历史行为 nil，前端回退 rate_multiplier。

@@ -44,7 +44,17 @@ export interface PlazaTimePricing {
   periods: PlazaTimePricingPeriod[]
 }
 
+export interface StorefrontPrice {
+  model: string
+  unit: 'token' | 'image' | 'request' | 'second'
+  spec?: string
+  price: string
+  token_prices?: Record<string, string>
+}
+
 export interface PlazaModel {
+  /** Final storefront prices. No further group or media multiplier applies. */
+  sale_items?: StorefrontPrice[]
   name: string
   platform: string
   /** Explicit cross-model channel mapping target, e.g. gpt-6-luna -> gpt-6-sol. */

@@ -222,7 +222,8 @@
         <template #cell-cost="{ row }">
           <div v-if="showRetailDetails" class="text-sm tabular-nums">
             <p class="font-semibold">{{ '$' + row.actual_cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 }) }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ '官方价 $' + row.total_cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 }) + ' · ' + row.rate_multiplier + '×' }}</p>
+            <p v-if="row.sale_quantity" class="text-xs text-gray-500 dark:text-gray-400">{{ row.sale_spec }} {{ row.sale_quantity }} {{ saleUnitLabel(row.sale_unit) }}</p>
+            <p v-if="row.rate_multiplier != null" class="text-xs text-gray-500 dark:text-gray-400">{{ '基准费用 $' + row.total_cost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 10 }) + ' · ' + row.rate_multiplier + '×' }}</p>
             <p class="text-xs text-gray-500 dark:text-gray-400">{{ row.actual_cost > 0 ? '已结算' : '未扣费' }}</p>
           </div>
           <div v-else class="text-sm">
@@ -532,7 +533,8 @@
             <span class="text-gray-400">{{ t('usage.rate') }}</span>
             <!-- 只隐藏「模型级独立倍率」这一隐式配置：展示不含模型级覆盖的倍率
                  （用户专属/分组默认 × 高峰因子）。旧记录无该快照时回退最终生效倍率。 -->
-            <span class="font-semibold text-blue-400">{{ formatMultiplier(tooltipData?.rate_multiplier_without_model ?? tooltipData?.rate_multiplier ?? 1) }}x</span>
+            <span v-if="tooltipData?.rate_multiplier != null" class="font-semibold text-blue-400">{{ formatMultiplier(tooltipData.rate_multiplier_without_model ?? tooltipData.rate_multiplier) }}x</span>
+            <span v-else class="text-blue-400">按明细计费</span>
           </div>
           <div class="flex items-center justify-between gap-6">
             <span class="text-gray-400">{{ t('usage.original') }}</span>
@@ -606,6 +608,10 @@ import {
   textInputTokens,
   hasImageInputCost,
 } from '@/utils/imageUsage'
+
+function saleUnitLabel(unit:string) {
+  return ({image:'张',token:'Token',request:'次',second:'秒',mixed:'项',other:'单位'} as Record<string,string>)[unit] || unit
+}
 
 /** Compute the account-billed cost for display: (account_stats_cost ?? total_cost) * rate_multiplier */
 function accountBilled(row: { total_cost?: number | null; account_stats_cost?: number | null; account_rate_multiplier?: number | null }): number {
