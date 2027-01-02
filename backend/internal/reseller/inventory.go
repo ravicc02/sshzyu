@@ -69,9 +69,7 @@ func (s *Store) OpenApplication(ctx context.Context, uid, actor int64, prices ma
 func (s *Store) openApplication(ctx context.Context, uid, actor int64, prices map[int64]decimal.Decimal, name, reason string, charge bool) (int64, error) {
 	name = strings.TrimSpace(name)
 	reason = strings.TrimSpace(reason)
-	if (name == "") != (reason == "") {
-		return 0, invalid("请填写分站名称和申请理由。")
-	}
+	// Reason is optional: opening is automatic, nobody reviews it.
 	if len([]rune(name)) > 120 || len([]rune(reason)) > 1000 {
 		return 0, invalid("分站名称最多 120 字，申请理由最多 1000 字。")
 	}

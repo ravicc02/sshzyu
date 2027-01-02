@@ -53,6 +53,7 @@
         </div>
       </div>
       <div v-if="customer" class="notice-line">当前已上架分组的普通售价，不含客户专属价。</div>
+      <div v-else-if="!admin && !(data.counts.listed ?? 0)" class="notice-line">还没有上架的分组，客户现在看不到任何模型。勾选分组、设置加价后点保存；默认跟随拿货价是零差价。</div>
       <div v-else-if="batch" class="notice-line space-y-3">
         <div class="flex flex-wrap items-center gap-3">
           <strong>已选 {{ selected.size }} 组</strong>
@@ -109,7 +110,7 @@
               <p class="muted ml-5 mt-1 break-words">{{ row.models }} 个模型 · {{ row.providers.join(' / ') }} <span v-if="row.exclusive">· 专属</span></p>
               <p class="muted ml-5 mt-0.5">{{ row.capabilities.map(c => capabilities[c] || c).join(' / ') }}<span v-if="!customer"> · {{ row.platform }} · #{{ row.id }}</span></p>
               <p v-if="!customer && !admin" class="ml-5 mt-0.5 text-xs" :class="listing(row) ? 'text-emerald-700 dark:text-emerald-400' : 'muted'">{{ edits.get(row.id)?.listing != null ? listing(row) ? '将上架' : '将下架' : statusNames[row.status] }}</p>
-              <p v-if="row.issue && !customer" class="ml-5 mt-1 text-xs text-amber-700 dark:text-amber-400">{{ row.issue }}</p>
+              <p v-if="row.issue && !customer" class="ml-5 mt-1 text-xs text-amber-700 dark:text-amber-400">{{ row.issue }}{{ !admin && !row.listed ? '，平台补齐价卡后才能上架' : '' }}</p>
             </div>
             <div role="cell" data-title="计价单位">
               <span v-if="!row.units.length" class="muted">待核对</span>
@@ -255,7 +256,7 @@ const groupRule = (r:CatalogRow,unit:Unit) => effectiveRule(r,customer.value ? u
 const tokenPrice = (r:CatalogRow) => project(r.take, groupRule(r,'token'))
 const hasFineTuning = (r:CatalogRow) => r.rules.some(x => !!x.model) || (!customer.value && edits.get(r.id)?.rules?.some(x => !!x.model))
 const checkLabel = computed(() => batch.value ? '选择' : global ? '供货' : props.admin ? '授权' : '上架')
-const canCheck = (row: CatalogRow) => batch.value || (global ? row.scope!=='off' || !row.exclusive || !!row.nominees?.length : props.admin ? row.scope!=='off' : listing(row) || row.listed || row.models > 0)
+const canCheck = (row: CatalogRow) => batch.value || (global ? row.scope!=='off' || !row.exclusive || !!row.nominees?.length : props.admin ? row.scope!=='off' : listing(row) || (!row.issue && row.models > 0))
 const selectable = computed(() => rows.value.filter(canCheck))
 function businessOn(row: CatalogRow) {
   if (global) return scopeOf(row) !== 'off'

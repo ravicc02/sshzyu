@@ -56,6 +56,7 @@
           </div>
         </div>
         <p class="text-sm text-gray-600 dark:text-gray-300">{{ mode === 'direct' ? '直接开通不扣除解锁费。开通后自动发放 500 张兑换码，新获分组待代理确认上架。' : '从该账号扣除 50 解锁费，另需预存 50。开通后自动发放 500 张兑换码，新获分组待代理确认上架。' }}</p>
+        <p v-if="mode === 'direct' && selected && selected.balance < 50" role="alert" class="text-sm text-amber-600 dark:text-amber-400">该账号主余额低于 50，开通后店铺会处于停服状态，补足 50 后自动恢复。</p>
         <p v-if="mode === 'charge' && selected && selected.balance < 100" role="alert" class="text-sm text-red-600 dark:text-red-400">账号主余额不足 100，请先充值，或改用直接开通。</p>
         <p v-if="formError" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ formError }}</p>
       </form>

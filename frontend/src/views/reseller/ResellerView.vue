@@ -5,17 +5,17 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">开通资格与费用说明（二选一）</h2>
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">开通分站</h2>
               <span class="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-xs text-emerald-600 dark:text-emerald-400">自动审核 · 立即开通</span>
             </div>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">主余额达标后提交申请，系统自动审核，无需人工等待，立即开通分站工作台。</p>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">主余额达到门槛即可开通，提交后立即生效。</p>
           </div>
           <div class="rounded-lg border border-gray-200 px-4 py-2 text-sm dark:border-dark-600">
             <span class="text-gray-500 dark:text-gray-400">当前可用余额</span>
             <span class="ml-2 font-semibold tabular-nums text-gray-900 dark:text-white">{{ money(account.balance) }}</span>
           </div>
         </div>
-        <div class="mt-5 grid gap-4 lg:grid-cols-2">
+        <div class="mt-5">
           <div class="rounded-xl border p-5" :class="canUnlock ? 'border-emerald-500/50' : 'border-gray-200 dark:border-dark-600'">
             <div class="flex items-center justify-between gap-3">
               <p class="font-semibold text-gray-900 dark:text-white"><span class="mr-1 text-emerald-500">✓</span>主余额达标开通</p>
@@ -30,17 +30,6 @@
               <div class="h-full rounded-full bg-gray-900 transition-all dark:bg-white" :style="{ width: progress + '%' }" />
             </div>
           </div>
-          <div class="rounded-xl border p-5" :class="canUnlock ? 'border-gray-300 dark:border-dark-500' : 'border-gray-200 dark:border-dark-600'">
-            <div class="flex items-center justify-between gap-3">
-              <p class="font-semibold text-gray-900 dark:text-white">扣除解锁费 {{ money(account.fee) }}</p>
-              <span class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500 dark:bg-dark-700 dark:text-gray-400">本次适用</span>
-            </div>
-            <p class="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">提交申请时将原子扣除解锁费 {{ money(account.fee) }}，开通后主余额保留预存 {{ money(account.minimum) }}，低于 {{ money(account.minimum) }} 暂停服务。</p>
-            <div class="mt-5 flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3 text-sm dark:bg-dark-800">
-              <span class="text-gray-500 dark:text-gray-400">本次提交需扣除余额</span>
-              <span class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ money(account.fee) }}</span>
-            </div>
-          </div>
         </div>
         <div v-if="!canUnlock" class="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4" role="alert">
           <p class="text-sm text-amber-700 dark:text-amber-300">⚠ 当前可用余额为 {{ money(account.balance) }}，不足以开通（需 {{ money(required) }}，还差 {{ money(required - account.balance) }}），请先充值后再提交。</p>
@@ -49,7 +38,7 @@
       </section>
       <section class="card p-6">
         <h2 class="text-lg font-semibold text-gray-900 dark:text-white">填写分站申请信息</h2>
-        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">请填写清晰的分站名称与开通说明，提交后将自动审核并立即开通分站工作台。开通后自动发放 500 张兑换码，总面值 16,600，发码不扣费。</p>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">开通后自动发放 500 张兑换码，总面值 16,600，发码不扣费。</p>
         <form class="mt-6 space-y-5" novalidate @submit.prevent="submit">
           <div>
             <div class="mb-1.5 flex items-center justify-between">
@@ -61,11 +50,11 @@
           </div>
           <div>
             <div class="mb-1.5 flex items-center justify-between">
-              <label for="apply-reason" class="text-sm font-medium text-gray-700 dark:text-gray-200">申请理由 <span class="text-red-500">*</span></label>
+              <label for="apply-reason" class="text-sm font-medium text-gray-700 dark:text-gray-200">申请理由（选填）</label>
               <span class="text-xs tabular-nums text-gray-400">{{ reason.length }}/1000</span>
             </div>
-            <textarea id="apply-reason" v-model="reason" class="input w-full" rows="4" maxlength="1000" placeholder="请简要说明您的业务场景、预计用户规模或运营计划（最多 1000 字）" />
-            <p v-if="tried && !reason.trim()" class="mt-1.5 text-sm text-red-600 dark:text-red-400" role="alert">请填写申请理由。</p>
+            <textarea id="apply-reason" v-model="reason" class="input w-full" rows="4" maxlength="1000" placeholder="选填，最多 1000 字" />
+            
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-5 dark:border-dark-700">
             <p class="text-sm text-gray-500 dark:text-gray-400">点击提交将从可用余额扣除 {{ money(account.fee) }} 解锁费，并自动审核立即开通分站工作台。</p>
@@ -145,7 +134,7 @@ const pendingGroups = computed(() => tenant.value?.groups.filter(g => g.listing 
 const unavailable = computed(() => tenant.value?.groups.filter(g => !g.available).length || 0)
 function submit() {
   tried.value = true
-  if (!name.value.trim() || !reason.value.trim() || !canUnlock.value) return
+  if (!name.value.trim() || !canUnlock.value) return
   confirm.value = true
 }
 async function openTenant() {

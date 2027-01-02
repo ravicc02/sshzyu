@@ -1495,7 +1495,7 @@ func (s *APIKeyService) GetAvailableGroups(ctx context.Context, userID int64) ([
 		return nil, fmt.Errorf("list active groups: %w", err)
 	}
 
-	if user.TenantID != reseller.ID(ctx) {
+	if user.TenantID != reseller.ID(ctx) && !reseller.IsOwner(ctx, userID) {
 		return nil, ErrGroupNotAllowed
 	}
 	if scope := reseller.From(ctx); scope.Site.ID > 0 {
@@ -1564,7 +1564,7 @@ func (s *APIKeyService) GetUserGroupVisibility(ctx context.Context, userID int64
 		return nil, false, fmt.Errorf("get user: %w", err)
 	}
 	if scope := reseller.From(ctx); scope.Site.ID > 0 {
-		if user.TenantID != scope.Site.ID {
+		if user.TenantID != scope.Site.ID && !reseller.IsOwner(ctx, userID) {
 			return nil, true, ErrGroupNotAllowed
 		}
 		rates, err := scope.Store.CustomerRatesFor(ctx, scope.Site.ID, userID)

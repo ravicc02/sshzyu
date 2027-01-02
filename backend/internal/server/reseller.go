@@ -317,8 +317,8 @@ func dispatchReseller(ctx context.Context, c *gin.Context, s *reseller.Store, ui
 		return s.Account(ctx, uid)
 	}
 	if route == "/unlock" {
-		if strings.TrimSpace(b.Name) == "" || strings.TrimSpace(b.Reason) == "" {
-			return nil, &reseller.Error{Status: 400, Message: "请填写分站名称和申请理由。"}
+		if strings.TrimSpace(b.Name) == "" {
+			return nil, &reseller.Error{Status: 400, Message: "请填写分站名称。"}
 		}
 		if _, err := s.OpenApplication(ctx, uid, uid, b.Rates, b.Name, b.Reason); err != nil {
 			return nil, err
