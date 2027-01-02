@@ -389,6 +389,17 @@ export const useAppStore = defineStore('app', () => {
         agent_enabled: true,
         lottery_enabled: true,
         allow_user_view_error_requests: false,
+        image_studio_config: {
+          stream_mode: 'user_default_off',
+          partial_images: 2,
+          default_size: 'auto',
+          size_tiers: ['1K', '2K', '4K'],
+          default_format: 'png',
+          default_quality: 'auto',
+          default_moderation: 'auto',
+          default_n: 1,
+          max_n: 4,
+        },
         mcp_enabled: false,
       })
     }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { calculateGeminiImageSize, calculateImageSize, convertImageSizeForProvider, findSizePresetFor, normalizeCodexCliImageSize, normalizeImageSize, parseRatio, type SizeTier, type SizeVariant } from '../lib/size'
 import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
 import ViewportTooltip from './ViewportTooltip'
+import { useStudioConfig } from '../lib/studioConfig'
 
 const TIERS: SizeTier[] = ['1K', '2K', '4K']
 const SIZE_LIMIT_TEXT = '由于模型限制，不符合要求的分辨率会被自动规整：\n宽高均为 16 的倍数，最大边长 3840px，宽高比不超过 3:1，总像素限制为 655360-8294400。'
@@ -42,6 +43,8 @@ function findPresetForSize(size: string, variant: SizeVariant) {
 }
 
 export default function SizePickerModal({ currentSize, onSelect, onClose, allowAuto = true, codexCli = false, providerVariant = 'openai' }: Props) {
+  const studioTiers = useStudioConfig((state) => state.config.size_tiers)
+  const TIERS = (['1K', '2K', '4K'] as SizeTier[]).filter((tier) => studioTiers.includes(tier))
   usePreventBackgroundScroll(true)
 
   const modalRef = useRef<HTMLDivElement>(null)

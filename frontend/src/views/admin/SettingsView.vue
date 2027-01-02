@@ -6238,6 +6238,143 @@
             </div>
           </div>
         </div>
+
+        <!-- Image Studio Settings -->
+        <div class="card">
+          <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+              {{ t('admin.settings.imageStudio.title') }}
+            </h2>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.imageStudio.description') }}
+            </p>
+          </div>
+          <div class="space-y-6 p-6">
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.imageStudio.streamMode') }}
+                </label>
+                <select v-model="form.image_studio_config.stream_mode" class="input w-full">
+                  <option value="user_default_on">{{ t('admin.settings.imageStudio.streamModeUserDefaultOn') }}</option>
+                  <option value="user_default_off">{{ t('admin.settings.imageStudio.streamModeUserDefaultOff') }}</option>
+                  <option value="force_off">{{ t('admin.settings.imageStudio.streamModeForceOff') }}</option>
+                </select>
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.imageStudio.streamModeHint') }}
+                </p>
+              </div>
+              <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.imageStudio.partialImages') }}
+                </label>
+                <input
+                  v-model.number="form.image_studio_config.partial_images"
+                  type="number"
+                  min="0"
+                  max="3"
+                  step="1"
+                  class="input w-32"
+                />
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.imageStudio.partialImagesHint') }}
+                </p>
+              </div>
+              <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.imageStudio.defaultSize') }}
+                </label>
+                <input
+                  v-model="form.image_studio_config.default_size"
+                  type="text"
+                  class="input w-48"
+                  placeholder="auto"
+                />
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.imageStudio.defaultSizeHint') }}
+                </p>
+              </div>
+              <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.imageStudio.sizeTiers') }}
+                </label>
+                <div class="flex items-center gap-4 pt-2">
+                  <label
+                    v-for="tier in ['1K', '2K', '4K']"
+                    :key="tier"
+                    class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                  >
+                    <input
+                      v-model="form.image_studio_config.size_tiers"
+                      type="checkbox"
+                      :value="tier"
+                    />
+                    {{ tier }}
+                  </label>
+                </div>
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.imageStudio.sizeTiersHint') }}
+                </p>
+              </div>
+              <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.imageStudio.defaultFormat') }}
+                </label>
+                <select v-model="form.image_studio_config.default_format" class="input w-48">
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="webp">WebP</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.imageStudio.defaultQuality') }}
+                </label>
+                <select v-model="form.image_studio_config.default_quality" class="input w-48">
+                  <option value="auto">auto</option>
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.imageStudio.defaultModeration') }}
+                </label>
+                <select v-model="form.image_studio_config.default_moderation" class="input w-48">
+                  <option value="auto">auto</option>
+                  <option value="low">low</option>
+                </select>
+              </div>
+              <div class="flex items-start gap-6">
+                <div>
+                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t('admin.settings.imageStudio.defaultN') }}
+                  </label>
+                  <input
+                    v-model.number="form.image_studio_config.default_n"
+                    type="number"
+                    min="1"
+                    step="1"
+                    class="input w-24"
+                  />
+                </div>
+                <div>
+                  <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t('admin.settings.imageStudio.maxN') }}
+                  </label>
+                  <input
+                    v-model.number="form.image_studio_config.max_n"
+                    type="number"
+                    min="1"
+                    step="1"
+                    class="input w-24"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
         </div>
         <!-- /Tab: Gateway — Claude Code, Scheduling -->
 
@@ -8788,6 +8925,7 @@ import {
   defaultWeChatConnectScopesForMode,
   deriveWeChatConnectStoredMode,
   normalizeDefaultSubscriptionSettings,
+  normalizeImageStudioConfig,
   resolveWeChatConnectModeCapabilities,
 } from "@/api/admin/settings";
 import type {
@@ -9852,6 +9990,8 @@ const form = reactive<SettingsForm>({
   lottery_enabled: true,
   // Allow user view error requests
   allow_user_view_error_requests: false,
+  // 生图工作室管理员配置
+  image_studio_config: normalizeImageStudioConfig(),
 });
 
 // 人机验证 UI 状态：单卡片「总开关 + 服务商单选」，落库仍是三个独立
@@ -10949,6 +11089,7 @@ async function loadSettings() {
       settings.payment_recharge_bonus_mode,
     );
     form.payment_recharge_bonus_notice = settings.payment_recharge_bonus_notice || "";
+    form.image_studio_config = normalizeImageStudioConfig(settings.image_studio_config);
     form.default_platform_quotas = normalizePlatformQuotasMap(settings.default_platform_quotas);
     form.account_scheduling_thresholds = normalizeAccountSchedulingThresholdsMap(
       settings.account_scheduling_thresholds,
@@ -11627,6 +11768,7 @@ async function saveSettings() {
       agent_enabled: form.agent_enabled,
       lottery_enabled: form.lottery_enabled,
       allow_user_view_error_requests: form.allow_user_view_error_requests,
+      image_studio_config: normalizeImageStudioConfig(form.image_studio_config),
     };
 
     // 仅当 openai_fast_policy_settings 已成功从后端加载时才回写，
@@ -11687,6 +11829,7 @@ async function saveSettings() {
       form.openai_oauth_scheduling_rate_multiplier = null;
     }
     Object.assign(authSourceDefaults, buildAuthSourceDefaultsState(updated));
+    form.image_studio_config = normalizeImageStudioConfig(updated.image_studio_config);
     form.default_platform_quotas = normalizePlatformQuotasMap(updated.default_platform_quotas);
     form.account_scheduling_thresholds = normalizeAccountSchedulingThresholdsMap(
       updated.account_scheduling_thresholds,

@@ -59,6 +59,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 			AliyunCaptchaEnabled: settings.AliyunCaptchaEnabled, AliyunCaptchaSceneID: settings.AliyunCaptchaSceneID, AliyunCaptchaPrefix: settings.AliyunCaptchaPrefix, AliyunCaptchaRegion: settings.AliyunCaptchaRegion,
 			TableDefaultPageSize: settings.TableDefaultPageSize, TablePageSizeOptions: settings.TablePageSizeOptions, HideCcsImportButton: settings.HideCcsImportButton,
 			ServerTimezone: timezone.Name(), ServerUTCOffset: timezone.UTCOffset(), AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+			ImageStudioConfig: settings.ImageStudioConfig,
 			// 子站用户页与主站同套，功能开关随主站设置透传；主站支付/账号托管/
 			// OAuth/自定义菜单不透传（对应页面子站不放行）。
 			PromoCodeEnabled: settings.PromoCodeEnabled, PasswordResetEnabled: settings.PasswordResetEnabled,
@@ -163,6 +164,8 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		RiskControlEnabled: settings.RiskControlEnabled,
 
 		AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+
+		ImageStudioConfig: settings.ImageStudioConfig,
 	})
 }
 

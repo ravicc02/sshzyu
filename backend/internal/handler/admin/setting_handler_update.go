@@ -396,6 +396,9 @@ type UpdateSettingsRequest struct {
 	AuthSourceDingTalkPlatformQuotas map[string]*service.DefaultPlatformQuotaSetting `json:"auth_source_default_dingtalk_platform_quotas"`
 
 	AllowUserViewErrorRequests *bool `json:"allow_user_view_error_requests"`
+
+	// 生图工作室配置（可选指针：缺省 = 保留已存值，整体替换语义）
+	ImageStudioConfig *service.ImageStudioConfig `json:"image_studio_config,omitempty"`
 }
 
 // UpdateSettings 更新系统设置
@@ -1543,6 +1546,14 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		return
 	}
 
+	// 生图工作室配置校验：提供时必须合法，缺省保留已存值。
+	if req.ImageStudioConfig != nil {
+		if err := service.ValidateImageStudioConfig(*req.ImageStudioConfig); err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+	}
+
 	settings := &service.SystemSettings{
 		// 系统全局 platform quota 默认值（整体替换语义）
 		DefaultPlatformQuotas:       req.DefaultPlatformQuotas,
@@ -1703,6 +1714,13 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 				return *req.AllowUserViewErrorRequests
 			}
 			return previousSettings.AllowUserViewErrorRequests
+		}(),
+		ImageStudioConfig: func() *service.ImageStudioConfig {
+			if req.ImageStudioConfig != nil {
+				normalized := service.NormalizeImageStudioConfig(*req.ImageStudioConfig)
+				return &normalized
+			}
+			return previousSettings.ImageStudioConfig
 		}(),
 		OpsMonitoringEnabled: func() bool {
 			if req.OpsMonitoringEnabled != nil {
@@ -2509,6 +2527,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		CyberSessionBlockTTLSeconds: updatedSettings.CyberSessionBlockTTLSeconds,
 		AccountSchedulingThresholds: updatedSettings.AccountSchedulingThresholds,
 		AllowUserViewErrorRequests:  updatedSettings.AllowUserViewErrorRequests,
+		ImageStudioConfig:           updatedSettings.ImageStudioConfig,
 	}
 	if fastPolicy, err := h.settingService.GetOpenAIFastPolicySettings(c.Request.Context()); err != nil {
 		slog.Error("openai_fast_policy_settings_get_failed", "error", err)

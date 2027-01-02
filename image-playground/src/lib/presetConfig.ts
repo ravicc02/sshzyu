@@ -6,10 +6,15 @@ const SHOW_PRESET_CONFIG_ONLY = (RAW_SHOW_PRESET_CONFIG_ONLY || readRuntimeEnv(i
 const LOCK_PRESET_CONFIG_PARAMS = readRuntimeEnv(import.meta.env.VITE_LOCK_PRESET_CONFIG_PARAMS) === 'true'
 const PREVENT_PRESET_CONFIG_DELETION = readRuntimeEnv(import.meta.env.VITE_PREVENT_PRESET_CONFIG_DELETION) === 'true'
 // 锁定预置参数时仍允许用户编辑的字段（逗号分隔），例如 VITE_PRESET_UNLOCKED_FIELDS=model 表示模型 ID 仅预填、可自行修改
-const UNLOCKED_PRESET_FIELDS = readRuntimeEnv(import.meta.env.VITE_PRESET_UNLOCKED_FIELDS)
-  .split(',')
-  .map((field) => field.trim())
-  .filter(Boolean)
+// 流式开关不隐藏：管理员后台三态控制，force_off 时设置里禁用，其余用户可开关
+const UNLOCKED_PRESET_FIELDS = [...new Set([
+  'streamImages',
+  'streamPartialImages',
+  ...readRuntimeEnv(import.meta.env.VITE_PRESET_UNLOCKED_FIELDS)
+    .split(',')
+    .map((field) => field.trim())
+    .filter(Boolean),
+])]
 // 豁免机制不可覆盖的受控字段：身份与鉴权始终由部署方/用户自身控制
 const PROTECTED_PRESET_FIELDS = new Set(['id', 'apiKey', 'provider', 'isDefault'])
 // 「单配置 + 类型切换」模式下允许用户在配置内切换的服务商类型

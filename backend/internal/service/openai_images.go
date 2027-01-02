@@ -808,10 +808,23 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesAPIKey(
 	if err != nil {
 		return nil, err
 	}
-	// APIKey 上游流式生图不可靠（sixoner 曾回 200 空 SSE 0 字节，客户端
-	// 解析不到 data 事件且被记成功 0 图）。上游一律非流式拿完整 JSON，
-	// 客户端要流式时由 handleOpenAIImagesNonStreamingResponse 包装 SSE。
-	forwardBody, forwardContentType, err = forceOpenAIImagesNonStreamingBody(forwardBody, forwardContentType)
+	// 流式策略由生图工作室管理员配置决定：force_off 或客户端未开流式时
+	// 上游一律非流式拿完整 JSON（客户端要流式时由
+	// handleOpenAIImagesNonStreamingResponse 包装 SSE）；允许流式且客户端
+	// 已开流式时保留 stream，仅把 partial_images 钳到配置上限。
+	// settingService 未注入（旧构造/测试）时按 force_off 处理，保持原行为：
+	// APIKey 上游流式生图曾回 200 空 SSE 0 字节，空流故障转移兜底见下方。
+	studioCfg := ImageStudioConfig{StreamMode: ImageStudioStreamModeForceOff}
+	if s.settingService != nil {
+		if cfg, cfgErr := s.settingService.GetImageStudioConfig(ctx); cfgErr == nil && cfg != nil {
+			studioCfg = *cfg
+		}
+	}
+	if studioCfg.StreamMode == ImageStudioStreamModeForceOff || !parsed.Stream {
+		forwardBody, forwardContentType, err = forceOpenAIImagesNonStreamingBody(forwardBody, forwardContentType)
+	} else {
+		forwardBody, forwardContentType, err = clampOpenAIImagesPartialImages(forwardBody, forwardContentType, studioCfg.PartialImages)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1080,6 +1093,75 @@ func forceOpenAIImagesNonStreamingBody(body []byte, contentType string) ([]byte,
 		return nil, "", fmt.Errorf("drop partial_images: %w", err)
 	}
 	return out, contentType, nil
+}
+
+// clampOpenAIImagesPartialImages 把流式请求里的 partial_images 钳到上限
+// maxPartial（配置值，已归一化到 0-3）：超过上限改写为上限，未超过或未
+// 携带时原样保留（不替客户端补字段）。JSON 与 multipart 都处理。
+func clampOpenAIImagesPartialImages(body []byte, contentType string, maxPartial int) ([]byte, string, error) {
+	if maxPartial < 0 {
+		maxPartial = 0
+	}
+	if maxPartial > 3 {
+		maxPartial = 3
+	}
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err == nil && strings.EqualFold(mediaType, "multipart/form-data") {
+		current, found, readErr := readOpenAIImagesMultipartField(body, contentType, "partial_images")
+		if readErr != nil {
+			return nil, "", readErr
+		}
+		if !found {
+			return body, contentType, nil
+		}
+		value, parseErr := strconv.Atoi(strings.TrimSpace(current))
+		if parseErr != nil || value <= maxPartial {
+			return body, contentType, nil
+		}
+		return rewriteOpenAIImagesMultipartFields(body, contentType, map[string]*string{
+			"partial_images": imageFieldPtr(strconv.Itoa(maxPartial)),
+		})
+	}
+	partial := gjson.GetBytes(body, "partial_images")
+	if !partial.Exists() || partial.Type != gjson.Number || int(partial.Int()) <= maxPartial {
+		return body, contentType, nil
+	}
+	out, err := sjson.SetBytes(body, "partial_images", maxPartial)
+	if err != nil {
+		return nil, "", fmt.Errorf("clamp partial_images: %w", err)
+	}
+	return out, contentType, nil
+}
+
+// readOpenAIImagesMultipartField 读取 multipart 文本字段的第一个值。
+func readOpenAIImagesMultipartField(body []byte, contentType, name string) (string, bool, error) {
+	_, params, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return "", false, fmt.Errorf("parse multipart content-type: %w", err)
+	}
+	boundary := strings.TrimSpace(params["boundary"])
+	if boundary == "" {
+		return "", false, fmt.Errorf("multipart boundary is required")
+	}
+	reader := multipart.NewReader(bytes.NewReader(body), boundary)
+	for {
+		part, err := reader.NextPart()
+		if err == io.EOF {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, fmt.Errorf("read multipart body: %w", err)
+		}
+		if strings.TrimSpace(part.FormName()) == name && part.FileName() == "" {
+			value, readErr := io.ReadAll(part)
+			_ = part.Close()
+			if readErr != nil {
+				return "", false, fmt.Errorf("read multipart field %s: %w", name, readErr)
+			}
+			return string(value), true, nil
+		}
+		_ = part.Close()
+	}
 }
 
 func imageFieldPtr(v string) *string { return &v }

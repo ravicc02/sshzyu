@@ -9,9 +9,40 @@ import type {
   AccountPlatform,
   CustomEndpoint,
   CustomMenuItem,
+  ImageStudioConfig,
   LoginAgreementDocument,
   NotifyEmailEntry,
 } from "@/types";
+
+export type { ImageStudioConfig };
+
+/** 生图工作室默认配置，与后端 DefaultImageStudioConfig 一致。 */
+export const DEFAULT_IMAGE_STUDIO_CONFIG: ImageStudioConfig = {
+  stream_mode: "user_default_off",
+  partial_images: 2,
+  default_size: "auto",
+  size_tiers: ["1K", "2K", "4K"],
+  default_format: "png",
+  default_quality: "auto",
+  default_moderation: "auto",
+  default_n: 1,
+  max_n: 4,
+};
+
+/** 把后端下发的生图工作室配置与默认值合并，缺字段/空档位回落默认。 */
+export function normalizeImageStudioConfig(
+  input?: Partial<ImageStudioConfig> | null,
+): ImageStudioConfig {
+  const merged: ImageStudioConfig = {
+    ...DEFAULT_IMAGE_STUDIO_CONFIG,
+    ...(input ?? {}),
+    size_tiers: [...(input?.size_tiers ?? DEFAULT_IMAGE_STUDIO_CONFIG.size_tiers)],
+  };
+  if (merged.size_tiers.length === 0) {
+    merged.size_tiers = [...DEFAULT_IMAGE_STUDIO_CONFIG.size_tiers];
+  }
+  return merged;
+}
 import type { RechargeBonusTier } from "@/utils/rechargeBonus";
 
 export interface DefaultSubscriptionSetting {
@@ -779,6 +810,9 @@ export interface SystemSettings {
 
   // Allow user view error requests
   allow_user_view_error_requests: boolean;
+
+  // 生图工作室管理员配置
+  image_studio_config: ImageStudioConfig;
 }
 
 export interface UpdateSettingsRequest {
@@ -1087,6 +1121,8 @@ export interface UpdateSettingsRequest {
   openai_fast_policy_settings?: OpenAIFastPolicySettings;
 
   allow_user_view_error_requests?: boolean;
+
+  image_studio_config?: ImageStudioConfig;
 }
 
 /**

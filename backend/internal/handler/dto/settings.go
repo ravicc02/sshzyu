@@ -362,6 +362,9 @@ type SystemSettings struct {
 
 	// 允许终端用户在用量页查看自己的失败请求
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	// 生图工作室管理员配置
+	ImageStudioConfig *service.ImageStudioConfig `json:"image_studio_config,omitempty"`
 }
 
 type DefaultSubscriptionSetting struct {
@@ -460,6 +463,8 @@ type PublicSettings struct {
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	ImageStudioConfig service.ImageStudioConfig `json:"image_studio_config"`
 }
 
 type LoginAgreementDocument struct {

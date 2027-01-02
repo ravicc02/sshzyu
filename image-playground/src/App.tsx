@@ -21,6 +21,7 @@ import { FavoriteCollectionPickerModal, FavoriteCollectionsView, ManageCollectio
 import { useGlobalClickSuppression } from './lib/clickSuppression'
 import KeySidebar from './components/KeySidebar'
 import { isEmbeddedMode } from './lib/userKeys'
+import { fetchStudioConfig, type StudioConfig } from './lib/studioConfig'
 
 
 let defaultConfigImportStarted = false
@@ -38,17 +39,38 @@ const EMBEDDED_MODE = isEmbeddedMode()
  * /v1beta/models/{model}:generateContent（buildGeminiUrl 空地址默认相对路径），
  * 均与宿主同源。在默认配置导入/URL 应用完成后执行，保证不被初始化流程覆盖。
  */
-function forceEmbeddedDefaults() {
+function forceEmbeddedDefaults(config?: StudioConfig) {
   if (!EMBEDDED_MODE) return
-  const { settings, setSettings } = useStore.getState()
+  const { settings, setSettings, setParams } = useStore.getState()
+  // 管理员配置变更后重新应用默认参数；未变更时尊重用户自己的开关选择。
+  // force_off 例外：每次都关，开关在设置里禁用并说明。
+  const marker = config ? JSON.stringify(config) : ''
+  const changed = !!config && localStorage.getItem('studio-config-applied') !== marker
+  if (changed) localStorage.setItem('studio-config-applied', marker)
   setSettings({
     profiles: settings.profiles.map((profile) => ({
       ...profile,
-      streamImages: profile.provider !== 'gemini',
+      streamImages: profile.provider === 'gemini'
+        ? false
+        : config?.stream_mode === 'force_off'
+          ? false
+          : changed
+            ? config?.stream_mode === 'user_default_on'
+            : profile.streamImages,
+      streamPartialImages: changed && config ? config.partial_images : profile.streamPartialImages,
       responseFormatB64Json: true,
       baseUrl: '',
     })),
   })
+  if (changed && config) {
+    setParams({
+      size: config.default_size,
+      output_format: config.default_format,
+      quality: config.default_quality,
+      moderation: config.default_moderation,
+      n: config.default_n,
+    })
+  }
 }
 
 export default function App() {
@@ -130,7 +152,7 @@ export default function App() {
           : current.settings
         current.setSettings(await applyUrlSettings(settings))
         clearAppliedUrlSettings()
-        forceEmbeddedDefaults()
+        forceEmbeddedDefaults(await fetchStudioConfig())
       })
       .catch((error) => {
         console.warn('Failed to import preset config:', error)
@@ -139,7 +161,7 @@ export default function App() {
         void applyUrlSettings(state.settings).then((settings) => {
           useStore.getState().setSettings(settings)
           clearAppliedUrlSettings()
-          forceEmbeddedDefaults()
+          void fetchStudioConfig().then(forceEmbeddedDefaults)
         })
       })
   }, [])

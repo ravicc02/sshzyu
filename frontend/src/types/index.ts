@@ -208,6 +208,19 @@ export interface LoginAgreementDocument {
   content_md: string
 }
 
+/** 生图工作室管理员配置（后端单个 JSON setting image_studio_config，公开下发）。 */
+export interface ImageStudioConfig {
+  stream_mode: 'user_default_on' | 'user_default_off' | 'force_off'
+  partial_images: number
+  default_size: string
+  size_tiers: string[]
+  default_format: 'png' | 'jpeg' | 'webp'
+  default_quality: 'auto' | 'low' | 'medium' | 'high'
+  default_moderation: 'auto' | 'low'
+  default_n: number
+  max_n: number
+}
+
 export interface PublicSettings {
   registration_enabled: boolean
   email_verify_enabled: boolean
@@ -290,6 +303,7 @@ export interface PublicSettings {
   agent_enabled: boolean
   lottery_enabled: boolean
   allow_user_view_error_requests?: boolean
+  image_studio_config?: ImageStudioConfig
   /** True when the deployment configures MCP_PUBLIC_URL; MCP is disabled otherwise. */
   mcp_enabled?: boolean
 }

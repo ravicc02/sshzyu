@@ -573,6 +573,18 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 
 	updates[SettingKeyAllowUserViewErrorRequests] = strconv.FormatBool(settings.AllowUserViewErrorRequests)
 
+	// 生图工作室配置：整体替换语义（nil = 不修改，保留已存值）。
+	if settings.ImageStudioConfig != nil {
+		if err := ValidateImageStudioConfig(*settings.ImageStudioConfig); err != nil {
+			return nil, err
+		}
+		blob, err := json.Marshal(NormalizeImageStudioConfig(*settings.ImageStudioConfig))
+		if err != nil {
+			return nil, fmt.Errorf("marshal image studio config: %w", err)
+		}
+		updates[SettingKeyImageStudioConfig] = string(blob)
+	}
+
 	return updates, nil
 }
 

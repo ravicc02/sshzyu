@@ -371,6 +371,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyResellerEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
+		SettingKeyImageStudioConfig,
 	}
 
 	settings, err := s.settingRepo.GetMultiple(ctx, keys)
@@ -514,6 +515,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
+
+		ImageStudioConfig: parseImageStudioConfig(settings[SettingKeyImageStudioConfig]),
 	}, nil
 }
 
@@ -776,20 +779,21 @@ type PublicSettingsInjectionPayload struct {
 	// monitors; fail-closed (absent/false = hidden). Admin UI always shows it.
 	// ChannelMonitorHideUserRanking hides the user ranking tab and /users payload
 	// from non-admin channel-monitor v2 viewers; default false (visible).
-	ChannelMonitorHideUserRanking bool `json:"channel_monitor_hide_user_ranking"`
-	ChannelMonitorShowQuota       bool `json:"channel_monitor_show_quota"`
-	AvailableChannelsEnabled      bool `json:"available_channels_enabled"`
-	HostedAccountsEnabled         bool `json:"hosted_accounts_enabled"`
-	SubscriptionEnabled           bool `json:"subscription_enabled"`
-	ModelPlazaEnabled             bool `json:"model_plaza_enabled"`
-	ModelPlazaRequireAuth         bool `json:"model_plaza_require_auth"`
-	PluginManagementEnabled       bool `json:"plugin_management_enabled"`
-	AffiliateEnabled              bool `json:"affiliate_enabled"`
-	AgentEnabled                  bool `json:"agent_enabled"`
-	LotteryEnabled                bool `json:"lottery_enabled"`
-	ResellerEnabled               bool `json:"reseller_enabled"`
-	RiskControlEnabled            bool `json:"risk_control_enabled"`
-	AllowUserViewErrorRequests    bool `json:"allow_user_view_error_requests"`
+	ChannelMonitorHideUserRanking bool              `json:"channel_monitor_hide_user_ranking"`
+	ChannelMonitorShowQuota       bool              `json:"channel_monitor_show_quota"`
+	AvailableChannelsEnabled      bool              `json:"available_channels_enabled"`
+	HostedAccountsEnabled         bool              `json:"hosted_accounts_enabled"`
+	SubscriptionEnabled           bool              `json:"subscription_enabled"`
+	ModelPlazaEnabled             bool              `json:"model_plaza_enabled"`
+	ModelPlazaRequireAuth         bool              `json:"model_plaza_require_auth"`
+	PluginManagementEnabled       bool              `json:"plugin_management_enabled"`
+	AffiliateEnabled              bool              `json:"affiliate_enabled"`
+	AgentEnabled                  bool              `json:"agent_enabled"`
+	LotteryEnabled                bool              `json:"lottery_enabled"`
+	ResellerEnabled               bool              `json:"reseller_enabled"`
+	RiskControlEnabled            bool              `json:"risk_control_enabled"`
+	AllowUserViewErrorRequests    bool              `json:"allow_user_view_error_requests"`
+	ImageStudioConfig             ImageStudioConfig `json:"image_studio_config"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -879,6 +883,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		ResellerEnabled:                      settings.ResellerEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
+		ImageStudioConfig:                    settings.ImageStudioConfig,
 	}, nil
 }
 
